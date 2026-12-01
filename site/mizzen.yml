@@ -16,6 +16,7 @@ theme:
     preset: mizzen
     network:
       switcher: false
+      footer: false
     logo:
       light: /brand/mark-light.svg
       dark: /brand/mark-dark.svg
