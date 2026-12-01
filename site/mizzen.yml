@@ -4,6 +4,9 @@ description: A deterministic docs engine with exact source positions.
 lang: en
 url: https://velella.sh
 base: /mizzen
+network:
+  source: https://velella.sh/network.json
+  project: mizzen
 repository:
   url: https://github.com/velella-sh/mizzen
   branch: main
@@ -11,6 +14,8 @@ repository:
 theme:
   options:
     preset: mizzen
+    network:
+      switcher: false
     logo:
       light: /brand/mark-light.svg
       dark: /brand/mark-dark.svg
