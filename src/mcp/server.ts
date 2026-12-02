@@ -12,6 +12,7 @@ import type { Readable, Writable } from "node:stream";
 import type { ClientHello, ClientProfile } from "../contracts/clients.ts";
 import { detectClient } from "../clients/detect.ts";
 import { DEFAULT_LIMITS, MAX_PACK_TOKENS, McpError, capAnswer, scrub, timeoutFor, type Limits } from "./limits.ts";
+import { contractDescriptor } from "./descriptor.ts";
 import type { Registry } from "./registry.ts";
 import { listResources, readResource } from "./resources.ts";
 import { failureOf, normalizeFailure, publicMessage, publicValue, type McpFailure, type Stage } from "./runtime/errors.ts";
@@ -77,6 +78,7 @@ export function createServer(options: ServerOptions): Server {
   let inFlight = 0;
   let profile: ClientProfile | undefined;
   const controllers = new Map<string, AbortController>();
+  const descriptor = contractDescriptor(options.registry.tools, SUPPORTED_VERSIONS);
 
   const fail = (id: Id, code: number, message: string, stage: Stage = "protocol"): Response => {
     const failure = failureOf(codeName(code), message, { stage, folders: options.site.privateFolders });
@@ -110,6 +112,7 @@ export function createServer(options: ServerOptions): Server {
       experimental: {
         mizzen: {
           contractVersion: CONTRACT_VERSION,
+          descriptor,
           session: session.id,
           snapshot: session.snapshot,
           tasks: {
