@@ -188,8 +188,9 @@ export function filterNavigation(nav: NavTree, pages: ReadonlySet<string>): NavT
   };
   const out: Record<string, readonly NavItem[]> = {};
   for (const [name, items] of Object.entries(nav)) {
-    const filtered = filter(items);
-    if (filtered.length > 0) out[name] = filtered;
+    // Keep the key even when nothing survives: a collection entry with no visible records is an empty list, not a
+    // missing navigation file, and `nav.docs = []` is what the theme already reads.
+    out[name] = filter(items);
   }
   return out;
 }
