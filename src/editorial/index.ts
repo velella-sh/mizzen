@@ -27,3 +27,11 @@ export type {
 } from "./state.ts";
 export { readEditorialLock } from "./lock.ts";
 export type { EditorialLockResult } from "./lock.ts";
+export {
+  DEFAULT_EDITORIAL_POLICY,
+  editorialPolicyValue,
+  editorialScopeFor,
+  policyFor,
+  resolveEditorialPolicy,
+} from "./policy.ts";
+export type { EditorialScope } from "./policy.ts";
