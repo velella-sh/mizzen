@@ -6,6 +6,7 @@ import {
   ACCESS_RISK_VERSION,
   accessPolicyFingerprint,
   agentSessionId,
+  decideLocked,
   decideOperation,
   defaultAccessPolicy,
   denialOf,
@@ -14,6 +15,8 @@ import {
   omitClassifiedFields,
   parseAccessPolicy,
   parseAgentIdentity,
+  policyLockOf,
+  sessionMatchesPolicy,
   startAgentSession,
   writeScopeWithin,
 } from "../src/permissions/index.ts";
@@ -363,4 +366,19 @@ test("a denial is machine-readable and names no restricted resource", () => {
   assert.ok((denial?.action ?? "").length > 0);
   assert.equal(JSON.stringify(denial).includes("secret"), false);
   assert.equal(denialOf(policy, request, { ...decision, allowed: true }), undefined);
+});
+
+test("a session lock pins the policy and replays the same outcome", () => {
+  const policy = parsed({ version: 1, read: { pages: ["docs/**"] } });
+  const identity = { agent: "agent-a", client: "cli/1.0", credential: "key-a" };
+  const session = startAgentSession(identity, "Summarize the guide.", policy);
+  assert.deepEqual(session.policyLock, policyLockOf(policy));
+  assert.equal(sessionMatchesPolicy(session, policy), true);
+  const read = { ...request, capability: "read" as const, resource: { kind: "page" as const, id: "docs/guide.md" } };
+  const first = decideLocked(policy, session.policyLock!, read);
+  assert.equal(first.allowed, true);
+  assert.deepEqual(decideLocked(policy, session.policyLock!, read), first);
+  const other = parsed({ version: 1, read: { pages: ["other/**"] } });
+  assert.equal(sessionMatchesPolicy(session, other), false);
+  assert.equal(decideLocked(other, session.policyLock!, read).rule, "policy.lock");
 });

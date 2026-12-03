@@ -6,6 +6,7 @@
  * least-privilege defaults, and refuses a capability that names no usable grant. Every decision it produces names
  * the capability, the rule that allowed or denied it, and the approval used, so an audit line never paraphrases.
  */
+import type { GatewayPolicyLock } from "./clients.ts";
 
 /** What a task is allowed to do. Each capability is independent: one never implies another. */
 export type AccessCapability = "read" | "write" | "execute" | "network" | "publish";
@@ -166,6 +167,8 @@ export interface AgentSession {
   readonly identity: AgentIdentity;
   /** The prompt the session started with; two agents may share it and still be two sessions. */
   readonly prompt: string;
+  /** The policy version and digest the session is pinned to, when it was started with one. */
+  readonly policyLock?: GatewayPolicyLock;
 }
 
 /** The kind of identity that delegated authority to an agent. */
