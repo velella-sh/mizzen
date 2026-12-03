@@ -27,7 +27,7 @@ export interface CompatibilityMatrix {
 }
 
 function cell(text: string): string {
-  return text.replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
+  return text.replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
 }
 
 /** Renders the matrix as versioned JSON and a Markdown table with the same outcomes in the same order. */
