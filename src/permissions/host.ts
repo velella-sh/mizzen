@@ -5,14 +5,27 @@
  */
 import type { AccessManifest, HostAccessDecision, HostAccessRequest } from "../contracts/permissions.ts";
 
+/** The three policy-aware denials. */
+export type AccessDenialStatus = 401 | 403 | 404;
+
 /** A denial body that names only the status and a stable code. */
-function bodyOf(status: 401 | 403 | 404, code: string): string {
+function bodyOf(status: AccessDenialStatus, code: string): string {
   return `${JSON.stringify({ error: code, status })}\n`;
 }
 
 /** Headers for a denial: never stored, and never shared across identities. */
 function deniedHeaders(): Readonly<Record<string, string>> {
   return { "Cache-Control": "private, no-store", Vary: "Authorization" };
+}
+
+/**
+ * The answer for a denied request, by policy: 401 when identity is required, 403 when the identity lacks an audience,
+ * and 404 when the variant does not contain the resource. The body is the same shape for every resource, so a caller
+ * cannot tell a private page from a missing one by its bytes or by how many resources the manifest holds.
+ */
+export function accessDenied(status: AccessDenialStatus): HostAccessDecision {
+  const code = status === 401 ? "authentication_required" : status === 403 ? "forbidden" : "not_found";
+  return { status, allowed: false, headers: deniedHeaders(), body: bodyOf(status, code) };
 }
 
 /**
@@ -24,9 +37,7 @@ export function decideHostAccess(manifest: AccessManifest, request: HostAccessRe
   const resource = manifest.resources.find(
     (entry) => entry.kind === request.resource.kind && entry.id === request.resource.id,
   );
-  if (resource === undefined) {
-    return { status: 404, allowed: false, headers: deniedHeaders(), body: bodyOf(404, "not_found") };
-  }
+  if (resource === undefined) return accessDenied(404);
   if (!resource.private) {
     return {
       status: 200,
@@ -35,12 +46,8 @@ export function decideHostAccess(manifest: AccessManifest, request: HostAccessRe
     };
   }
   const identity = request.identity;
-  if (identity === undefined || !identity.authenticated) {
-    return { status: 401, allowed: false, headers: deniedHeaders(), body: bodyOf(401, "authentication_required") };
-  }
-  if (!resource.audiences.every((audience) => identity.audiences.includes(audience))) {
-    return { status: 403, allowed: false, headers: deniedHeaders(), body: bodyOf(403, "forbidden") };
-  }
+  if (identity === undefined || !identity.authenticated) return accessDenied(401);
+  if (!resource.audiences.every((audience) => identity.audiences.includes(audience))) return accessDenied(403);
   return {
     status: 200,
     allowed: true,
