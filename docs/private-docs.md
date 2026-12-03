@@ -75,7 +75,13 @@ A site that declares visibility writes `.mizzen/access.json`:
 Every resource the variant contains is listed; a resource it does not contain is absent, so the file discloses no
 private title or count. `policy` is the same in every variant of one policy, and `variant.cache.key` differs per
 audience, so two variants never share a cache entry. The public default's entry says `public, max-age=300`; an audience
-variant says `private, no-store`.
+variant says `private, no-store`. A preview build says `scope: "preview"` and is private too, keyed by its canonical
+base and commit, so a preview never comes from a public cache entry or shares one with another preview.
+
+A preview applies the same audience and redaction rules as a normal build. The next build after a role or resource
+removal carries the new policy digest and a new cache key; the manifest no longer names the removed resource, so a host
+answers its previous address with the same 404 it gives any unknown path. A public page that linked to it loses the
+address on that build.
 
 ## Host adapter
 
