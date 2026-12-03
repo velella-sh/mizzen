@@ -267,3 +267,25 @@ test("traversal and encoded paths are refused without echoing the resource", () 
   assert.equal(denied.rule, "read.pages");
   assert.equal(denied.reason.includes("secret"), false);
 });
+
+test("a runner receives only the arguments its grant names", () => {
+  const policy = parsed({
+    version: 1,
+    capabilities: { execute: true },
+    check: { runners: [{ name: "links", inputs: ["site"], resources: ["pages"], arguments: ["--strict"] }] },
+    approvals: { execute: false },
+  });
+  const request = { capability: "execute" as const, task: "task-a", snapshot: "snapshot-a", runner: "links", inputs: ["site"], resources: ["pages"] };
+  assert.equal(decideAccess(policy, { ...request, arguments: ["--strict"] }).allowed, true);
+  const denied = decideAccess(policy, { ...request, arguments: ["--exec"] });
+  assert.equal(denied.allowed, false);
+  assert.equal(denied.rule, "execute.arguments");
+  assert.equal(decideAccess(policy, { ...request, arguments: ["--strict", "--exec"] }).allowed, false);
+  const noGrant = parsed({
+    version: 1,
+    capabilities: { execute: true },
+    check: { runners: [{ name: "links", inputs: ["site"], resources: ["pages"] }] },
+    approvals: { execute: false },
+  });
+  assert.equal(decideAccess(noGrant, { ...request, arguments: ["--strict"] }).rule, "execute.arguments");
+});

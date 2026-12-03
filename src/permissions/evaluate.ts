@@ -179,6 +179,9 @@ export function executeRule(policy: AccessPolicy, request: AccessRequest): Acces
   if (!namesWithin(grant.resources, request.resources ?? [])) {
     return deny("execute", "execute.resources", "The runner grant does not allow every resource.");
   }
+  if (!namesWithin(grant.arguments ?? [], request.arguments ?? [])) {
+    return deny("execute", "execute.arguments", "The runner grant does not allow every argument.");
+  }
   // A runner grant is exactly this runner; it never becomes a shell and never reaches the network by itself.
   return allow("execute", "execute.allowed", "The policy grants this runner with these inputs and resources.");
 }

@@ -90,6 +90,7 @@ interface RawRunner {
   readonly name: string;
   readonly inputs: readonly string[];
   readonly resources: readonly string[];
+  readonly arguments?: readonly string[];
 }
 
 interface RawCheck {
@@ -275,6 +276,9 @@ function checkOf(raw: RawCheck | undefined, problems: AccessPolicyProblem[]): Ac
       name,
       inputs: unique(runner.inputs, `/check/runners/${index}/inputs`, problems) ?? [],
       resources: unique(runner.resources, `/check/runners/${index}/resources`, problems) ?? [],
+      ...(runner.arguments === undefined
+        ? {}
+        : { arguments: unique(runner.arguments, `/check/runners/${index}/arguments`, problems) ?? [] }),
     });
   });
   return { runners };

@@ -84,6 +84,8 @@ export interface AccessRunnerGrant {
   readonly inputs: readonly string[];
   /** Resources the runner may read. `*` allows the runner's declared resources, never an arbitrary one. */
   readonly resources: readonly string[];
+  /** Command arguments the runner may receive. Absent or empty allows none. */
+  readonly arguments?: readonly string[];
 }
 
 /** The check part: a named runner list. Running a check never grants commands or network access. */
@@ -234,6 +236,8 @@ export interface AccessRequest {
   readonly inputs?: readonly string[];
   /** Runner resources, checked against the grant's own list. */
   readonly resources?: readonly string[];
+  /** Command arguments, checked against the runner grant before anything starts. */
+  readonly arguments?: readonly string[];
   /** The destination for `network`. */
   readonly destination?: string;
   /** The stage for `network`. */
