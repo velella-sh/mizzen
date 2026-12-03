@@ -139,6 +139,20 @@ The output contains a command, its arguments, and no credential. The same client
 | `0`, negative, a string, a fraction | Refused with `client.version-invalid`; versions are never guessed from text. |
 | Unknown protocol version | Answered with the newest supported protocol; recorded as a fallback problem. |
 
+### Protocol failure codes
+
+| Code | When |
+| --- | --- |
+| `client.protocol-version-invalid` | `protocolVersion` is not a string; the server answers with its newest version. |
+| `client.protocol-version-fallback` | A string version this build does not speak; the server answers with its newest version. |
+| `client.version-newer` | The experimental contract version is newer than this build. |
+| `client.version-invalid` | The experimental contract version is not a positive integer. |
+| `parse-error` | A line is not JSON; the server refuses it and keeps serving until the stream ends. |
+| `invalid-params` | `initialize` params are not an object. |
+
+No answer carries a stack trace, a machine folder, or a credential; every message goes through the
+same redaction as a tool answer.
+
 Migration from the pre-versioning shape is additive: add
 `capabilities.experimental.mizzen.contractVersion: 1` and declare only the flags the client
 actually supports. No tool changes meaning between versions; a newer contract requires a server

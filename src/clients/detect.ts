@@ -100,8 +100,11 @@ export function detectClient(hello: ClientHello | undefined, options: DetectOpti
   }
 
   const supported = options.protocolVersions !== undefined && options.protocolVersions.length > 0 ? options.protocolVersions : ADAPTER_PROTOCOL_VERSIONS;
-  const asked = typeof input.protocolVersion === "string" ? input.protocolVersion : undefined;
-  if (asked !== undefined && asked !== "" && !supported.includes(asked)) {
+  const raw = input.protocolVersion;
+  const asked = typeof raw === "string" ? raw : undefined;
+  if (raw !== undefined && typeof raw !== "string") {
+    problems.push(located("/protocolVersion", "client.protocol-version-invalid", `\`protocolVersion\` must be a string; the server answers with ${supported[0]}.`));
+  } else if (asked !== undefined && asked !== "" && !supported.includes(asked)) {
     problems.push(located("/protocolVersion", "client.protocol-version-fallback", `Protocol version ${asked} is not supported; the server answers with ${supported[0]}.`));
   }
 

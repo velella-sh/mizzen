@@ -500,6 +500,9 @@ export function createServer(options: ServerOptions): Server {
   async function dispatch(method: string, params: Record<string, unknown>, signal: AbortSignal, controller: AbortController): Promise<unknown> {
     switch (method) {
       case "initialize": {
+        if (typeof params !== "object" || params === null || Array.isArray(params)) {
+          throw new McpError("invalid-params", "initialize needs a JSON object of parameters.", { stage: "protocol" });
+        }
         const asked = params.protocolVersion;
         const version = (SUPPORTED_VERSIONS as readonly unknown[]).includes(asked) ? (asked as string) : SUPPORTED_VERSIONS[0];
         profile = detectClient(params as unknown as ClientHello, { protocolVersions: SUPPORTED_VERSIONS });
