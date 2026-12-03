@@ -271,6 +271,21 @@ export interface AccessDecision {
   readonly approval?: string;
 }
 
+/** A machine-readable denial: a stable code, the policy reference, the needed scope, and a safe next action. */
+export interface AccessDenial {
+  readonly capability: AccessCapability;
+  /** The operation the request was made through, when it came from `decideOperation`. */
+  readonly operation?: AccessOperation;
+  /** A stable code, the same as the decision rule, such as `capability.write` or `approval.required`. */
+  readonly code: string;
+  /** The fingerprint of the policy that denied it, never a path. */
+  readonly policy: string;
+  /** The capability the caller needs, such as `write`; never a restricted resource name. */
+  readonly scope: string;
+  /** One sentence a person can act on, naming no denied resource, value, or secret. */
+  readonly action: string;
+}
+
 /** A request that names one of the four operations instead of a raw capability. */
 export interface AccessOperationRequest extends Omit<AccessRequest, "capability"> {
   readonly operation: AccessOperation;

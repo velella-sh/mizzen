@@ -8,6 +8,7 @@ import {
   agentSessionId,
   decideOperation,
   defaultAccessPolicy,
+  denialOf,
   operationCapability,
   operationRisk,
   omitClassifiedFields,
@@ -344,4 +345,22 @@ test("an approval is bound to its actor, action, resource, and snapshot", () => 
   assert.equal(decideOperation(policy, { ...request, approvals: [{ ...grant, action: "propose-publish" }] }).rule, "approval.scope");
   assert.equal(decideOperation(policy, { ...request, approvals: [{ ...grant, resource: "docs/other.md" }] }).rule, "approval.scope");
   assert.equal(decideOperation(policy, { ...request, snapshot: "snapshot-b", approvals: [grant] }).rule, "approval.stale");
+});
+
+test("a denial is machine-readable and names no restricted resource", () => {
+  const policy = parsed({ version: 1, read: { pages: ["docs/**"] } });
+  const request = {
+    capability: "read" as const,
+    task: "task-a",
+    snapshot: "snapshot-a",
+    resource: { kind: "page" as const, id: "private/secret-plan.md" },
+  };
+  const decision = decideAccess(policy, request);
+  const denial = denialOf(policy, request, decision);
+  assert.equal(denial?.code, "read.pages");
+  assert.equal(denial?.scope, "read");
+  assert.equal(denial?.policy, accessPolicyFingerprint(policy));
+  assert.ok((denial?.action ?? "").length > 0);
+  assert.equal(JSON.stringify(denial).includes("secret"), false);
+  assert.equal(denialOf(policy, request, { ...decision, allowed: true }), undefined);
 });
