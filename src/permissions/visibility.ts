@@ -95,15 +95,20 @@ function directiveName(node: { readonly name?: unknown }): string {
  * page's rule first: a page the reader cannot see is filtered before this runs, so a block can narrow a page but never
  * widen it.
  */
-export function stripVisibilityBlocks(tree: Root, reader: readonly string[]): void {
+export function stripVisibilityBlocks(tree: Root, reader: readonly string[]): boolean {
+  let found = false;
   const visit = (parent: Parent): void => {
     const kept: Parent["children"] = [];
     for (const child of parent.children) {
       const candidate = child as { type?: unknown; name?: unknown; attributes?: Readonly<Record<string, string | null>> };
       if (candidate.type === "containerDirective") {
         const name = directiveName(candidate);
-        if (name === "private") continue;
+        if (name === "private") {
+          found = true;
+          continue;
+        }
         if (name === "audience") {
+          found = true;
           const allowed = blockAudiences(candidate.attributes);
           if (allowed.length === 0 || !allowed.every((audience) => reader.includes(audience))) continue;
           const inner = child as Parent;
@@ -118,6 +123,7 @@ export function stripVisibilityBlocks(tree: Root, reader: readonly string[]): vo
     parent.children = kept;
   };
   visit(tree);
+  return found;
 }
 
 /** The pages a navigation item points at, in order. */

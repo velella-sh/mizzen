@@ -345,6 +345,8 @@ export async function buildModel(root: string, options: BuildModelOptions = {}):
   }[] = [];
   /** Pages whose front matter declares a list, and the source text the `list` key sits in; built once records exist. */
   const listDeclarations: { readonly page: Page; readonly text: string; readonly file: string }[] = [];
+  /** True when any page body marks a block private or audience-specific, so a manifest is written even without a page rule. */
+  let visibilityBlocks = false;
 
   const add = (page: Page, path: string, order: unknown, nav = true): void => {
     const first = seen.get(page.url);
@@ -507,7 +509,7 @@ export async function buildModel(root: string, options: BuildModelOptions = {}):
     const pageVisibility = declaredVisibility.problem === undefined
       ? resolveVisibility(declaredVisibility.visibility, undefined, config.visibility)
       : "private";
-    if (isMarkdown) stripVisibilityBlocks(tree, options.audience ?? []);
+    if (isMarkdown && stripVisibilityBlocks(tree, options.audience ?? [])) visibilityBlocks = true;
     const pageBlocks = isMarkdown && useBlocks
       ? blocksOf({ file: rel, tree, markdown: body, bodyLine: fm.bodyLine })
       : undefined;
@@ -879,7 +881,9 @@ export async function buildModel(root: string, options: BuildModelOptions = {}):
     }),
   );
   const access =
-    visibilityConfigured(config, pages) || audience.length > 0 ? siteAccessOf(config, pages, audience) : undefined;
+    visibilityConfigured(config, pages) || visibilityBlocks || audience.length > 0
+      ? siteAccessOf(config, pages, audience)
+      : undefined;
   const publishedConfig = { ...config, collections: publishedCollectionsConfig };
 
   for (const d of checkSeo(visiblePages, publishedCollectionsConfig)) diagnostics.report(d);
