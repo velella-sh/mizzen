@@ -54,6 +54,7 @@ import { applyFacts } from "./facts.ts";
 import {
   filterNavigation,
   normalizeVisibility,
+  redactPageLinks,
   resolveVisibility,
   siteAccessOf,
   stripVisibilityBlocks,
@@ -867,7 +868,10 @@ export async function buildModel(root: string, options: BuildModelOptions = {}):
   const audience = options.audience ?? [];
   // The variant's site model contains only what the audience may read. The URL lock above still saw every page, so a
   // page that becomes private keeps its address and its redirects; it simply leaves this build's output.
-  const visiblePages = pages.filter((page) => visibleTo(page.visibility, audience));
+  const hiddenUrls = new Set(pages.filter((page) => !visibleTo(page.visibility, audience)).map((page) => page.url));
+  const visiblePages = pages
+    .filter((page) => visibleTo(page.visibility, audience))
+    .map((page) => redactPageLinks(page, hiddenUrls));
   const visibleUrls = new Set(visiblePages.map((page) => page.url));
   const visibleFolderPages = folderPages.filter((entry) => visibleUrls.has(entry.url));
   const collectionVisible = ([, entry]: [string, import("../contracts/config.ts").CollectionConfig]): boolean =>

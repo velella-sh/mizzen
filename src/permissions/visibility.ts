@@ -8,6 +8,7 @@ import type { Parent, Root } from "mdast";
 import type {
   AccessManifest,
   AccessManifestResource,
+  Page,
   Site,
   SiteAccess,
   SiteConfig,
@@ -124,6 +125,45 @@ export function stripVisibilityBlocks(tree: Root, reader: readonly string[]): bo
   };
   visit(tree);
   return found;
+}
+
+/** The site URL a link names, with query and fragment dropped, or `undefined` when it leaves the site. */
+function linkedUrl(href: string, pageUrl: string): string | undefined {
+  const raw = href.trim();
+  if (raw === "" || raw.startsWith("#") || /^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(raw)) return undefined;
+  try {
+    return new URL(raw, `https://mizzen.invalid${pageUrl}`).pathname;
+  } catch {
+    return undefined;
+  }
+}
+
+/** True when a link names a page this variant does not contain, whether it is written absolutely or relatively. */
+function namesHidden(href: string, pageUrl: string, hidden: ReadonlySet<string>): boolean {
+  if (hidden.has(href)) return true;
+  const path = linkedUrl(href, pageUrl);
+  return path !== undefined && hidden.has(path);
+}
+
+/**
+ * Turns a link to a page this variant does not contain into its own text. A public page that linked to a private one
+ * keeps its paragraph and loses the address and the anchor, so the reference is not published even as a dead URL.
+ * Relative targets resolve against the page's own URL, so `../private/` is caught as well as `/private/`.
+ */
+export function redactPageLinks(page: Page, hidden: ReadonlySet<string>): Page {
+  if (hidden.size === 0) return page;
+  let html = page.html;
+  html = html.replace(/<a\b[^>]*\bhref="([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi, (whole, href: string, text: string) =>
+    namesHidden(href, page.url, hidden) ? text : whole,
+  );
+  let markdown = page.markdown;
+  markdown = markdown.replace(/\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g, (whole, text: string, href: string) =>
+    namesHidden(href, page.url, hidden) ? text : whole,
+  );
+  markdown = markdown.replace(/^(\[[^\]]+\]):\s*(\S+)\s*$/gm, (whole, label: string, href: string) =>
+    namesHidden(href, page.url, hidden) ? `${label}:` : whole,
+  );
+  return html === page.html && markdown === page.markdown ? page : { ...page, html, markdown };
 }
 
 /** The pages a navigation item points at, in order. */
