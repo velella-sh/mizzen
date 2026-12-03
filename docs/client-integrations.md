@@ -16,7 +16,7 @@ secrets, and the skill reader live in `src/clients/`.
 | `id`, `name` | Stable lowercase id and a display name. |
 | `transport` | `stdio`. |
 | `protocolVersions` | MCP protocol versions the adapter knows, newest first. |
-| `capabilities` | Eight independent booleans, below. |
+| `capabilities` | Ten independent booleans, below. |
 | `config` | `{ format: "mcp-json", key, name }`, the top-level key and server entry name. |
 
 Every capability is explicit:
@@ -31,6 +31,8 @@ Every capability is explicit:
 | `approvals` | false | A write depends on `--allow-edits` and the access policy; otherwise propose only. |
 | `editing` | true | `apply_edit` is refused with `client-editing-unavailable`; `propose_edit` returns the patch. |
 | `cursors` | true | Lists return `nextOffset` instead of `nextCursor`. |
+| `streaming` | false | Answers are returned whole when the call finishes; long work is read through `get_operation` and its receipt hash. |
+| `crossRepository` | false | One served site per call; prepare one task per repository and name each site explicitly. |
 
 Validation reports every problem with a JSON Pointer such as `/capabilities/editing`, so a typo
 cannot silently grant a capability. Unknown capability keys are refused.
