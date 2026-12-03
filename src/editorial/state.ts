@@ -170,7 +170,6 @@ function approvalProblem(
 ): string | undefined {
   if (!nameOf(approval.actor)) return "An approval must name the reviewer.";
   if (!validEditorialDate(approval.at)) return "An approval must name its day as `YYYY-MM-DD`.";
-  if (approval.decision !== "approved") return "A change request is not an approval.";
   if (approval.roles !== undefined && !rolesOf(approval.roles)) return "An approval's roles must be distinct names.";
   if (approval.actor === context.owner) return `The owner ${approval.actor} cannot approve their own page.`;
   if (approval.actor === context.author) return `The author ${approval.actor} cannot approve their own page.`;
@@ -195,6 +194,7 @@ export function approvalSummary(
   const seen = new Set<string>();
   const approvals: EditorialApproval[] = [];
   for (const approval of entry.approvals ?? []) {
+    if (approval.decision !== "approved") continue;
     if (approvalProblem(approval, context, snapshot) !== undefined) continue;
     if (seen.has(approval.actor)) continue;
     seen.add(approval.actor);
@@ -307,12 +307,15 @@ export function recordApproval(
     ? approvalProblem({ ...input, at: input.at }, context, context.snapshot ?? input.snapshot)
     : undefined;
   if (problem !== undefined) diagnostics.push(finding(pos, "editorial.approval-identity", problem));
-  if ((entry.approvals ?? []).some((approval) => approval.actor === input.actor)) {
-    diagnostics.push(finding(pos, "editorial.approval-duplicate", `${input.actor} already decided on ${entry.page}.`));
+  if ((entry.approvals ?? []).some((approval) => approval.actor === input.actor && approval.decision === "approved")) {
+    diagnostics.push(finding(pos, "editorial.approval-duplicate", `${input.actor} already approved ${entry.page}.`));
   }
   if (diagnostics.length > 0) return { entry, diagnostics };
 
-  const approvals = [...(entry.approvals ?? []), input];
+  const prior = entry.approvals ?? [];
+  const approvals = prior.some((approval) => approval.actor === input.actor)
+    ? prior.map((approval) => (approval.actor === input.actor ? input : approval))
+    : [...prior, input];
   if (input.decision === "changes-requested") {
     const moved = transition(
       { ...entry, approvals },
