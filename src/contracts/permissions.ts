@@ -206,6 +206,10 @@ export interface AccessGrant {
   readonly actor?: string;
   /** The delegating identity this approval was granted to; absent covers every delegator. */
   readonly delegator?: string;
+  /** The instant the approval stops covering work, as ISO-8601; absent never expires. */
+  readonly expiresAt?: string;
+  /** The instant the approval was revoked, as ISO-8601; absent means it stands. */
+  readonly revokedAt?: string;
 }
 
 /** Everything one decision needs. */
@@ -217,6 +221,8 @@ export interface AccessRequest {
   readonly actor?: AgentIdentity;
   /** The identity the agent acts for, with the grant its authority came from. */
   readonly delegator?: AgentDelegation;
+  /** The explicit time the decision is made at, as ISO-8601; needed to honour expiry and revocation. */
+  readonly now?: string;
   /** The resource for `read`. */
   readonly resource?: AccessResource;
   /** The site-relative path for `write`. */

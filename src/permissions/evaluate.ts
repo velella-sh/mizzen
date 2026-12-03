@@ -228,6 +228,13 @@ function approvalFor(policy: AccessPolicy, request: AccessRequest): AccessDecisi
     return deny(request.capability, "approval.rejected", `Approval \`${rejected.id}\` was rejected.`);
   }
 
+  const revoked = grants.find(
+    (grant) => grant.decision === "approved" && grant.revokedAt !== undefined && covers(grant, request),
+  );
+  if (revoked !== undefined) {
+    return deny(request.capability, "approval.revoked", "The approval was revoked; ask again before continuing.");
+  }
+
   const stale = grants.find(
     (grant) =>
       grant.decision === "approved" &&
@@ -239,6 +246,20 @@ function approvalFor(policy: AccessPolicy, request: AccessRequest): AccessDecisi
       "approval.stale",
       `Approval \`${stale.id}\` was made under another snapshot or policy; ask again for the current inputs.`,
     );
+  }
+
+  const expiring = grants.find(
+    (grant) => grant.decision === "approved" && grant.expiresAt !== undefined && covers(grant, request),
+  );
+  if (expiring !== undefined) {
+    if (request.now === undefined) {
+      return deny(request.capability, "approval.time", "An expiring approval needs an explicit time to check.");
+    }
+    const now = Date.parse(request.now);
+    const expires = Date.parse(expiring.expiresAt!);
+    if (!Number.isFinite(now) || !Number.isFinite(expires) || now >= expires) {
+      return deny(request.capability, "approval.expired", "The approval has expired; ask again before continuing.");
+    }
   }
 
   const approved = grants.find((grant) => grant.decision === "approved" && covers(grant, request));

@@ -205,3 +205,35 @@ test("each operation carries its versioned declared risk", () => {
   const decision = decideOperation(defaultAccessPolicy(), { task: "task-a", snapshot: "snapshot-a", operation: "read" });
   assert.equal(decision.risk, "low");
 });
+
+test("an expiring or revoked approval never resumes a session", () => {
+  const policy = parsed({
+    version: 1,
+    capabilities: { write: true },
+    write: { paths: ["docs/**"], scope: { files: ["docs/**"] } },
+    approvals: { write: true },
+  });
+  const request = {
+    capability: "write" as const,
+    task: "task-a",
+    snapshot: "snapshot-a",
+    path: "docs/guide.md",
+    scope: { pages: [], blocks: [], collections: [], files: ["docs/guide.md"] },
+  };
+  const grant = {
+    id: "grant-1",
+    capability: "write" as const,
+    principal: "person-1",
+    decision: "approved" as const,
+    reason: "Approved for the guide.",
+    snapshot: "snapshot-a",
+    policy: accessPolicyFingerprint(policy),
+    files: ["docs/guide.md"],
+    expiresAt: "2026-01-02T00:00:00Z",
+  };
+  assert.equal(decideAccess(policy, { ...request, approvals: [grant], now: "2026-01-01T00:00:00Z" }).allowed, true);
+  assert.equal(decideAccess(policy, { ...request, approvals: [grant], now: "2026-01-02T00:00:00Z" }).rule, "approval.expired");
+  assert.equal(decideAccess(policy, { ...request, approvals: [grant] }).rule, "approval.time");
+  const revoked = { ...grant, revokedAt: "2026-01-01T12:00:00Z" };
+  assert.equal(decideAccess(policy, { ...request, approvals: [revoked], now: "2026-01-01T00:00:00Z" }).rule, "approval.revoked");
+});
