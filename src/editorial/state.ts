@@ -98,6 +98,8 @@ export interface EditorialApprovalContext {
   readonly required: number;
   /** Roles an approver must hold; empty accepts any role. */
   readonly roles: readonly string[];
+  /** The page's current content snapshot, when the caller knows it; an approval must cover it. */
+  readonly snapshot?: string;
 }
 
 /** One approval's standing against the page's current content. */
@@ -301,7 +303,9 @@ export function recordApproval(
   if (input.snapshot === undefined || !/^[0-9a-f]{64}$/.test(input.snapshot)) {
     diagnostics.push(finding(pos, "editorial.approval-snapshot", "An approval must name the content snapshot it reviewed."));
   }
-  const problem = nameOf(input.actor) ? approvalProblem({ ...input, at: input.at }, context, input.snapshot) : undefined;
+  const problem = nameOf(input.actor)
+    ? approvalProblem({ ...input, at: input.at }, context, context.snapshot ?? input.snapshot)
+    : undefined;
   if (problem !== undefined) diagnostics.push(finding(pos, "editorial.approval-identity", problem));
   if ((entry.approvals ?? []).some((approval) => approval.actor === input.actor)) {
     diagnostics.push(finding(pos, "editorial.approval-duplicate", `${input.actor} already decided on ${entry.page}.`));
@@ -318,7 +322,7 @@ export function recordApproval(
     return moved;
   }
 
-  const summary = approvalSummary({ ...entry, approvals }, context, input.snapshot);
+  const summary = approvalSummary({ ...entry, approvals }, context, context.snapshot ?? input.snapshot);
   if (!summary.satisfied) return { entry: { ...entry, approvals }, diagnostics: [] };
   const moved = transition(
     { ...entry, approvals },
