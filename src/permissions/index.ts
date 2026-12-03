@@ -49,9 +49,11 @@ export {
   ACCESS_REDACTED,
   fieldIsReadable,
   omissionPlaceholder,
+  omitClassifiedFields,
   redactAccessText,
   redactFields,
 } from "./redact.ts";
+export { ACCESS_CLASSIFICATIONS, classificationAllowed } from "./classification.ts";
 export { audiencesOf, pageResource, readablePage } from "./read.ts";
 export { ACCESS_OPERATIONS, decideOperation, operationCapability } from "./operation.ts";
 export { ACCESS_OPERATION_RISK, ACCESS_RISK_VERSION, operationRisk } from "./risk.ts";

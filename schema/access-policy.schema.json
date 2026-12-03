@@ -40,6 +40,12 @@
           "uniqueItems": true,
           "description": "Audiences the task may read. Empty means public only."
         },
+        "classifications": {
+          "type": "array",
+          "items": { "enum": ["public", "internal", "restricted", "secret"] },
+          "uniqueItems": true,
+          "description": "Data classifications the task may read. Omitted means public only."
+        },
         "pages": {
           "type": "array",
           "items": { "$ref": "#/$defs/reference" },

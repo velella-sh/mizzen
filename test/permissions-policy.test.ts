@@ -10,6 +10,7 @@ import {
   defaultAccessPolicy,
   operationCapability,
   operationRisk,
+  omitClassifiedFields,
   parseAccessPolicy,
   parseAgentIdentity,
   startAgentSession,
@@ -288,4 +289,24 @@ test("a runner receives only the arguments its grant names", () => {
     approvals: { execute: false },
   });
   assert.equal(decideAccess(noGrant, { ...request, arguments: ["--strict"] }).rule, "execute.arguments");
+});
+
+test("classification filters reads and omits denied fields", () => {
+  const policy = parsed({ version: 1, read: { classifications: ["public", "internal"] } });
+  for (const classification of ["public", "internal"] as const) {
+    assert.equal(decideAccess(policy, { ...request, capability: "read", resource: { kind: "page", id: "guide.md", classification } }).allowed, true);
+  }
+  for (const classification of ["restricted", "secret"] as const) {
+    const decision = decideAccess(policy, { ...request, capability: "read", resource: { kind: "page", id: "guide.md", classification } });
+    assert.equal(decision.allowed, false);
+    assert.equal(decision.rule, "read.classification");
+  }
+  const omitted = omitClassifiedFields(policy, {
+    title: { classification: "public", value: "Guide" },
+    statement: { classification: "secret", value: "s3cr3t" },
+  });
+  assert.deepEqual(Object.keys(omitted), ["title"]);
+  assert.equal(JSON.stringify(omitted).includes("s3cr3t"), false);
+  const unknown = parseAccessPolicy({ version: 1, read: { classifications: ["classified"] } });
+  assert.ok(unknown.problems.some((problem) => problem.path === "/read/classifications/0"));
 });

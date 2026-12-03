@@ -33,6 +33,7 @@ import {
   readPolicyWithin,
   scopeSize,
 } from "./policy.ts";
+import { classificationAllowed } from "./classification.ts";
 
 /** A denied decision, with the rule that refused it. */
 function deny(capability: AccessCapability, rule: string, reason: string): AccessDecision {
@@ -80,6 +81,9 @@ function capabilityRule(policy: AccessPolicy, request: AccessRequest): AccessDec
 
 /** Whether a read target is public, in an allowed audience, and on an allowed page, block, collection, or field. */
 export function readRule(policy: AccessPolicy, resource: AccessResource): AccessDecision {
+  if (!classificationAllowed(policy, resource.classification)) {
+    return deny("read", "read.classification", "The policy does not read this classification.");
+  }
   const audiences = resource.audiences ?? [];
   if (audiences.length === 0) {
     if (!policy.read.public) {

@@ -28,6 +28,9 @@ export interface AccessOperationRisk {
 /** The stage a network destination is approved for. Build, verify, and replay are offline by default. */
 export type AccessStage = "build" | "verify" | "replay" | "publish";
 
+/** How sensitive content is, from publishable to secret. An absent classification is public. */
+export type AccessClassification = "public" | "internal" | "restricted" | "secret";
+
 /** The semantic thing a read decision is about. */
 export type AccessResourceKind = "page" | "block" | "collection" | "record" | "field" | "audience" | "other";
 
@@ -43,6 +46,8 @@ export interface AccessResource {
   readonly field?: string;
   /** Audiences that must all be allowed; absent or empty means public. */
   readonly audiences?: readonly string[];
+  /** How sensitive the resource is; absent means public. */
+  readonly classification?: AccessClassification;
 }
 
 /** The read part: public pages, allowed audiences, and optional page, block, collection, and field allowlists. */
@@ -51,6 +56,8 @@ export interface AccessReadPolicy {
   readonly public: boolean;
   /** Audiences the task may read; a resource with any other audience is denied. Empty means public only. */
   readonly audiences: readonly string[];
+  /** Classifications the task may read. Absent means public only. */
+  readonly classifications?: readonly AccessClassification[];
   /** Page allowlist: URLs, source paths, ids, or globs. Absent means every public page. */
   readonly pages?: readonly string[];
   /** Block allowlist. Absent means every block of a readable page. */
