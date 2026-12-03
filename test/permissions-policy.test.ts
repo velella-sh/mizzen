@@ -3,11 +3,13 @@ import { test } from "node:test";
 import type { AccessPolicy } from "../src/contracts/permissions.ts";
 import {
   ACCESS_OPERATIONS,
+  ACCESS_RISK_VERSION,
   accessPolicyFingerprint,
   agentSessionId,
   decideOperation,
   defaultAccessPolicy,
   operationCapability,
+  operationRisk,
   parseAccessPolicy,
   parseAgentIdentity,
   startAgentSession,
@@ -187,4 +189,19 @@ test("each gateway operation maps to its own capability", () => {
     assert.equal(decision.operation, operation);
     assert.equal(decision.rule, `capability.${operationCapability(operation)}`);
   }
+});
+
+test("each operation carries its versioned declared risk", () => {
+  const declared = ACCESS_OPERATIONS.map((operation) => operationRisk(operation));
+  assert.deepEqual(
+    declared.map((entry) => [entry.version, entry.operation, entry.risk, entry.reserved]),
+    [
+      [ACCESS_RISK_VERSION, "read", "low", false],
+      [ACCESS_RISK_VERSION, "propose-edit", "medium", false],
+      [ACCESS_RISK_VERSION, "execute", "high", true],
+      [ACCESS_RISK_VERSION, "propose-publish", "high", true],
+    ],
+  );
+  const decision = decideOperation(defaultAccessPolicy(), { task: "task-a", snapshot: "snapshot-a", operation: "read" });
+  assert.equal(decision.risk, "low");
 });
