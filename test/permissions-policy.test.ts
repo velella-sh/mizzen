@@ -237,3 +237,33 @@ test("an expiring or revoked approval never resumes a session", () => {
   const revoked = { ...grant, revokedAt: "2026-01-01T12:00:00Z" };
   assert.equal(decideAccess(policy, { ...request, approvals: [revoked], now: "2026-01-01T00:00:00Z" }).rule, "approval.revoked");
 });
+
+test("traversal and encoded paths are refused without echoing the resource", () => {
+  const policy = parsed({
+    version: 1,
+    capabilities: { write: true },
+    write: { paths: ["docs/**"], scope: { files: ["docs/**"] } },
+    approvals: { write: false },
+  });
+  for (const path of ["docs/../secret.md", "docs/%2e%2e/secret.md", "docs%2f..%2fsecret.md", "/etc/passwd", "docs\\secret.md"]) {
+    const decision = decideAccess(policy, {
+      capability: "write",
+      task: "task-a",
+      snapshot: "snapshot-a",
+      path,
+      scope: { pages: [], blocks: [], collections: [], files: [path] },
+    });
+    assert.equal(decision.allowed, false, path);
+    assert.equal(decision.reason.includes("secret"), false, path);
+  }
+  const read = parsed({ version: 1, read: { pages: ["docs/**"] } });
+  const denied = decideAccess(read, {
+    capability: "read",
+    task: "task-a",
+    snapshot: "snapshot-a",
+    resource: { kind: "page", id: "private/secret.md" },
+  });
+  assert.equal(denied.allowed, false);
+  assert.equal(denied.rule, "read.pages");
+  assert.equal(denied.reason.includes("secret"), false);
+});
