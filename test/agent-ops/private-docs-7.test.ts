@@ -1,3 +1,4 @@
+// acc-029-private-docs-7: a denied request reveals no title, body, or page count
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

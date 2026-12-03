@@ -1,3 +1,4 @@
+// acc-029-private-docs-2: the access manifest maps visible resources to audiences and a policy digest
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

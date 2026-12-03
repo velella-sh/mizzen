@@ -1,3 +1,4 @@
+// acc-029-private-docs-4: navigation, search, and related content never name a private page
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

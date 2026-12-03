@@ -1,3 +1,4 @@
+// acc-029-private-docs-1: page, collection, and block visibility resolve inheritance, overrides, and redaction
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

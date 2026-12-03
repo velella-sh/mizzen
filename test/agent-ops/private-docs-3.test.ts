@@ -1,3 +1,4 @@
+// acc-029-private-docs-3: each audience variant is built from its permitted content and its own cache boundary
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

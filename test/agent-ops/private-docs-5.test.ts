@@ -1,3 +1,4 @@
+// acc-029-private-docs-5: machine-facing artifacts publish no private page, record, or reference
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
