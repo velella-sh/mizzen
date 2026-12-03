@@ -35,3 +35,5 @@ export {
   resolveEditorialPolicy,
 } from "./policy.ts";
 export type { EditorialScope } from "./policy.ts";
+export { applyEditorial } from "./build.ts";
+export type { EditorialBuildInput, EditorialBuildResult } from "./build.ts";
