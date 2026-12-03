@@ -503,11 +503,12 @@ export function createServer(options: ServerOptions): Server {
         if (typeof params !== "object" || params === null || Array.isArray(params)) {
           throw new McpError("invalid-params", "initialize needs a JSON object of parameters.", { stage: "protocol" });
         }
-        const asked = params.protocolVersion;
-        const version = (SUPPORTED_VERSIONS as readonly unknown[]).includes(asked) ? (asked as string) : SUPPORTED_VERSIONS[0];
         profile = detectClient(params as unknown as ClientHello, { protocolVersions: SUPPORTED_VERSIONS });
+        const upgrade = profile.problems.find((problem) => problem.code === "client.protocol-version-unsupported");
+        if (upgrade !== undefined) throw new McpError(upgrade.code, upgrade.message, { stage: "protocol" });
         options.onClient?.(profile);
         negotiate(params, profile);
+        const version = profile.protocolVersion;
         protocolVersion = version;
         if (typeof params.clientInfo === "object" && params.clientInfo !== null) {
           const info = params.clientInfo as Record<string, unknown>;

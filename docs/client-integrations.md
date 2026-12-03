@@ -138,13 +138,15 @@ The output contains a command, its arguments, and no credential. The same client
 | `contractVersion: 2` or newer | Refused with `client.version-newer`: update the server or send version 1. |
 | `0`, negative, a string, a fraction | Refused with `client.version-invalid`; versions are never guessed from text. |
 | Unknown protocol version | Answered with the newest supported protocol; recorded as a fallback problem. |
+| `experimental.mizzen.protocolVersions` | The highest version in the server's list that the client also lists is selected; an empty intersection is refused before a session or task is created. |
 
 ### Protocol failure codes
 
 | Code | When |
 | --- | --- |
 | `client.protocol-version-invalid` | `protocolVersion` is not a string; the server answers with its newest version. |
-| `client.protocol-version-fallback` | A string version this build does not speak; the server answers with its newest version. |
+| `client.protocol-version-fallback` | A single string version this build does not speak; the server answers with its newest version. |
+| `client.protocol-version-unsupported` | The client lists the protocol versions it speaks and none is shared; the refusal names the versions to upgrade to and no session opens. |
 | `client.version-newer` | The experimental contract version is newer than this build. |
 | `client.version-invalid` | The experimental contract version is not a positive integer. |
 | `parse-error` | A line is not JSON; the server refuses it and keeps serving until the stream ends. |

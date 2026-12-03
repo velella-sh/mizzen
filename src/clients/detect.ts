@@ -108,10 +108,32 @@ export function detectClient(hello: ClientHello | undefined, options: DetectOpti
     problems.push(located("/protocolVersion", "client.protocol-version-fallback", `Protocol version ${asked} is not supported; the server answers with ${supported[0]}.`));
   }
 
+  // A client may list every version it speaks; the highest one both sides share wins. An empty
+  // intersection is refused before a session opens, so a failed preflight changes no state.
+  const declared =
+    isRecord(experiment) && Array.isArray(experiment.protocolVersions)
+      ? experiment.protocolVersions.filter((version): version is string => typeof version === "string" && version !== "")
+      : undefined;
+  let negotiated = asked !== undefined && supported.includes(asked) ? asked : supported[0]!;
+  if (declared !== undefined && declared.length > 0) {
+    const shared = supported.filter((version) => declared.includes(version));
+    if (shared.length === 0) {
+      problems.push(
+        located(
+          "/capabilities/experimental/mizzen/protocolVersions",
+          "client.protocol-version-unsupported",
+          `No protocol version is shared; upgrade the client to one of ${supported.join(", ")}.`,
+        ),
+      );
+    } else {
+      negotiated = shared[0]!;
+    }
+  }
+
   return {
     contractVersion: 1,
     client: { id: descriptor.id, name: known ? descriptor.name : name ?? descriptor.name },
-    protocolVersion: asked !== undefined && supported.includes(asked) ? asked : supported[0]!,
+    protocolVersion: negotiated,
     capabilities,
     fallbacks: fallbacksOf(capabilities),
     problems,
