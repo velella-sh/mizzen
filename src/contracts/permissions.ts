@@ -219,6 +219,10 @@ export interface AccessGrant {
   readonly expiresAt?: string;
   /** The instant the approval was revoked, as ISO-8601; absent means it stands. */
   readonly revokedAt?: string;
+  /** The operation this approval covers; absent covers the whole capability scope. */
+  readonly action?: AccessOperation;
+  /** The one resource this approval covers, as the audit line names it; absent covers the request scope. */
+  readonly resource?: string;
 }
 
 /** Everything one decision needs. */
@@ -232,6 +236,8 @@ export interface AccessRequest {
   readonly delegator?: AgentDelegation;
   /** The explicit time the decision is made at, as ISO-8601; needed to honour expiry and revocation. */
   readonly now?: string;
+  /** The operation the request is made through, when it came from `decideOperation`. */
+  readonly operation?: AccessOperation;
   /** The resource for `read`. */
   readonly resource?: AccessResource;
   /** The site-relative path for `write`. */

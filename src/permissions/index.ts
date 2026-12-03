@@ -31,6 +31,7 @@ export {
   namesWithin,
   networkRule,
   readRule,
+  requestResource,
   sortAudit,
   writeRule,
   writeScopeWithin,

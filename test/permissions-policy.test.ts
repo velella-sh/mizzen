@@ -310,3 +310,38 @@ test("classification filters reads and omits denied fields", () => {
   const unknown = parseAccessPolicy({ version: 1, read: { classifications: ["classified"] } });
   assert.ok(unknown.problems.some((problem) => problem.path === "/read/classifications/0"));
 });
+
+test("an approval is bound to its actor, action, resource, and snapshot", () => {
+  const policy = parsed({
+    version: 1,
+    capabilities: { write: true },
+    write: { paths: ["docs/**"], scope: { files: ["docs/**"] } },
+    approvals: { write: true },
+  });
+  const request = {
+    operation: "propose-edit" as const,
+    task: "task-a",
+    snapshot: "snapshot-a",
+    actor: { agent: "agent-a", client: "cli/1.0", credential: "key-a" },
+    path: "docs/guide.md",
+    scope: { pages: [], blocks: [], collections: [], files: ["docs/guide.md"] },
+  };
+  const grant = {
+    id: "grant-1",
+    capability: "write" as const,
+    principal: "person-1",
+    decision: "approved" as const,
+    reason: "Approved for the guide.",
+    snapshot: "snapshot-a",
+    policy: accessPolicyFingerprint(policy),
+    files: ["docs/guide.md"],
+    actor: "agent-a",
+    action: "propose-edit" as const,
+    resource: "docs/guide.md",
+  };
+  assert.equal(decideOperation(policy, { ...request, approvals: [] }).rule, "approval.required");
+  assert.equal(decideOperation(policy, { ...request, approvals: [grant] }).approval, "grant-1");
+  assert.equal(decideOperation(policy, { ...request, approvals: [{ ...grant, action: "propose-publish" }] }).rule, "approval.scope");
+  assert.equal(decideOperation(policy, { ...request, approvals: [{ ...grant, resource: "docs/other.md" }] }).rule, "approval.scope");
+  assert.equal(decideOperation(policy, { ...request, snapshot: "snapshot-b", approvals: [grant] }).rule, "approval.stale");
+});

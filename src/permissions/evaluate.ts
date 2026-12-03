@@ -285,6 +285,8 @@ function approvalFor(policy: AccessPolicy, request: AccessRequest): AccessDecisi
 function covers(grant: AccessGrant, request: AccessRequest): boolean {
   if (grant.actor !== undefined && grant.actor !== request.actor?.agent) return false;
   if (grant.delegator !== undefined && grant.delegator !== request.delegator?.id) return false;
+  if (grant.action !== undefined && grant.action !== request.operation) return false;
+  if (grant.resource !== undefined && grant.resource !== requestResource(request)) return false;
   switch (request.capability) {
     case "write": {
       if (request.path === undefined) return false;
@@ -398,20 +400,24 @@ export function delegatePolicy(parent: AccessPolicy, child: AccessPolicy): Acces
   };
 }
 
+/** The stable resource name a request is about, in the form an approval or audit line records. */
+export function requestResource(request: AccessRequest): string | undefined {
+  return request.capability === "read"
+    ? request.resource?.kind === "other"
+      ? undefined
+      : request.resource?.id
+    : request.capability === "execute"
+      ? request.runner
+      : request.capability === "network"
+        ? request.destination === undefined
+          ? undefined
+          : destinationOf(request.destination)
+        : request.path;
+}
+
 /** One audit line for a decision. It names ids, never content, secrets, or a denied value. */
 export function auditOf(policy: AccessPolicy, request: AccessRequest, decision: AccessDecision): AccessAuditRecord {
-  const resource =
-    request.capability === "read"
-      ? request.resource?.kind === "other"
-        ? undefined
-        : request.resource?.id
-      : request.capability === "execute"
-        ? request.runner
-        : request.capability === "network"
-          ? request.destination === undefined
-            ? undefined
-            : destinationOf(request.destination)
-          : request.path;
+  const resource = requestResource(request);
   return {
     version: 1,
     task: request.task,
