@@ -13,6 +13,18 @@ export type AccessCapability = "read" | "write" | "execute" | "network" | "publi
 /** The four operations the gateway policy distinguishes. Each maps to exactly one capability. */
 export type AccessOperation = "read" | "propose-edit" | "execute" | "propose-publish";
 
+/** How much an operation can change if it is misused. */
+export type AccessRisk = "low" | "medium" | "high";
+
+/** The declared risk of one operation in one policy-table version. */
+export interface AccessOperationRisk {
+  readonly version: 1;
+  readonly operation: AccessOperation;
+  readonly risk: AccessRisk;
+  /** A reserved operation needs its own capability; a lower one never covers it. */
+  readonly reserved: boolean;
+}
+
 /** The stage a network destination is approved for. Build, verify, and replay are offline by default. */
 export type AccessStage = "build" | "verify" | "replay" | "publish";
 
@@ -241,9 +253,10 @@ export interface AccessOperationRequest extends Omit<AccessRequest, "capability"
   readonly operation: AccessOperation;
 }
 
-/** A decision that also names the operation it decided. */
+/** A decision that also names the operation and its declared risk. */
 export interface AccessOperationDecision extends AccessDecision {
   readonly operation: AccessOperation;
+  readonly risk: AccessRisk;
 }
 
 /** One audit line: the task, actor, capability, decision, rule, and approval, never the content. */

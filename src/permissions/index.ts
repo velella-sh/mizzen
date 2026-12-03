@@ -54,6 +54,7 @@ export {
 } from "./redact.ts";
 export { audiencesOf, pageResource, readablePage } from "./read.ts";
 export { ACCESS_OPERATIONS, decideOperation, operationCapability } from "./operation.ts";
+export { ACCESS_OPERATION_RISK, ACCESS_RISK_VERSION, operationRisk } from "./risk.ts";
 export {
   agentSessionId,
   parseAgentIdentity,
