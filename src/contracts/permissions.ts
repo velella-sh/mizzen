@@ -60,8 +60,8 @@ export type VisibilityValue = "public" | "private" | readonly string[];
 
 /** The cache boundary a variant is written under. A private variant is never stored under a public key. */
 export interface AccessCachePolicy {
-  readonly scope: "public" | "audience";
-  /** SHA-256 of the policy digest and the variant's audience. */
+  readonly scope: "public" | "audience" | "preview";
+  /** SHA-256 of the policy digest, the variant's audience, and a preview's canonical base and commit. */
   readonly key: string;
   /** `Cache-Control` directives the host should attach to every resource of this variant. */
   readonly directives: readonly string[];

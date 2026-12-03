@@ -886,7 +886,7 @@ export async function buildModel(root: string, options: BuildModelOptions = {}):
   );
   const access =
     visibilityConfigured(config, pages) || visibilityBlocks || audience.length > 0
-      ? siteAccessOf(config, pages, audience)
+      ? siteAccessOf(config, pages, audience, options.preview)
       : undefined;
   const publishedConfig = { ...config, collections: publishedCollectionsConfig };
 

@@ -221,16 +221,28 @@ export function visibilityConfigured(config: SiteConfig, pages: readonly { reado
   return pages.some((page) => !isPublicVisibility(page.visibility));
 }
 
-/** The access state a build carries when it is restricted to `audience`. */
-export function siteAccessOf(config: SiteConfig, pages: readonly { readonly url: string; readonly visibility?: VisibilityValue }[], audience: readonly string[]): SiteAccess {
+/** The access state a build carries when it is restricted to `audience`; a preview is private whatever its audience. */
+export function siteAccessOf(
+  config: SiteConfig,
+  pages: readonly { readonly url: string; readonly visibility?: VisibilityValue }[],
+  audience: readonly string[],
+  preview?: { readonly canonicalBase: string; readonly commit?: string },
+): SiteAccess {
   const policy = visibilityPolicy(config, pages);
   const sorted = [...new Set(audience)].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   const privateVariant = sorted.length > 0;
-  const cache: SiteAccess["cache"] = {
-    scope: privateVariant ? "audience" : "public",
-    key: hash(`${policy}\0${sorted.join(",")}`),
-    directives: privateVariant ? ["private, no-store"] : ["public, max-age=300"],
-  };
+  const previewKey = preview === undefined ? "" : `${preview.canonicalBase}\0${preview.commit ?? ""}`;
+  const cache: SiteAccess["cache"] = preview === undefined
+    ? {
+        scope: privateVariant ? "audience" : "public",
+        key: hash(`${policy}\0${sorted.join(",")}`),
+        directives: privateVariant ? ["private, no-store"] : ["public, max-age=300"],
+      }
+    : {
+        scope: "preview",
+        key: hash(`${policy}\0${sorted.join(",")}\0preview\0${previewKey}`),
+        directives: ["private, no-store"],
+      };
   return { version: 1, audience: sorted, policy, cache };
 }
 
