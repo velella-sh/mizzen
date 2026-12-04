@@ -9,6 +9,11 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { Ajv2020 as Ajv2020Class } from "ajv/dist/2020.js";
 import type { ProvenanceInteropInput } from "../src/contracts/verification.ts";
+import {
+  buildProvenanceStatement,
+  canonicalProvenanceStatement,
+  PROVENANCE_INTEROP_VERSION,
+} from "../src/verification/proof.ts";
 
 const PACKAGE = fileURLToPath(new URL("..", import.meta.url));
 const DIR = fileURLToPath(new URL("fixtures/verified-change/provenance-interop/", import.meta.url));
@@ -106,5 +111,80 @@ test("#1603 an independent reader resolves exactly the recorded compatibility cl
     [...input.artifacts]
       .map((artifact) => ({ name: artifact.name, sha256: artifact.sha256 }))
       .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)),
+  );
+});
+
+test("#1608 the mapper writes the checked-in canonical statement", () => {
+  const expected = fixture("expected.json");
+  const result = buildProvenanceStatement(fixture("input.json"));
+  assert.deepEqual(result.problems, []);
+  assert.ok(result.statement !== undefined);
+  assert.equal(PROVENANCE_INTEROP_VERSION, 1);
+  assert.equal(
+    canonicalProvenanceStatement(result.statement),
+    readFileSync(join(DIR, expected.canonical), "utf8"),
+    "the bytes match the fixture an independent reader checks",
+  );
+});
+
+test("#1608 artifact order does not change the statement bytes", () => {
+  const input = fixture("input.json") as ProvenanceInteropInput;
+  const first = buildProvenanceStatement(input);
+  const second = buildProvenanceStatement({ ...input, artifacts: [...input.artifacts].reverse() });
+  assert.ok(first.statement !== undefined && second.statement !== undefined);
+  assert.equal(canonicalProvenanceStatement(first.statement), canonicalProvenanceStatement(second.statement));
+
+  const text = canonicalProvenanceStatement(first.statement);
+  assert.doesNotMatch(text, /\d{4}-\d{2}-\d{2}T/u, "the statement carries no clock");
+  assert.doesNotMatch(text, /\/Users\/|\/tmp\//u, "the statement carries no host path");
+});
+
+test("#1608 invalid fixtures are refused with positioned diagnostics", () => {
+  const expected = fixture("expected.json");
+  for (const entry of expected.invalidInputs) {
+    const result = buildProvenanceStatement(fixture(entry.fixture));
+    assert.equal(result.statement, undefined, `${entry.fixture} is refused`);
+    assert.deepEqual(
+      result.problems.map(({ path, code }) => ({ path, code })),
+      entry.problems,
+      `${entry.fixture} problems`,
+    );
+    for (const problem of result.problems) assert.ok(problem.message.length > 0);
+  }
+});
+
+test("#1608 an empty artifact list is refused", () => {
+  const input = fixture("input.json") as ProvenanceInteropInput;
+  const result = buildProvenanceStatement({ ...input, artifacts: [] });
+  assert.equal(result.statement, undefined);
+  assert.deepEqual(
+    result.problems.map(({ path, code }) => ({ path, code })),
+    fixture("expected.json").emptyArtifacts,
+  );
+});
+
+test("#1608 missing and mistyped fields are refused before any statement exists", () => {
+  const missing = buildProvenanceStatement({});
+  assert.equal(missing.statement, undefined);
+  assert.deepEqual(
+    missing.problems.map(({ code }) => code),
+    ["provenance.missing", "provenance.missing", "provenance.missing", "provenance.missing"],
+  );
+
+  const mistyped = buildProvenanceStatement({ version: 1, source: "x", builder: 1, artifacts: "x" });
+  assert.equal(mistyped.statement, undefined);
+  assert.deepEqual(mistyped.problems.map(({ code }) => code), ["provenance.type", "provenance.type", "provenance.type"]);
+});
+
+test("#1608 a whitespace-only artifact name is refused", () => {
+  const input = fixture("input.json") as ProvenanceInteropInput;
+  const result = buildProvenanceStatement({
+    ...input,
+    artifacts: [{ name: "   ", sha256: "a".repeat(64) }],
+  });
+  assert.equal(result.statement, undefined);
+  assert.deepEqual(
+    result.problems.map(({ path, code }) => ({ path, code })),
+    [{ path: "/artifacts/0/name", code: "provenance.invalid-artifact" }],
   );
 });
