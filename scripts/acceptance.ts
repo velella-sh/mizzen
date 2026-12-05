@@ -227,7 +227,7 @@ export async function run(argv: readonly string[]): Promise<number> {
   const parsed = parseScope(readFileSync(scopePath, "utf8"));
   const scope = parsed.scope ?? { version: "", features: [] };
   const caseIds = CASES.map((entry) => entry.id);
-  const testFiles = new Set(readdirSync(join(ROOT, "test")).filter((name) => name.endsWith(".test.ts")).map((name) => `test/${name}`));
+  const testFiles = new Set(readdirSync(join(ROOT, "test"), { encoding: "utf8", recursive: true }).map((name) => name.replace(/\\/g, "/")).filter((name) => name.endsWith(".test.ts")).map((name) => `test/${name}`));
   const problems = [
     ...parsed.problems,
     ...validateScope(scope, caseIds, readFileSync(join(ROOT, "CHANGELOG.md"), "utf8"), testFiles),
