@@ -10,6 +10,7 @@ import { readTypeDoc } from "../src/api-reference/typedoc.ts";
 import { parseAuthoringDraft, validateAuthoringDraft } from "../src/authoring/draft.ts";
 import { authoringPreview } from "../src/authoring/preview.ts";
 import { environmentListText, formatBehaviorText } from "../src/behavior/format.ts";
+import { behaviorMatrixHtml } from "../src/behavior/matrix.ts";
 import { previewVersionArchive } from "../src/versions/archive.ts";
 
 function validDraft(): Record<string, unknown> {
@@ -288,12 +289,12 @@ test("readJavadoc, readRustdoc, sameRustdocLock, and authoringPreview error path
       } as never,
       draft: {
         version: 1,
-        item: "api:other",
-        title: "Other",
-        pageType: "guide",
-        slug: "/guide/other/",
-        block: "other",
-        body: "No heading.\n",
+        item: "api:greet",
+        title: "Greet",
+        pageType: "reference",
+        slug: "/reference/greet/",
+        block: "greet-ref",
+        body: "# Greet {#greet-ref}\n\nLine one\nline two [[bogus:123]].\n\n```ts\nconst x = 1;\n```\n\n- Item one\n> Quote\n",
         unknowns: [],
         limitations: [],
         questions: [],
@@ -303,4 +304,50 @@ test("readJavadoc, readRustdoc, sameRustdocLock, and authoringPreview error path
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("behaviorMatrixHtml renders findings, redacted/unresolved evidence, and replaced status", () => {
+  const pos = { file: "docs/b.md", line: 1, column: 1, endLine: 1, endColumn: 1 };
+  const html = behaviorMatrixHtml(
+    {
+      version: 1,
+      source: { version: "0.2.9" },
+      coverage: {
+        total: 1,
+        verified: 0,
+        unverified: 1,
+        private: 0,
+        byStatus: { supported: 0, experimental: 0, deprecated: 1, removed: 0 },
+        surface: { linked: 1, missing: 1 },
+      },
+      behaviors: [
+        {
+          id: "b.old",
+          title: "Old",
+          normative: "Must work",
+          status: "deprecated",
+          statusAtVersion: "supported",
+          versions: { introduced: "0.2.8" },
+          replacement: "b.new",
+          source: pos,
+          page: { url: "/docs/b/" },
+          environments: [],
+          surface: [{ item: "api:old", state: "missing" }],
+          tests: [{ file: "test/b.test.ts", outcome: "pass", state: "missing" }],
+          evidence: [
+            { kind: "ci", redacted: true },
+            { kind: "ci", url: "http://insecure.example.com" },
+            { kind: "ci", id: "ev-1" },
+            { kind: "ci", url: "/evidence/1" },
+          ],
+          verification: { status: "unverified", reasons: ["missing test"] },
+        },
+      ],
+      findings: [{ code: "behavior.warn", severity: "warning", message: "Check me" }],
+    } as never,
+    { base: "/docs" },
+  );
+  assert.match(html, /evidence withheld/);
+  assert.match(html, /unresolved/);
+  assert.match(html, /Check me/);
 });
