@@ -1636,6 +1636,24 @@
       "release": "0.3.0"
     },
     {
+      "id": "javadoc-reference",
+      "title": "Import Javadoc packages, classes, methods, common tags and symbol links",
+      "status": "shipped",
+      "case": "acc-030-javadoc-reference",
+      "epic": 1574,
+      "issue": 1726,
+      "release": "0.3.0"
+    },
+    {
+      "id": "asyncapi-reference",
+      "title": "Generate AsyncAPI reference for channels, operations, messages, payload schemas, and servers",
+      "status": "shipped",
+      "case": "acc-030-asyncapi-reference",
+      "epic": 1571,
+      "issue": 1716,
+      "release": "0.3.0"
+    },
+    {
       "id": "algolia-index-migration",
       "title": "Migrate a locked Algolia search snapshot",
       "status": "shipped",
@@ -2728,6 +2746,15 @@
       "case": "acc-030-redirect-formats",
       "epic": 1575,
       "issue": 1727,
+      "release": "0.3.0"
+    },
+    {
+      "id": "hosting-config-import",
+      "title": "Read Netlify and Vercel hosting config into Mizzen config",
+      "status": "shipped",
+      "case": "acc-030-hosting-config-import",
+      "epic": 1579,
+      "issue": 1740,
       "release": "0.3.0"
     }
   ]
