@@ -130,7 +130,7 @@ test("the committed scope preserves the original 290 issue mappings and proofs f
   assert.ok(parsed.scope);
   const mapped = parsed.scope.features.filter((feature) => feature.issue !== undefined && feature.release === undefined);
   assert.equal(mapped.length, 290);
-  const files = new Set(readdirSync(join(ROOT, "test")).filter((name) => name.endsWith(".test.ts")).map((name) => `test/${name}`));
+  const files = new Set(readdirSync(join(ROOT, "test"), { encoding: "utf8", recursive: true }).map((name) => name.replace(/\\/g, "/")).filter((name) => name.endsWith(".test.ts")).map((name) => `test/${name}`));
   assert.deepEqual(validateScope(parsed.scope, CASE_IDS, CHANGELOG, files), []);
 });
 

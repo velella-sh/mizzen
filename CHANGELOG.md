@@ -4,6 +4,372 @@ Releases of this package are tagged `v<version>`. Add a one-line fragment in `ch
 
 ## Unreleased
 
+## 0.2.9 — 2026-12-05
+
+This release adds trusted agent operations, verified change proofs and portable evidence contracts, cross-repository federation and propagation, documentation importers (Sphinx, Read the Docs, Jekyll, Hugo, Nextra, Docsify, Astro Content Collections, Jupyter notebooks), API reference formats (GraphQL, AsyncAPI, TypeDoc, Rustdoc, Javadoc), hosting/redirect/version/Algolia migrations, and offline export. An existing `0.2.8` site needs no content migration: every new key, contract, and command is opt-in. See [upgrade notes](docs/upgrade-0.2.9.md) and `fixtures/compat-0.2.8/README.md`.
+
+### Added
+
+- Import saved Jupyter notebooks with `mizzen import jupyter`: preview Markdown pages, code and captured text, extract static images, and report omitted output at its notebook position. Case: `acc-030-jupyter-notebooks`.
+- Add `apiReference.format: graphql` to build deterministic reference pages from pinned GraphQL SDL schemas with type links, deprecations, source positions, and surface diffs. (#1570)
+- Generate deterministic AsyncAPI reference pages, aligned JSON, and surface coverage with positioned diagnostics for unresolved references.
+- Add `apiReference.format: typedoc` to import TypeDoc 2.0 JSON snapshots with signatures, inheritance, source spans, symbol links, and baseline signature diffs. (#1572)
+- Import locked rustdoc JSON into stable reference pages and compare snapshots to report removed Rust APIs.
+- Import pinned Javadoc JSON snapshots into distinct overload-preserving reference pages with symbol link and tag diagnostics.
+- Track translation reviews by source hash in `translation-review.json` and `mizzen surface --json`, including the status and provenance of locale fallbacks.
+Theme contract 1.9 adds optional translation review metadata to page sources.
+- Added `mizzen import version-archive` and `@velella/mizzen/version-archive` to migrate archived documentation versions with canonical URLs, banners, and equivalent-page links (#1577).
+- Add `mizzen import hosting` and `@velella/mizzen/hosting-config` to preview and translate Netlify (`netlify.toml`) and Vercel (`vercel.json`) build, base, header, and redirect settings into `mizzen.yml` with positioned semantic-difference reporting.
+- Define the versioned Verified Change Envelope contract, its canonical bytes, positioned diagnostics, and the conformance fixtures for valid, missing-base, and invalid-scope changes.
+- Define the Stable Source Identity contract and check in the fixture host with its expected reports.
+- Define the Versioned Evidence Vocabulary contract and check in the fixture with its expected reports.
+- Add a small, self-contained Sphinx source fixture with a captioned toctree, an image, a figure, and one unsupported `raw` directive, with its expected mapping and diagnostic checked in.
+- Add a small, self-contained Jekyll source fixture with a custom collection permalink, a local image, a plugin-dependent page, and its expected inventory.
+- Publish the ChangeEnvelope schema with the package and its canonical parser from the compiled module, deriving ids for the envelope and both snapshots and refusing a missing base, an escaping scope path, or a mismatched id with stable positioned diagnostics.
+- Resolve namespaced repository, commit, path, symbol, block, and record references, and reject colliding namespaces and ambiguous paths at their source spans.
+- Read every evidence state with its reason, source, and snapshot, and keep an absent signal unknown instead of zero or verified.
+- Define the Portable Knowledge Bundle contract and fixtures: a source snapshot, graph, evidence, visibility, content hashes, and artifact references, with canonical bytes and positioned problems.
+- Define the public capability descriptor and its versioned preflight result.
+- Run the Verified Change Envelope acceptance case (acc-030-verified-change-spec) from the compiled package and packaged schema: two independent producers give byte-identical envelopes, and a missing base or invalid scope is refused.
+- Verify Stable Source Identity from the packed, installed package.
+- Verify the Versioned Evidence Vocabulary from the packed, installed package.
+- Add the canonical Portable Knowledge Bundle writer and offline verifier: sorted content-addressed entries, a digest over the manifest, and a refusal of tampered, missing, executable, or private-in-public entries.
+- Resolve client capabilities to a compatible path or a versioned preflight refusal.
+- Run the Portable Knowledge Bundle acceptance case (acc-030-knowledge-bundle-spec) from the compiled package: two writes give byte-identical files, an independent consumer verifies every referenced hash offline, and a tampered, missing, or executable entry is refused without executing content.
+- Verify the Portable Capability Descriptor from the packed, installed package.
+- Publish the Portable Policy Decision contract: one versioned allow/deny with actor, resource, policy fingerprint, snapshot, approval reference, positioned diagnostics, and a representative fixture whose denials carry no refused source or value.
+- Define the versioned Verification Receipt contract, its canonical bytes, positioned diagnostics, and the fixtures for a valid receipt, a changed artifact byte, and a missing required check.
+- Define the SARIF 2.1.0, JUnit, and LCOV evidence contract and fixtures: every report names its source and snapshot, every result normalizes to one evidence state, and a broken report or unresolved source stays invalid.
+- Replay one fixed policy and snapshot into portable allow/deny decisions with actor, resource, policy fingerprint, snapshot, and approval reference; a denial carries a stable machine-readable code and no refused source or value, and the canonical report is deterministic in any request order.
+- Create and validate versioned Verification Receipts offline with derived proof, check-output, and artifact digests, required check ids, and deterministic ordering.
+- Define the versioned provenance interoperability contract: map source identity, builder, snapshot, and artifact SHA-256 digests to an in-toto Statement v1 with a SLSA provenance v1 predicate, shipping the input schema, positioned diagnostics, conformance fixtures, and the exact field claims the fixture exercises.
+- Define the public offline change attestation contract: an optional detached Ed25519 signature over a canonical change envelope or verification receipt, bound to its payload hash and target snapshot and verified against a trust policy that pins the public key.
+- Define the version-1 public change conformance contract and its fixture manifest: valid, invalid, tampered, visibility-restricted, and version-mismatched cases each name their public check, expected outcome, and stable codes. The schema ships at `schema/change-conformance.schema.json`.
+- Run the Portable Policy Decision acceptance case (acc-030-policy-decision-spec) from the compiled package: one fixed policy and snapshot replay to the checked-in decisions, a reversed request list gives byte-identical canonical text, every denial omits the refused source and value, and an invalid policy is refused.
+- Run the Versioned Verification Receipt acceptance case (acc-030-verification-receipt-spec) from the compiled package: the checked-in receipt is reproduced byte-for-byte and a changed byte or missing required check is refused.
+- Map provenance inputs to canonical in-toto/SLSA statements from the compiled module: subjects sorted by artifact name, the repository and snapshot recorded as resolved dependencies, and invalid, duplicate, or empty artifact digests refused with stable positioned diagnostics.
+- Sign and verify offline change attestations with deterministic Ed25519: a pinned key signs the canonical envelope or receipt bytes and its target snapshot, a trusted signature verifies with no network or clock, a wrong key, changed payload, or other snapshot is refused with a positioned code, and missing input is reported as unsigned instead of trusted.
+- Run public change conformance from an installed manifest with `mizzen conformance <manifest.json> [--format markdown|json]`: every declared valid, invalid, tampered, visibility-restricted, and version-mismatched fixture is executed through the public parsers, and a missing fixture or a case this build cannot execute fails instead of passing silently.
+- Run the provenance interoperability acceptance case (acc-030-provenance-interop) from the compiled package: an independent reader verifies every recorded in-toto/SLSA claim, artifact order cannot change the bytes, and malformed, duplicate, or empty artifact inputs are refused with positioned diagnostics.
+- Run the Offline Change Attestation acceptance case (acc-030-change-attestation) from the compiled package: a pinned signature over the fixed envelope verifies as trusted, a wrong key, changed payload, or other snapshot is refused with the checked-in codes, unsigned input is reported as unsigned, signing twice gives the same bytes, and a verification receipt is bound to its proof hash and snapshot.
+- Run the Public Change Conformance acceptance case (acc-030-change-conformance) from the compiled package: a clean project outside the repository runs the checked-in manifest in Markdown and canonical JSON, every required fixture id appears, a restricted bundle's bytes never reach the report, and a missing fixture or an unexecuted case fails the run.
+- Define the Independent Producer SDK contract and fixtures: explicit snapshots and evidence in, canonical envelope and bundle bytes with positioned problems out.
+- Define the Independent Read-only Consumer SDK contract and fixtures: read one bundle directory, verify every byte, and diff two snapshots with a fixed field and entry order.
+- Add the Independent Producer SDK: assemble, validate, and write a canonical ChangeEnvelope and Portable Knowledge Bundle from explicit snapshots and evidence, with no engine pipeline.
+- Implement the Independent Read-only Consumer SDK: read a Portable Knowledge Bundle directory, verify every entry byte offline, and diff two snapshots in a fixed field and entry order.
+- Define the public local extension manifest contract: version 1 capabilities, requested permissions, and a SHA-256 entry digest, with the discovery and preflight result types and a fixture covering valid, excess-permission, mismatched-integrity, traversal, absolute, and missing cases.
+- Define the versioned public stability and migration contract: the surface snapshot, the semver and deprecation policy, the version-0 migration, and the positioned diagnostics for an unannounced breaking change.
+- Implement SARIF, JUnit, and LCOV evidence normalization offline: read the three reports without starting their tools, bind every result to a source and snapshot, and keep malformed, unsupported, or unresolved input invalid with positioned diagnostics.
+- Run the Independent Producer SDK acceptance case (acc-030-producer-sdk) from the compiled package: an external project builds the checked-in change and bundle, passes byte-level conformance, verifies the written bundle offline, and gets a positioned diagnostic for an invalid input.
+- Verify the Independent Read-only Consumer SDK through the installed package: acc-030-consumer-sdk reads, verifies, and diffs the checked-in snapshots from a clean project, and the tampered, missing, version-mismatch, absent-manifest, and non-JSON cases fail with their recorded codes.
+- Discover local extension manifests from configured paths and preflight them without execution: version, name, entry, capabilities, requested permissions, and a SHA-256 entry digest are checked, excess permissions and mismatched bytes are refused, and traversal or absolute entries never reach the filesystem. Results are deterministic across configured path order.
+- Add the versioned stability snapshot reader, the version-0 migration, and the compatibility check that refuses an unannounced breaking change.
+- Verify SARIF, JUnit, and coverage evidence through the installed package: acc-030-evidence-report-interop reads the checked-in reports from a clean project, and a broken report, an unsupported version, an unresolved source, or a mismatched snapshot stays unverified.
+- Run the Local Extension Manifest acceptance case (acc-030-extension-manifest) from the compiled package: the checked-in valid extension is discovered ready, an excess permission and a mismatched SHA-256 are refused before execution, traversal and absolute entries are refused, and the configured paths give the same result in either order.
+- Verify the stability contract from the compiled package: the version-0 fixture migrates to the checked-in snapshot, the compatible report is byte-stable, and an unannounced or early removal fails.
+- Define the public Shareable Change Proof Card contract and fixtures: version 1 fixes the canonical JSON and SVG fields for the repository, base and target snapshots, public scope, receipt-derived verification status, receipt link, and positioned diagnostics, with checked-in success, tamper, failed-check, and artifact cases.
+- Define the Shareable Verified Semantic Diff contract: a public version 1 input over a verified change and its actual snapshots, a deterministic JSON report and HTML page that link every change to its source, evidence, and receipt, unchanged paths and headings, and positioned diagnostics that keep private paths and absolute references out of public output.
+- Define the public Claim Coverage Map contract and fixtures: version 1 fixes the claims-to-evidence JSON and HTML shape, the covered-only-through-verified-citation rule, public withholding, positioned diagnostics, and the mixed, duplicate-claim, and unknown-public cases.
+- Emit the Shareable Change Proof Card from a real envelope and a versioned verification receipt: the builder derives verified status from the receipt digest, required checks, artifact bytes, subject id and snapshot, writes deterministic canonical JSON and SVG, and drops the card to unverified when either artifact changes without printing a private page or local path.
+- Implement the Shareable Verified Semantic Diff: build a deterministic public JSON report and HTML page against the actual snapshot bytes a Verified Change Envelope names, compare Markdown by heading section, list unchanged paths and headings, link every change to its source, evidence, and receipt, and mark a change incomplete when its evidence is removed while withholding private paths and absolute references.
+- Build the Claim Coverage Map: version 1 maps public claims to positioned source spans and versioned evidence, raises coverage only through a verified citation, keeps broken and uncited claims unknown, withholds private claims, and writes deterministic JSON and HTML.
+- Define the public contract for the Unknown Evidence Map: unknowns carry a source span, sorted scope, stated reason, and the one evidence id that resolves them, with public filtering and a versioned reconciliation rule.
+- Define the versioned Decision Provenance Story contract: a public JSON document and HTML page that follow a decision through its supersession chain, publish each predecessor's source sections and the semantic diff that replaced it, and report a removed source or a withheld record as an explicit state instead of a shorter history.
+- Run the Shareable Change Proof Card acceptance case (acc-030-change-proof-card) from the compiled package: an external project builds the checked-in canonical JSON and SVG from a real envelope and versioned receipt, a changed envelope, required check, or artifact byte drops the card to unverified with its recorded code, and the public artifact keeps a private page and a local receipt path out of both formats.
+- Run the Shareable Verified Semantic Diff acceptance case (acc-030-verified-diff-share) from the compiled package: the checked-in report and page are reproduced byte-for-byte, each change links to its source, evidence, and receipt, order cannot change the bytes, and removing a change's evidence marks the installed report incomplete with the recorded diagnostic.
+- Verify the Claim Coverage Map through the installed package: case `acc-030-claim-coverage-map` compiles the package, imports `evidence/coverage.js`, and confirms the checked-in JSON and HTML, the covered-only-through-verified rule, public withholding, and the positioned duplicate-claim diagnostic.
+- Implement the Unknown Evidence Map: unknown entries carry their source span, sorted scope, reason, and needed evidence id; only a verified record resolves one, public filtering keeps private unknowns out of the JSON and HTML, and reconciliation names added, removed, resolved, reopened, changed, and stable entries.
+- Build the Decision Provenance Story from parsed decision records: follow a superseding decision back to its predecessor, publish the predecessor's source sections and the semantic diff in context, decision, rationale, alternatives, links, and evidence, and keep a removed record or a withheld audience as an explicit missing or withheld step in deterministic JSON and HTML.
+- Verify the Unknown Evidence Map through the installed package: case `acc-030-unknown-evidence-map` compiles the package, imports `evidence/unknown-map.js`, and confirms the two fixture snapshots resolve only through verified evidence, the checked-in JSON and HTML bytes, the reconciliation, public withholding, and the positioned duplicate-unknown diagnostic.
+- Run the Decision Provenance Story acceptance case (acc-030-decision-provenance-story) from the compiled package: an external project follows the checked-in chain to its predecessor, builds the canonical JSON and HTML, reports a removed record as an explicit missing step with its positioned code, and keeps private text and a withheld record out of both formats.
+- Define the public Source-guided Documentation Tour contract and fixtures: version 1 fixes the docs-to-source JSON and HTML shape, stable `stop-<id>` links, the snapshot-bound current and stale rule, public withholding, positioned diagnostics, and the mixed, moved, duplicate-stop, and unknown-public cases.
+- Define the public contract for the Change Impact Story: predictions and observations match on kind and target, a node is confirmed only by verified evidence, unmatched predictions and observed differences stay visible, and public filtering keeps withheld targets out.
+- Define the versioned Agent Handoff Proof contract: a shareable JSON document with the task, proposed change, evidence, checks, remaining work, and a filtered trace, plus the offline verify and replay path a fresh consumer reads without the previous process state.
+- Build the Source-guided Documentation Tour: version 1 turns public docs stops into stable `stop-<id>` links and source-span links, marks a stop `stale` when its recorded snapshot is not the current one, withholds private stops, and writes deterministic JSON and HTML.
+- Implement the Change Impact Story: matched predictions and observations become public impact nodes with the observed span, only verified evidence confirms them, unmatched predictions and observed differences stay visible, the diff adapter turns a controlled API change into page and section observations, and withheld targets never reach the JSON or HTML.
+- Build the Agent Handoff Proof: turn a parsed trace into a shareable JSON document with the task, change receipts, evidence, checks, and remaining work, withhold every reference the reader's audience may not see, carry the filtered trace for offline replay, and verify or replay it from a canonical digest with no producer state.
+- Define the public Citation Quality Lab contract and fixtures: version 1 fixes the per-claim answer score, block-citation resolution against a snapshot, explicit unknowns, public withholding, positioned diagnostics, and the mixed, bad-citation, duplicate-answer, and unknown-public cases.
+- Add the Shareable Migration Proof Card contract: `MIGRATION_PROOF_CARD_VERSION` ships from `@velella/mizzen/contracts`, and `docs/verified-change/migration-proof-card.md` fixes the public input (a real import's accuracy and coverage reports plus the paths a card may name), the canonical JSON output, the derived `complete` flag, public withholding, and the positioned diagnostics. The checked-in fixture is a plain import with one unsupported file that needs a person, so no reader can read it as complete.
+- Verify the Source-guided Documentation Tour through the installed package: case `acc-030-source-guided-tour` compiles the package, imports `graph/tour.js`, follows every public stop to its real source span, checks the checked-in JSON and HTML, surfaces the stale stop after a moved source path, withholds private stops, and reads the positioned duplicate-stop diagnostic.
+- Verify the Change Impact Story through the installed package: case `acc-030-change-impact-story` compiles the package, imports `propagation/impact-story.js` and `diff/impact.js`, confirms the checked-in JSON and HTML bytes, turns a controlled API change into observations, keeps a withheld target out, and reports the positioned invalid-fixture diagnostics.
+- Run the Agent Handoff Proof acceptance case (acc-030-agent-handoff-proof) from the compiled package: a fresh consumer builds the checked-in proof bytes, verifies and replays the handoff with no prior process state, and confirms the staff-only check, internal page, private diff, and local paths are absent while a dropped check fails verification.
+- Score externally supplied answers claim by claim against snapshot-bound block evidence, reject a plausible answer whose citation is stale, missing, or does not quote the block, and publish the deterministic JSON and HTML citation quality report.
+- Generate the Shareable Migration Proof Card from a real import: `src/import/proof-card.ts` recomputes file, block, link, and asset fidelity from the importer's accuracy and coverage reports, publishes every public manual item with its source and line, derives `complete` so one unresolved item can never read as a full migration, withholds items outside the public path list, and replaces a note that quotes a machine-local path. The same reports in any order give byte-identical canonical JSON.
+- Add case `acc-030-citation-quality-lab`: the installed package reproduces the checked-in citation quality JSON and HTML, rejects the plausible bad-citation answer at zero percent, and positions the duplicate-answer diagnostic.
+- Verify the Shareable Migration Proof Card through the installed package: case `acc-030-migration-proof-card` compiles the package, imports the fixture with the real plain importer, rebuilds its accuracy and coverage reports, and reproduces the checked-in canonical card byte-for-byte. The one unsupported file stays visible as an unresolved manual item and keeps `complete` false, reordering the reports cannot change the bytes, a manual item outside the public path list is withheld, and a machine-local manual source is refused with `migration-proof-card.report` without leaking the path.
+- Define the public release evidence pack: one versioned document binding a release to its in-toto/SLSA provenance, docs and code checks recorded by output hash, and the tarball and attestation files it carries by relative path and SHA-256, with offline verification and positioned diagnostics.
+- Define the public contract for the Public Reproducibility Comparison: two isolated build records are reproduced only when every locked input, the config, the tools, and every output digest agree, the first divergence is attributed to its category and path, and public filtering keeps a withheld path out of the JSON and HTML.
+- Define the v1 multi-repository trust map contract: two namespaced bundles, private and public variants, and positioned diagnostics.
+- Implement the public release evidence pack: assemble the canonical pack from release outputs with the existing provenance mapper, read it offline under the contract rules, and verify downloaded bytes and policy-required checks so a changed tarball or a lost required check is refused with a positioned diagnostic.
+- Implement the Public Reproducibility Comparison: two isolated builds are compared by locked input, config, tool, environment, and output digests, the first divergence is attributed to its category and path, an environment-only difference stays visible without failing identical bytes, and a withheld path is counted instead of rendered.
+- Build the multi-repository trust map: combine two namespaced bundles and filter private and public variants.
+- Define the versioned Verification Timeline contract: one HTML page and one JSONL document from a parsed trace, covering the task, change, check, approval, and publish-proposal events, with explicit gaps for a missing receipt or an invalid approval.
+- Define the public contract for the Public Proof Explainer: versioned claims, limitations, and missing or unexecuted receipt checks, with representative fixtures and positioned diagnostics.
+- Verify the public release evidence pack through the installed package: compile the package, read the checked-in pack from the built module, and confirm that a changed tarball or a removed required check is refused.
+- Run the Public Reproducibility Comparison acceptance case (acc-030-reproducibility-challenge) from the compiled package: two isolated builds compare as reproduced, a changed pinned input and a changed host time zone are attributed to their category, a private differing path is withheld, and the invalid fixture gives its positioned codes.
+- Verify the multi-repository trust map through the installed package: case acc-030-organization-trust-map.
+- Build the Verification Timeline: project a parsed trace into an ordered HTML page and JSONL document, keep every recorded event including refusals and skipped work, filter references the reader's audience may not see, and emit explicit gaps for a missing receipt or an invalid approval.
+- Implement the Public Proof Explainer: derive proved, failed, missing, and unexecuted claims from a versioned receipt, keep explicit limitations, filter public rows, and write matching canonical JSON and Markdown.
+- Run the Verification Timeline acceptance case (acc-030-verification-timeline) from the compiled package: build the checked-in JSONL and HTML bytes, keep the missing receipt and refused approval visible as gaps, replay the same event order, and confirm the staff-only check, internal page, private publish proposal, and local paths are absent.
+- Verify the Public Proof Explainer through the installed package: case acc-030-proof-explainer, with valid, missing, and unexecuted checks, matching written and JSON results, and the recorded diagnostic for an invalid receipt.
+- Define the Sphinx import contract: the folder it accepts, the file kinds it maps, the directives it converts, the toctree navigation it generates, and the positioned `import.*` diagnostics an unsupported directive produces.
+- Add the Read the Docs configuration import contract: `READTHEDOCS_CONFIG_VERSION` ships from
+`@velella/mizzen/contracts`, and `docs/verified-change/readthedocs-import.md` fixes the parsed host configuration (docs
+folder, builder, pinned tools, and every setting with its line and state), the positioned diagnostics, and the
+multilingual fixture. Only the Sphinx folder and builder map; every other hosting setting is reported, not dropped.
+- Define the version-1 Jekyll import contract: the file kinds, URL rules, diagnostic codes, checked-in fixture, and expected mapping.
+- Implement the Sphinx importer: read `conf.py` as text, convert reStructuredText pages, toctrees, admonitions, code blocks, images, and figures, generate the navigation, copy assets, and report an unsupported directive at its source span while keeping its text visible.
+- Add `mizzen import readthedocs`: parse a Read the Docs v2 configuration into the public `ReadTheDocsConfiguration`
+document, map `sphinx.configuration` and `sphinx.builder` to Markdown pages and their URL shape, turn each
+`locale/<code>/LC_MESSAGES` gettext catalog into that page's translation and a `languages` entry, and report every
+hosting setting Mizzen cannot carry — formats, submodules, the build image, pinned tool versions, and unknown keys — at
+its own line so the accuracy report never calls the migration full.
+- Import Jekyll Markdown, front matter, collections, permalinks, and static assets, keeping each page's exact URL and reporting plugins, Liquid tags, layouts, and unknown permalink placeholders at their source spans.
+- Add a small, self-contained Hugo source fixture with a taxonomy, a page bundle image, and mapped and unmapped shortcodes, plus its expected inventory.
+- Define the public contract for the Nextra import (`NEXTRA_IMPORT_VERSION` 1): `readNextraSiteOf` reads `pages/` and
+its `_meta.json` files into a deterministic page order with each page's source and destination URL, reports every
+component as converted, common, or custom with its line, and refuses a broken meta file at the line JSON names. The
+checked-in Nextra fixture and `expected.json` pin the success and failure cases.
+- Run the Sphinx import acceptance case (acc-030-sphinx-import) from the compiled package: preview and import the checked-in multi-page fixture, report the unsupported `raw` directive at its span, and build the generated project with the theme.
+- Verify the Read the Docs configuration import through the installed package (`acc-030-readthedocs-import`): the test
+compiles the package into a temporary folder, parses the checked-in `.readthedocs.yaml` into the pinned public document,
+imports the multilingual fixture with the real readthedocs importer, and checks that the accuracy output names every
+unsupported hosting setting at its line plus the reStructuredText page and the page outside the docs folder that need a
+person.
+- Verify Jekyll Import through the installed package: the compiled importer keeps the fixture's pages, post, and collection URLs, copies the image, reports the plugin and Liquid tags as manual items, writes identical projects twice, and builds the exact URLs.
+- Define the version 1 Hugo import contract: the parsed site configuration, the converted page document, the taxonomy and shortcode data, and the expected fixture results.
+- Implement the Nextra import (`mizzen import nextra`): pages under `pages/` keep their path with a `.md` extension, a
+standalone `Callout` becomes a directive, theme imports are removed, `_meta.json` titles and order become the generated
+navigation, `public/` and page-adjacent assets are copied, and every other component, expression, and `_meta` key is
+reported at its line. The importer is listed beside the other source importers in the CLI, README, and import guide.
+- Import Hugo content bundles, front matter, taxonomies, and assets: resolve page-bundle and static files, map `figure`, `ref`, and `relref` to Markdown, and report every unmapped shortcode, front matter key, and setting at its source line.
+- Verify the Nextra import through the installed package (`acc-030-nextra-import`): the test compiles the package into a
+temporary folder, reads the checked-in Nextra source into the pinned page order, source and destination URLs, folders,
+and common-versus-custom component report, runs the real nextra importer for the converted pages, both copied assets,
+and the `_meta` navigation, and checks that the accuracy output names every unsupported `_meta` key and component at its
+line.
+- Define the public contract for Docsify Import, including the `window.$docsify`
+configuration parser that reports every unsupported setting with its position
+instead of guessing.
+- Define the public contract for the Astro content collections import (`ASTRO_COLLECTIONS_VERSION` 1):
+`readAstroCollectionsOf` reads `src/content/config.ts` and `src/content/<collection>/` into declared collections,
+records, drafts, and references, checks the schema subset it can read, and reports every unsupported construct, schema
+violation, and missing reference at its line. The checked-in Astro fixture and `expected.json` pin the success and
+failure cases.
+- Verify Hugo Import from the compiled package: parse the pinned configuration, write the migrated pages, bundle, and static files, rewrite asset references, and inspect an unmapped shortcode in the accuracy report.
+- Implement Docsify Import: `README.md` becomes the home page, the sidebar and
+navbar become the generated navigation, the cover page joins the home page, a
+route alias becomes a redirect, and an author-owned file under `_media` moves
+to `assets/` so the built site still serves it.
+- Verify Docsify Import through the installed package: the compiled module maps
+the fixture, writes byte-identical projects, and builds every route.
+- Preview or convert compatible Netlify, Vercel, and Cloudflare Pages redirect files with `mizzen import redirects`. The report points to rules that need manual review before any file is written.
+- Additive ask render props raise the theme contract minor.
+- Additive editorial state and queue fields raise the theme contract minor.
+- Extend the theme-facing contract with the deploy manifest, host adapter, receipt, and preview comment types, raising the theme contract minor version.
+- Define the versioned gateway session contract for agent, client, project, pinned snapshot, capabilities, and policy lock, with a positioned diagnostic for every missing or incompatible field.
+- Give an agent a stable identity (agent id, client, and credential reference) whose session id and audit attribution do not depend on the prompt.
+- Define the versioned sandbox execution profile with filesystem, network, environment, and resource limits, and refuse an invalid profile before anything is created or spawned.
+- Define the versioned durable task state with goal, next step, snapshot, policy, checkpoint, receipt, lease, cancellation, and effects, and refuse an incomplete state before resume.
+- Refuse an ambiguous repository, unknown change, or missing snapshot in a versioned multi-repository change-set manifest before any work starts.
+- Pin each gateway session to one build snapshot and an explicit as-of value, so a repository change never silently moves reads, search, edit proposals, or verification onto a newer build.
+- Bound gateway sessions, in-flight calls, and the wait queue, and answer overload with a retryable outcome while keeping active session state.
+- Resolve a gateway session's identity through the configured credential verifier and bind it when the session opens, so later request metadata cannot change the authenticated actor.
+- Bind delegated approval grants to the agent and to the person or service it acts for, and record both the actor and delegator in every audit line.
+- Distinguish read, proposed edit, execute, and proposed publication in the gateway policy, each through its own capability.
+- Keep every tool of a session on the build it opened with, serving reads, search, and resources from that retained snapshot instead of the moving project.
+- Serve MCP over loopback HTTP with `--bind` (and `--port`), and require a `--credentials` file before a non-loopback address can listen at all.
+- Honour expiry and revocation on approval grants for fresh connections and resumed sessions, with explicit time inputs.
+- Classify read content as public, internal, restricted, or secret, and omit a field whose classification the reader's policy denies.
+- Declare a versioned risk level for every gateway operation, and let a reserved operation require its own scope.
+- Run each sandboxed command in a temporary workspace with a read-only source snapshot and a writable overlay, so a change never reaches the source before approval.
+- Write each durable step's checkpoint and output digest through an atomic replacement, so an interrupted write preserves the previous healthy checkpoint.
+- Choose durable retry eligibility from stable error codes and bounded backoff from an explicit seed, so replay reproduces the same schedule.
+- Serve only the project a gateway owns: a session naming another project is refused without echoing it, and policy-hidden pages stay out of reads, search, resources, and error metadata.
+- Bind an approval to its actor, action, resource, and snapshot, so a gated operation stays blocked until the exact matching approval is recorded.
+- Report a policy denial as a stable code, policy reference, needed scope, and safe next action that names no restricted resource or value.
+- Refuse sandbox reads and writes outside the workspace allowlist, including traversal, absolute paths, and source symlinks.
+- Keep sandbox networking closed by default; a run reaches only a host and port the profile names exactly.
+- Pin a session to its policy version and digest, and replay the same policy and inputs to the same allow or deny outcome.
+- Pass only the environment names a sandbox profile allows, and keep host credential files out of the workspace and output.
+- Apply sandbox deadline, output, CPU, memory, and disk budgets, and report a reached limit as its own result instead of a crash.
+- Require a live, owned lease for durable task progress, refuse a competing owner, and take over an expired lease with the next generation.
+- Bind durable retries to stable step and tool-call idempotency keys, so a repeated request records no duplicate edit, proposal, or receipt.
+- Check least privilege and audit attribution end to end with two synthetic agents that have different scopes and delegating identities.
+- Terminate run-owned processes and remove the temporary workspace after success, deadline, or cancellation while caller files stay intact.
+- Bound sandbox stdout, stderr, and artifacts by size and type, and escape control sequences and active markup before a report or UI displays them.
+- Resume a durable task after a process crash from its last healthy checkpoint, skipping every step that already succeeded.
+- Record a sandbox execution receipt with profile and snapshot digests, exit status, resource use, and output digests, and verify it offline without rerunning the command.
+- Cancel a durable task at a checkpoint boundary, keep its completed steps recoverable, and record one terminal cancelled status.
+- Verify end-to-end sandbox containment: filesystem and network denials and resource budgets are recorded, and a later allowed run starts clean and unaffected.
+- Migrate an earlier durable state through a versioned conversion, and keep the original file byte-identical when the conversion fails.
+- Detect checksum and schema corruption in a durable state, fail explicitly, and suggest the last healthy checkpoint instead of reporting success.
+- Bind every repository change to its repository id, pinned commit, build hash, and snapshot, so two repositories with the same folder or display name never merge.
+- Verify durable recovery across disconnect, crash, retry, and corruption end to end: final outputs and the deterministic receipt match an uninterrupted run.
+- Order cross-repository verification and publication proposals by their dependency graph, and report a cycle at the dependency edge before any edit.
+- Build an isolated context pack per repository and link only explicitly cited evidence the reader's clearance admits; a denied link contributes no path or content.
+- Publish the installed client contract in `initialize`: contract and protocol versions, transports, every tool with its capability requirement and input schema, answer formats, and per-capability fallbacks, so a client can check compatibility before it runs a tool.
+- Define the versioned workflow pack manifest with identity, version, parameters, checkpointed steps, capabilities, policy, outputs, and evidence requirements, and refuse an incomplete or incompatible pack before any step runs.
+- Negotiate the client contract and capability set at initialize: a newer client or session contract is refused with `contract-unsupported`, and every capability the client lacks is reported as a named fallback before any tool runs.
+- Prepare one atomic proposed transaction per repository, preserving partial failure status and leaving every original source intact.
+- Run initialize, discovery, read, edit proposal, error, and disconnect as recorded conformance scenarios; a gateway-only scenario is skipped, not failed, until #1780 lands.
+- Expose gateway sessions and task run receipts through `mizzen agent session` and `mizzen agent task receipt`, so a client without MCP reads the same JSON.
+- Name the fallback for clients without streamed answers or multi-repository support, so an older client gets a supported path instead of an unclear failure.
+- Add a redacted gateway health report with fixed healthy, degraded, and unhealthy samples; an unhealthy or unauthenticated session is never reported as ready.
+- Verify dependent changes together in their pinned workspaces: a required missing patch, a skipped check, or a failed behavior check marks the whole set unready.
+- Invalidate an old cross-repository proposal and its dependents when a base commit, build, or snapshot changes, so nothing applies to the new snapshot until it is replanned and checked.
+- Pin each workflow pack's manifest digest and origin digests in a reviewed lock, and refuse a changed input or source until the lock is rebuilt.
+- Keep a session's policy lock across a reconnect: the same session reopens on its pinned snapshot, and a server that no longer serves the pinned policy refuses it instead of reinterpreting it.
+- Generate a linked pull-request proposal per repository with title, scope, evidence, and dependency references, leaving creation and merge to an approved host action.
+- Run client-neutral compatibility harnesses through one adapter boundary, keeping each harness's observed result separate.
+- Negotiate the highest protocol version a client and server share, and refuse a client with no shared version with the upgrade path before any session or task state changes.
+- Check a workflow run's parameters, pinned snapshot, and resource allowance before the first step, and keep a secret value out of every prompt, report, and diagnostic.
+- Resume a partially failed cross-repository change set from its per-repository checkpoint: skip verified applied work, propose or verify only the rest, and keep dependents blocked on failure.
+- Publish the client compatibility matrix as versioned JSON and a Markdown table that agree on outcomes and keep a skipped harness visible.
+- Run a workflow pack through the durable task checkpoints, so every step binds its declared inputs, tool, budget, outputs, and checkpoint, and a resume applies only the steps that remain.
+- Document a consumer-defined workflow pack with the public manifest, schema, lock, an original two-step fixture, its expected output, and the exact location of an invalid field.
+- Discover installed and explicitly configured local workflow packs through `mizzen workflow list`, verify one against its reviewed lock with `mizzen workflow verify`, and run one from a caller-supplied steps file with `mizzen workflow run`, in stable order and without a registry.
+- Verify a three-repository API change end to end: the product API, SDK, and docs produce three linked proposals, and one failed behavior check marks the whole set unready.
+- Require evidence and executable acceptance checks for every declared workflow output, so finishing the last step without proof is never reported as workflow success.
+- Declare page, block, repository, and session scale corpora with CPU and memory budgets that fail on a missing, mismatched, or over-budget measurement.
+- Define the versioned audit event schema: actor, delegator, action, resource, policy, snapshot, receipt, and outcome, with no sensitive payload by default.
+- Check a candidate against the published `0.2.8` package, including the MCP client configuration, and record every additive change before release.
+- Ship a verified API-change workflow pack that plans SDK and documentation proposals from surface evidence and proves them with their required checks.
+- Ship a redacted incident workflow pack that proposes troubleshooting and a workaround with evidence links, and records the required approval before proposing publication.
+- Ship a release-preparation workflow pack that plans the version, changelog, migration, and documentation changes, and refuses any release claim that links to no executable acceptance case.
+- Prove an installed custom workflow pack survives a crash: resume and full replay produce the same outputs, acceptance proof, policy, receipt, and results digest.
+- Update the gateway graph incrementally: one changed file invalidates only its dependents, the result matches a clean build, and sessions keep reading their pinned prior snapshot.
+- Schedule concurrent gateway work fairly: a bounded worker pool alternates short reads with larger tasks, so a mixed workload stays within budget and reads complete.
+- Charge CPU, memory, storage, and request quotas per identity and project, refusing over-quota work without spending another scope's budget.
+- Include content, pinned snapshot, capabilities, and policy lock in cache identity so a differently authorized session cannot reuse a restricted cached answer.
+- Consume multi-repository manifests and their context packs in bounded chunks, keeping stable repository order and withholding the same evidence as a whole build.
+- Inject reproducible seeded interruptions into checkpoint, lock, and audit writes; surviving files still validate and replay deterministically.
+- Keep a recoverable copy of a durable state lock before migration, preserved on retry and after a failed intermediate step.
+- Serve authorized reads on a healthy pinned snapshot when an optional writer or provider fails, with an explicit degraded status in CLI health and gateway reads while unauthorized reads stay rejected.
+- Link every audited read, proposed edit, execution, and proposal to its session, task, direct actor, and delegated identity.
+- Redact audit resource, reason, and metadata at export, and record every retention deletion with a receipt instead of rewriting the surviving events.
+- Document the 0.2.9 contract changes and executable upgrade steps for gateway sessions, policy and sandbox, durable tasks, workflow packs, providers, editorial workflow, visibility, and offline export.
+- Fail the release check on a missing benchmark measurement or scale-corpus budget violation, and report corpus dimensions next to their budgets.
+- Query the audit ledger by actor, task, repository, outcome, and time range as JSON or Markdown.
+- Export audit spans and measurements to OpenTelemetry only with explicit enablement and an https endpoint; a missing or failed collector reports a reason and changes nothing.
+- Record duration, provider-reported tokens, tool calls, and resource use per audit task, and keep an unknown measurement unknown instead of zero.
+- Map all 190 features of the 0.2.9 plan to a stable acceptance id and a committed test, and fail when a test is missing.
+- Report denial, failure, and budget breach as local machine-readable alerts; missing or retained data reports unknown instead of a false recovery.
+- Define the versioned external answer provider contract with model, endpoint, credential reference, and capabilities.
+- Expose a versioned playground manifest built from the existing OpenAPI operation model, with servers, parameters, body, responses, and security descriptors, without changing the reference pages.
+- Define the provider-neutral search index with versioned stable document ids, URL, block, locale, documentation version, facets, and resolved visibility, and filter an index for an audience without leaking a restricted title.
+- Verify audit integrity end to end: a modified event, a rehashed record, or a silent deletion is invalid, and no public export carries a fixture secret.
+- Index retrievable evidence from the same built content snapshot the HTML and Markdown twins use.
+- Validate declared path, query, header, and body values against the operation schema before a request is built, reporting each failure at its own field.
+- Expose bearer, API key, OAuth, and OIDC security descriptors to the playground and keep submitted credentials in runtime memory until the authorized send step.
+- Diff two search indexes by stable document id and send only additions, updates, and deletions, so an unchanged page writes nothing and a removed page is deleted from the provider.
+- Expose the public Ask Docs question interface with locale, version, and snapshot pins and one stable answer shape.
+- Resolve playground server templates from explicit values or declared environment variables, rejecting a value outside the allowed set while the build keeps only templates and public defaults.
+- Generate deterministic curl, JavaScript, and Python samples from a validated playground request, with placeholder credentials.
+- Add interactive example declarations with a versioned front matter key and a positioned diagnostic for an invalid one.
+- Local authoring sessions now pin the site root, agent identity, access policy, and file snapshot, and never open a network listener by default.
+- Validate every answer citation at page, block, source span, and snapshot, and discard unsupported text.
+- Define the playground host adapter: an approved request returns status, headers, body, and duration, while a static build creates no transport and makes no network request.
+- Lock interactive example runtimes, dependency versions, and file digests in .mizzen-interactive.json; a normal build reads the lock and resolves nothing.
+- Publish each interactive example's allowed files at content-addressed URLs with provider manifests, refusing out-of-scope paths and symlinks.
+- The local authoring studio now lists permitted page URLs, source paths, blocks, collections, and assets, and omits paths outside the session policy.
+- Return an explicit unknown with a next place to check when retrieval or citations leave no evidence.
+- Classify playground failures as CORS, network, timeout, status, media type, or schema with stable human- and machine-readable codes, and never report an invalid response as a valid schema result.
+- Generate a StackBlitz payload from an example's allowed files and pinned settings, with no private file or credential.
+- Generate a CodeSandbox payload from the same locked snapshot, with an active link only when the page opts in.
+- Run a declared example under its approved sandbox profile and expose the execution receipt with the pinned runtime inputs.
+- Bound conversation history by a token budget and pin it to the snapshot, locale, and version of the question.
+- Join a playground result to the declared status and media type, cap text and binary responses, and describe a binary body as a verified download instead of embedding its bytes.
+- Keep interactive example manifests and embeds byte-identical across offline builds, in a stable file order.
+- Expose loading, ready, failed, and unsupported renderer states, with a failed example's own source position in the payload, page JSON, and a diagnostic.
+- The local authoring studio now resolves a block id to its file and exact source span, and marks a removed block or a moved span stale.
+- Expose accessible playground form and result data: labelled controls with stable ids, field-attached errors, tab order, and a status always written as text as well as tone.
+- Emit a static explanation, escaped code listing, and frame descriptor so an example stays usable without JavaScript or a provider.
+- The local authoring studio now exposes the front matter schema's fields and positioned findings, and refuses an invalid front matter edit before it can replace healthy source.
+- The local authoring studio now validates an asset's type, size, name, and destination, adds it safely, and denies an unapproved overwrite, escaping path, or symlink.
+- The local authoring studio now detects an external file change before saving, refuses the stale write, and returns the current hash, span, and text to resolve the conflict.
+- Verify a built playground operation end to end: resolve a server, validate a request with authorization, render code samples, execute a mock host call, match the declared response, and keep the fixture secret out of artifacts and logs.
+- Verify one pinned example end to end: both embed manifests, the local sandbox run and receipt, and no restricted file or network request.
+- The local authoring studio now saves a block edit by rewriting only its exact source span, keeping front matter, whitespace, and every other block byte for byte.
+- Define the draft, in-review, changes-requested, approved, and scheduled editorial states with an explicit transition table, a positioned refusal that leaves the state intact, and `editorial.lock.json` as the public input.
+- Declare page, collection, and block visibility as public, private, or an audience list; the public build contains only public content, and `:::private` or `:::audience{name="…"}` narrows a block.
+Theme contract 1.2 adds the page visibility and site access fields, so a theme can read them without requiring the new minor.
+- Filter indexed evidence by reader identity and visibility before any provider call, answer, or citation.
+- Resolve a sync's write credential only from an injected runtime source, refuse a pasted secret in the target, redact the secret from receipts, and filter documents by the destination's audience policy before indexing.
+- The local authoring studio now builds an incremental local preview with a page diff after a valid save, and keeps the last healthy preview when a build reports an error.
+- The local authoring studio now applies the session policy and identity to reads, saves, and publish proposals, writes one receipt per save, and never merges or deploys.
+- Resolve content owners, required reviewers, approval counts, and approver roles from `_data/editorial-policy.yml` by most-specific source path, and leave a page unapproved while a required reviewer is missing.
+- Redact credential-shaped provider input and make answer logging opt-in without ever recording the question.
+- Evaluate known-answer, unknown, locale, and version cases offline, failing a plausible answer with a wrong citation.
+- Sync the provider-neutral index to Algolia explicitly with an injected transport and a credential-reference environment variable, and return a receipt that never carries the write key.
+- Sync the provider-neutral index to Typesense, translating facets into filterable string-list fields and refusing a collection whose schema does not match before writing any document.
+- Sync the provider-neutral index to Meilisearch with filterable facet fields, wait for every write task, and keep a failed or unfinished task a failed sync.
+- Map answer, unknown, and correction outcomes onto the existing feedback signal, with the raw question opt-in only.
+- Expose loading, answer, unknown, and error renderer states with followable citations and escaped provider markup.
+- Record retryable search sync receipts: retry only transient provider failures under a bounded policy, verify the destination with a test query, and record counts, digests, attempts, and the query result without a credential.
+- The local authoring studio is now exported from the package entry, so a client reads a page, edits a block, and receives a preview through the public API.
+- Bind editorial review comments to a page, a block, and a source span, and keep a comment open or stale when its block changes or disappears instead of resolving it silently.
+- Verify Ask Docs end to end from the installed interface with a fake provider, build hash, citations, and visibility.
+- Verify all three provider adapters end to end with fake hosts, a changed and removed page, a simulated network error, and an offline Pagefind build that needs no provider.
+- Apply the required approval count, reviewer list, and approver roles before recording an approval, and refuse author or owner self-approval and unauthorized identities.
+- Publish `.mizzen/access.json`: a versioned map from each visible page and collection to its audiences and policy digest, so a host can enforce access without reading engine internals.
+- Define the versioned deploy manifest with base path, build hash, file digests, redirects, headers, visibility, and environment, and refuse an unverified or inconsistent build in deployment preflight.
+- Read the publish schedule from page front matter or `editorial.lock.json` and publish a page in a public build only when it is approved and the explicit `--as-of` day has reached its schedule.
+- Write `editorial-queue.json` and, when the policy asks, `editorial-queue.html` with each reviewed page's owner, state, approval count, comment counts, and schedule, withholding every private review comment.
+- Build an audience variant with `--audience <name>` (repeatable): each variant publishes only its permitted content, names its route and cache boundary in the access manifest, and never shares a cache entry with the public default.
+- Connect a host-verified identity and its audiences to the access manifest with `decideHostAccess`, which answers 200, 401, 403, or 404 without adding an authentication service to Mizzen.
+- Define the versioned consumer-host deploy adapter for create, update, verify, rollback, and delete, resolving credentials only from an explicit runtime environment and refusing unverified builds and unapproved destructive steps.
+- Remove an expired page from its route, navigation, search records, feeds, and sitemap, and keep its old address as a redirect to the explicit destination or as a tombstone.
+- Show draft and scheduled pages only in an explicit, authorized preview build, and treat a page's preview request as a request rather than permission for a public build to publish it.
+- Record the actor, time input, reason, and content snapshot on every editorial transition, and replay the same transitions to the same state, history, and build output.
+- Filter navigation, Pagefind search, related content, and suggestions by audience, so an unauthorized reader never sees a private page title or entry.
+- Keep page JSON, source maps, feeds, sitemap, llms.txt, raw data, and the API free of private pages, records, and links in every audience variant.
+- Verify the whole editorial lifecycle through the public build and CLI entry: a page moves from draft through requested changes and approval to a scheduled publish, self-approval and early publication are blocked, expiry redirects, and no private review comment reaches a public artifact.
+- Declare safe 401, 403, and 404 outcomes: a denied response carries only a status and a stable code, never a confidential title, body, or page count.
+- Give every variant its own cache key and `_headers` boundary: an audience or preview variant is `private, no-store` with `Vary: Authorization`, so one reader never receives another reader's cached bytes.
+- Map a deploy manifest to GitHub Pages files, base paths, and settings, with a transport seam that verifies every expected public page path and asset.
+- Map Netlify previews to a deploy manifest and record only the preview URL the host returns, so a failed upload or verification stays a failed outcome.
+- Rebuild previews under the same audience and redaction rules, and let the next build and host check drop a removed page or role, including references that used to point at it.
+- Map Vercel deployments with explicit project, target, and alias settings, keeping the credential out of both the manifest and the build output.
+- Map Cloudflare Pages deployments and routes to the manifest's base path, with a failed URL verification recorded as a failed, retryable receipt.
+- Bind a preview receipt to the host-returned URL, commit, build hash, and task, and let diffs and reports read that URL only after verification.
+- Define the locked external source bundle, its `bundle.json` manifest, and the first Notion fixture, and refuse a missing, inconsistent, or format-mismatched bundle offline.
+- Verify audience isolation end to end: representative variants agree across HTML, search, page JSON, and source maps, and a host with no verified identity serves only public content.
+- Generate one stable pull-request preview comment from a verified receipt, with the preview URL, changed pages, coverage, and failed checks, ready for an authorized consumer to update in place.
+- Require an approval bound to the intended preview and last known build hash for rollback and delete, and refuse operations that target production or a different snapshot before calling the host.
+- Import Notion export pages, hierarchy, blocks, and assets, and report each unsupported block at its pinned page and line.
+- Import Confluence spaces, pages, and attachments, and keep a custom macro as an unresolved item with its page, line, name, and remedy.
+- Check the release candidate's private pages, private blocks, remote bind, credentials in sync receipts, and uncited provider output, with a recorded result per check.
+- Verify every deploy host adapter against a fake host through the compiled package and a real build artifact, where a missing credential or an unexecuted verification never becomes a passing result.
+- Import GitBook content, hierarchy, navigation, and valid links, and report unsupported variant semantics instead of hiding them.
+- Import ReadMe pages, categories, and API reference pages, and count an operation the export lost in migration fidelity data.
+- Copy permitted assets under stable digest names, rewrite image, download, and embed references to the copy, and refuse an invalid, changed, escaping, or unauthorized asset with a diagnostic.
+- Record the published `@velella/lateen@0.2.8` run against the candidate and the renderer contract it consumes, so the theme claim is backed by an exact package version and a consumer harness.
+- Map internal links and anchors to destination URLs, keep old source paths as redirects, and report a broken anchor at its page and line.
+- Map recognized source restrictions to public, private, or audience visibility, and keep an unknown permission private instead of public.
+- Define the snapshot-bound offline export manifest: the audience, locale, version, formats, ordered pages, derived metadata, and the canonical snapshot hash that pins them. The additive export records on the theme-facing output contract raise the theme contract minor.
+- Reuse the shared accuracy report for external migrations: page, block, link, and asset totals on both sides, with each unresolved finding navigable at its page and line.
+- Build print-ready HTML from the ordered document: a title page, a table of contents, one logical printed page per source page, and printable replacements for controls and embedded media.
+- Derive a document title, language, version, and a page-and-heading bookmark outline from site metadata and navigation, and print it in the table of contents without a local path or clock value.
+- Embed every local image and font a page references with its SHA-256 digest and a `<path>.license` sidecar, reading only the site tree and never the network; a missing asset fails the export before anything is written.
+- Ship a documentation-migration workflow pack that previews the import, reports fidelity, proposes link repairs, builds the target, and refuses a complete-migration claim while content is unresolved.
+- Verify all four external fixtures import and build twice from the compiled package with byte-identical output, no network, and every unresolved item accounted for.
+- Render the PDF from the verified print HTML with core fonts, document metadata, a bookmark outline, internal destinations, external link annotations, and a receipt that pins the HTML digest and the renderer.
+- Rebase internal page and heading links to their exported section or anchor in print, PDF, and bundle pages, keep external destinations absolute and marked, and rewrite local asset references to their bundled paths.
+- Build the reproducible offline HTML folder: an index, one page per manifest entry at a stable path, relative navigation, a shared stylesheet, and embedded assets, with two exports producing identical bytes.
+- Add a local search index and client to the offline bundle, and keep the visible contents and links working without JavaScript or any search service.
+- Bound an export by page count and asset bytes, process pages and assets in deterministic chunks, and report a page, asset, or budget failure with an export.* diagnostic that writes no bundle and no successful receipt.
+- Verify both export formats from the compiled package twice, comparing every digest and checking metadata, internal links, document structure, and the absence of private fixture content.
+- Verify byte-identical builds and exports, durable crash recovery and terminal replay, and an edit rollback that preserves a later independent edit.
+- Record the Node version beside the candidate commit and tarball digest in the release acceptance summary, so the publish evidence names the environment every case ran in.
+- Map each stage of the 0.2.9 demo to its acceptance ids and committed tests, and record the candidate commit, Node version, tarball digest, and receipts the run must capture.
+
+### Fixed
+
+- Refuse traversal and percent-encoded write paths before the file system is read, and keep denied paths out of error messages.
+- Check a runner's allowed arguments before it starts, so a granted command cannot receive an argument its policy does not name.
+- Classify unsupported protocol versions, malformed payloads, and disconnects with stable MCP error codes, and keep stacks and credentials out of every answer.
+
 ## 0.2.8 — 2026-11-28
 
 This release adds a compiled tool module for a page, control over the table of contents, social image templates a theme can ship, theme contract version numbers, and the data-site gaps an organization site needs. An existing `0.2.7` site needs no content migration: every new key is optional, and the only output that differs from `0.2.7` is the redirect page. The [upgrade notes](docs/upgrade-0.2.8.md) show each change with an example, and `fixtures/compat-0.2.7/README.md` records the compatibility check against the published `0.2.7`. Each item names the acceptance case in `release/scope.json` that proves it.

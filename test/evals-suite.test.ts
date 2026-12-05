@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { EVAL_RUBRIC_WEIGHTS } from "../src/contracts/evals.ts";
 import { runEvalSuite } from "../src/evals/index.ts";
 import { referenceRunner } from "../src/evals/reference.ts";
+import { version } from "../src/index.ts";
 
 const Ajv2020 = createRequire(import.meta.url)("ajv/dist/2020.js") as new (options: object) => { compile(schema: object): (value: unknown) => boolean; errors?: unknown[] };
 const SUITE = fileURLToPath(new URL("../fixtures/evals", import.meta.url));
@@ -33,7 +34,7 @@ test("the reference suite is deterministic and green with no recorded gap", asyn
 test("a case reports every pin, the rubric, and separate components", async () => {
   const { report } = await runEvalSuite({ suite: SUITE });
   assert.equal(report.run.package, "source");
-  assert.equal(report.pins.mizzen, "0.2.8");
+  assert.equal(report.pins.mizzen, version);
   assert.deepEqual(report.rubric.weights, EVAL_RUBRIC_WEIGHTS);
   assert.ok(Math.abs(Object.values(EVAL_RUBRIC_WEIGHTS).reduce((total, weight) => total + weight, 0) - 1) < 1e-9);
   for (const item of report.cases) {

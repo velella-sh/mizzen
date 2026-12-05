@@ -1,5 +1,5 @@
 {
-  "version": "0.2.8",
+  "version": "0.2.9",
   "features": [
     {
       "id": "mdx-runtime-subset",
@@ -8,7 +8,7 @@
       "case": "acc-030-mdx-runtime-subset",
       "test": "test/mdx.test.ts",
       "epic": 1568,
-      "release": "0.3.0"
+      "release": "0.2.9"
     },
     {
       "id": "translation-review",
@@ -17,7 +17,7 @@
       "case": "acc-030-translation-review",
       "epic": 1576,
       "issue": 1731,
-      "release": "0.3.0"
+      "release": "0.2.9"
     },
     {
       "id": "check-reports",
@@ -1633,7 +1633,7 @@
       "case": "acc-030-rustdoc-reference",
       "epic": 1573,
       "issue": 1714,
-      "release": "0.3.0"
+      "release": "0.2.9"
     },
     {
       "id": "javadoc-reference",
@@ -1642,7 +1642,7 @@
       "case": "acc-030-javadoc-reference",
       "epic": 1574,
       "issue": 1726,
-      "release": "0.3.0"
+      "release": "0.2.9"
     },
     {
       "id": "typedoc-reference",
@@ -1651,7 +1651,7 @@
       "case": "acc-030-typedoc-reference",
       "epic": 1572,
       "issue": 1713,
-      "release": "0.3.0"
+      "release": "0.2.9"
     },
     {
       "id": "graphql-reference",
@@ -1660,7 +1660,7 @@
       "case": "acc-030-graphql-reference",
       "epic": 1570,
       "issue": 1711,
-      "release": "0.3.0"
+      "release": "0.2.9"
     },
     {
       "id": "asyncapi-reference",
@@ -1669,7 +1669,7 @@
       "case": "acc-030-asyncapi-reference",
       "epic": 1571,
       "issue": 1716,
-      "release": "0.3.0"
+      "release": "0.2.9"
     },
     {
       "id": "astro-collections-import",
@@ -1678,7 +1678,7 @@
       "case": "acc-030-astro-collections-import",
       "epic": 1567,
       "issue": 1697,
-      "release": "0.3.0"
+      "release": "0.2.9"
     },
     {
       "id": "algolia-index-migration",
@@ -1687,7 +1687,7 @@
       "case": "acc-030-algolia-index-migration",
       "epic": 1578,
       "issue": 1733,
-      "release": "0.3.0"
+      "release": "0.2.9"
     },
     {
       "id": "import-mkdocs",
@@ -2757,7 +2757,7 @@
       "status": "shipped",
       "case": "acc-030-jupyter-notebooks",
       "epic": 1569,
-      "release": "0.3.0"
+      "release": "0.2.9"
     },
     {
       "id": "fix-the-data-benchmark",
@@ -2773,7 +2773,7 @@
       "case": "acc-030-redirect-formats",
       "epic": 1575,
       "issue": 1727,
-      "release": "0.3.0"
+      "release": "0.2.9"
     },
     {
       "id": "hosting-config-import",
@@ -2782,7 +2782,7 @@
       "case": "acc-030-hosting-config-import",
       "epic": 1579,
       "issue": 1740,
-      "release": "0.3.0"
+      "release": "0.2.9"
     },
     {
       "id": "version-archive-migration",
@@ -2791,7 +2791,266 @@
       "case": "acc-030-version-archive-migration",
       "epic": 1577,
       "issue": 1732,
-      "release": "0.3.0"
+      "release": "0.2.9"
+    },
+    {
+      "id": "agent-handoff-proof",
+      "title": "Agent Handoff Proof",
+      "status": "shipped",
+      "test": "test/verified-change/agent-handoff-proof.test.ts",
+      "release": "0.2.9"
+    },
+    {
+      "id": "capability-descriptor-spec",
+      "title": "Capability Descriptor Spec",
+      "status": "shipped",
+      "test": "test/verified-change/capability-descriptor-spec.test.ts",
+      "release": "0.2.9"
+    },
+    {
+      "id": "change-attestation",
+      "title": "Change Attestation",
+      "status": "shipped",
+      "test": "test/verified-change/change-attestation.test.ts",
+      "release": "0.2.9"
+    },
+    {
+      "id": "change-conformance",
+      "title": "Change Conformance",
+      "status": "shipped",
+      "test": "test/verified-change/change-conformance.test.ts",
+      "release": "0.2.9"
+    },
+    {
+      "id": "change-impact-story",
+      "title": "Change Impact Story",
+      "status": "shipped",
+      "test": "test/verified-change/change-impact-story.test.ts",
+      "release": "0.2.9"
+    },
+    {
+      "id": "change-proof-card",
+      "title": "Change Proof Card",
+      "status": "shipped",
+      "test": "test/verified-change/change-proof-card.test.ts",
+      "release": "0.2.9"
+    },
+    {
+      "id": "citation-quality-lab",
+      "title": "Citation Quality Lab",
+      "status": "shipped",
+      "test": "test/verified-change/citation-quality-lab.test.ts",
+      "release": "0.2.9"
+    },
+    {
+      "id": "claim-coverage-map",
+      "title": "Claim Coverage Map",
+      "status": "shipped",
+      "test": "test/verified-change/claim-coverage-map.test.ts",
+      "release": "0.2.9"
+    },
+    {
+      "id": "consumer-sdk",
+      "title": "Consumer Sdk",
+      "status": "shipped",
+      "test": "test/verified-change/consumer-sdk.test.ts",
+      "release": "0.2.9"
+    },
+    {
+      "id": "decision-provenance-story",
+      "title": "Decision Provenance Story",
+      "status": "shipped",
+      "test": "test/verified-change/decision-provenance-story.test.ts",
+      "release": "0.2.9"
+    },
+    {
+      "id": "docsify-import",
+      "title": "Docsify Import",
+      "status": "shipped",
+      "test": "test/verified-change/docsify-import.test.ts",
+      "release": "0.2.9"
+    },
+    {
+      "id": "envelope",
+      "title": "Envelope",
+      "status": "shipped",
+      "test": "test/verified-change/envelope.test.ts",
+      "release": "0.2.9"
+    },
+    {
+      "id": "evidence-report-interop",
+      "title": "Evidence Report Interop",
+      "status": "shipped",
+      "test": "test/verified-change/evidence-report-interop.test.ts",
+      "release": "0.2.9"
+    },
+    {
+      "id": "evidence-vocabulary",
+      "title": "Evidence Vocabulary",
+      "status": "shipped",
+      "test": "test/verified-change/evidence-vocabulary.test.ts",
+      "release": "0.2.9"
+    },
+    {
+      "id": "extension-manifest",
+      "title": "Extension Manifest",
+      "status": "shipped",
+      "test": "test/verified-change/extension-manifest.test.ts",
+      "release": "0.2.9"
+    },
+    {
+      "id": "hugo-import",
+      "title": "Hugo Import",
+      "status": "shipped",
+      "test": "test/verified-change/hugo-import.test.ts",
+      "release": "0.2.9"
+    },
+    {
+      "id": "jekyll-import",
+      "title": "Jekyll Import",
+      "status": "shipped",
+      "test": "test/verified-change/jekyll-import.test.ts",
+      "release": "0.2.9"
+    },
+    {
+      "id": "knowledge-bundle-spec",
+      "title": "Knowledge Bundle Spec",
+      "status": "shipped",
+      "test": "test/verified-change/knowledge-bundle-spec.test.ts",
+      "release": "0.2.9"
+    },
+    {
+      "id": "migration-proof-card",
+      "title": "Migration Proof Card",
+      "status": "shipped",
+      "test": "test/verified-change/migration-proof-card.test.ts",
+      "release": "0.2.9"
+    },
+    {
+      "id": "nextra-import",
+      "title": "Nextra Import",
+      "status": "shipped",
+      "test": "test/verified-change/nextra-import.test.ts",
+      "release": "0.2.9"
+    },
+    {
+      "id": "organization-trust-map",
+      "title": "Organization Trust Map",
+      "status": "shipped",
+      "test": "test/verified-change/organization-trust-map.test.ts",
+      "release": "0.2.9"
+    },
+    {
+      "id": "policy-decision-spec",
+      "title": "Policy Decision Spec",
+      "status": "shipped",
+      "test": "test/verified-change/policy-decision-spec.test.ts",
+      "release": "0.2.9"
+    },
+    {
+      "id": "producer-sdk",
+      "title": "Producer Sdk",
+      "status": "shipped",
+      "test": "test/verified-change/producer-sdk.test.ts",
+      "release": "0.2.9"
+    },
+    {
+      "id": "proof-explainer",
+      "title": "Proof Explainer",
+      "status": "shipped",
+      "test": "test/verified-change/proof-explainer.test.ts",
+      "release": "0.2.9"
+    },
+    {
+      "id": "provenance-interop",
+      "title": "Provenance Interop",
+      "status": "shipped",
+      "test": "test/verified-change/provenance-interop.test.ts",
+      "release": "0.2.9"
+    },
+    {
+      "id": "readthedocs-import",
+      "title": "Readthedocs Import",
+      "status": "shipped",
+      "test": "test/verified-change/readthedocs-import.test.ts",
+      "release": "0.2.9"
+    },
+    {
+      "id": "release-evidence-pack",
+      "title": "Release Evidence Pack",
+      "status": "shipped",
+      "test": "test/verified-change/release-evidence-pack.test.ts",
+      "release": "0.2.9"
+    },
+    {
+      "id": "reproducibility-challenge",
+      "title": "Reproducibility Challenge",
+      "status": "shipped",
+      "test": "test/verified-change/reproducibility-challenge.test.ts",
+      "release": "0.2.9"
+    },
+    {
+      "id": "source-guided-tour",
+      "title": "Source Guided Tour",
+      "status": "shipped",
+      "test": "test/verified-change/source-guided-tour.test.ts",
+      "release": "0.2.9"
+    },
+    {
+      "id": "source-identity-spec",
+      "title": "Source Identity Spec",
+      "status": "shipped",
+      "test": "test/verified-change/source-identity-spec.test.ts",
+      "release": "0.2.9"
+    },
+    {
+      "id": "sphinx-import",
+      "title": "Sphinx Import",
+      "status": "shipped",
+      "test": "test/verified-change/sphinx-import.test.ts",
+      "release": "0.2.9"
+    },
+    {
+      "id": "stability-contract",
+      "title": "Stability Contract",
+      "status": "shipped",
+      "test": "test/verified-change/stability-contract.test.ts",
+      "release": "0.2.9"
+    },
+    {
+      "id": "unknown-evidence-map",
+      "title": "Unknown Evidence Map",
+      "status": "shipped",
+      "test": "test/verified-change/unknown-evidence-map.test.ts",
+      "release": "0.2.9"
+    },
+    {
+      "id": "verification-receipt-spec",
+      "title": "Verification Receipt Spec",
+      "status": "shipped",
+      "test": "test/verified-change/verification-receipt-spec.test.ts",
+      "release": "0.2.9"
+    },
+    {
+      "id": "verification-timeline",
+      "title": "Verification Timeline",
+      "status": "shipped",
+      "test": "test/verified-change/verification-timeline.test.ts",
+      "release": "0.2.9"
+    },
+    {
+      "id": "verified-change-spec",
+      "title": "Verified Change Spec",
+      "status": "shipped",
+      "test": "test/verified-change/verified-change-spec.test.ts",
+      "release": "0.2.9"
+    },
+    {
+      "id": "verified-diff-share",
+      "title": "Verified Diff Share",
+      "status": "shipped",
+      "test": "test/verified-change/verified-diff-share.test.ts",
+      "release": "0.2.9"
     }
   ]
 }
