@@ -17,6 +17,7 @@ import { algoliaIndexMigration } from "./algolia-index-migration.ts";
 import { rustdocReference } from "./rustdoc-reference.ts";
 import { javadocReference } from "./javadoc-reference.ts";
 import { typedocReference } from "./typedoc-reference.ts";
+import { graphqlReference } from "./graphql-reference.ts";
 import { asyncapiReference } from "./asyncapi-reference.ts";
 import { acceptRedirectFormats } from "./redirect-formats.ts";
 import { acceptHostingConfigImport } from "./hosting-config-import.ts";
@@ -2336,4 +2337,5 @@ export const CASES: readonly AcceptanceCase[] = [
   jupyterNotebooks,
   javadocReference,
   typedocReference,
+  graphqlReference,
 ];

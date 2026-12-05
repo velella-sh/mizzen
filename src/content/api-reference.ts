@@ -6,12 +6,13 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import type { Diagnostic, NavItem, Page, SiteConfig, SourcePos } from "../contracts/index.ts";
-import { buildApiReferencePages, buildAsyncApiReferencePages, javadocPages, rustdocPages, typedocPages, type ApiReferencePage } from "../api-reference/pages.ts";
+import { buildApiReferencePages, buildAsyncApiReferencePages, graphqlPages, javadocPages, rustdocPages, typedocPages, type ApiReferencePage } from "../api-reference/pages.ts";
 import { buildPlaygroundManifest } from "../api-reference/playground.ts";
 import { readApiReference, readAsyncApiReference } from "../api-reference/read.ts";
 import { readJavadoc } from "../api-reference/javadoc.ts";
 import { readRustdoc, sameRustdocLock } from "../api-reference/rustdoc.ts";
 import { readTypeDoc } from "../api-reference/typedoc.ts";
+import { readGraphql } from "../api-reference/graphql.ts";
 import { DEFAULT_TOC } from "../model/toc.ts";
 
 /** What the build gets from one reference. */
@@ -172,6 +173,54 @@ async function buildTypeDoc(root: string, config: SiteConfig): Promise<BuiltApiR
   return { title, pages: [index, ...pages], navigation, diagnostics };
 }
 
+async function buildGraphql(root: string, config: SiteConfig): Promise<BuiltApiReference> {
+  const reference = config.apiReference!;
+  const [current, baseline] = await Promise.all([
+    readGraphql(root, reference.source),
+    reference.baseline === undefined ? undefined : readGraphql(root, reference.baseline),
+  ]);
+  const diagnostics = [...current.diagnostics, ...(baseline?.diagnostics ?? [])];
+  const snapshot = current.snapshot;
+  const previous = baseline?.snapshot;
+  if (snapshot === undefined || (baseline !== undefined && previous === undefined)) {
+    return { title: "GraphQL reference", pages: [], navigation: [], diagnostics };
+  }
+  const prefix = `${config.base}${reference.path ?? "/reference/"}`;
+  const entries = graphqlPages(snapshot, previous, prefix);
+  const title = "GraphQL reference";
+  const navigation: NavItem[] = entries.map((entry) => ({ title: entry.removed ? `${entry.name} (removed)` : entry.name, url: entry.url }));
+  const page = (url: string, heading: string, source: SourcePos, html: string, markdown: string): Page => ({
+    url, title: heading, source, html, markdown, frontMatter: { title: heading },
+    lang: config.lang, dir: config.dir, headings: [], toc: DEFAULT_TOC, kind: "doc",
+  });
+  const index = page(
+    prefix,
+    title,
+    sourceOf(reference.source),
+    `<p>${escapeHtml(title)}</p><ul>${entries.map((entry) => `<li>${htmlLink(entry.name, entry.url)}${entry.deprecated ? " (deprecated)" : ""}${entry.removed ? " (removed)" : ""}</li>`).join("")}</ul>`,
+    `${title}\n\n${entries.map((entry) => `- [${entry.name}](${entry.url})${entry.deprecated ? " (deprecated)" : ""}${entry.removed ? " (removed)" : ""}`).join("\n")}\n`,
+  );
+  const pages = entries.map((entry) => {
+    const summary = entry.removed ? `Removed from the current schema: ${entry.signature}` : entry.signature;
+    const docs = entry.removed ? "" : entry.docs;
+    const depNotice = entry.deprecated && !entry.removed ? (entry.deprecationReason === undefined ? "Deprecated" : `Deprecated: ${entry.deprecationReason}`) : "";
+    const loc = `${entry.source.file}:${entry.source.line}:${entry.source.column}`;
+    const linksHtml = entry.links.length === 0
+      ? ""
+      : `<p>References</p><ul>${entry.links.map(({ label, url }) => `<li>${url === undefined ? `${escapeHtml(label)} (unresolved)` : htmlLink(label, url)}</li>`).join("")}</ul>`;
+    const html = `<p>${escapeHtml(summary)}</p>${depNotice === "" ? "" : `<p>${escapeHtml(depNotice)}</p>`}${docs === "" ? "" : `<pre>${escapeHtml(docs)}</pre>`}<p>Source: ${escapeHtml(loc)}</p>${linksHtml}`;
+    const markdown = [
+      summary,
+      depNotice,
+      docs,
+      `Source: ${loc}`,
+      ...entry.links.map(({ label, url }) => (url === undefined ? `${label} (unresolved)` : `[${label}](${url})`)),
+    ].filter(Boolean).join("\n\n");
+    return page(entry.url, entry.name, entry.source, html, markdown);
+  });
+  return { title, pages: [index, ...pages], navigation, diagnostics };
+}
+
 /** A one-line description for the head: the first paragraph with its whitespace collapsed, at most 200 characters. */
 function summaryOf(text: string): string {
   const flat = (text.trim().split(/\n\s*\n/)[0] ?? "").replace(/\s+/g, " ").trim();
@@ -290,6 +339,7 @@ export async function buildApiReferencePagesFor(root: string, config: SiteConfig
   if (reference.format === "javadoc") return buildJavadoc(root, config);
   if (reference.format === "asyncapi") return buildAsyncApi(root, config);
   if (reference.format === "typedoc") return buildTypeDoc(root, config);
+  if (reference.format === "graphql") return buildGraphql(root, config);
   const file = reference.source;
   const path = reference.path ?? "/reference/";
   let text: string;

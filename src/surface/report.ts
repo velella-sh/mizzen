@@ -37,6 +37,7 @@ import { discoverOpenApi } from "./adapters/openapi.ts";
 import { discoverRustdoc } from "./adapters/rustdoc.ts";
 import { discoverJavadoc } from "./adapters/javadoc.ts";
 import { discoverTypeDoc } from "./adapters/typedoc.ts";
+import { discoverGraphql } from "./adapters/graphql.ts";
 import { discoverAsyncApi } from "./adapters/asyncapi.ts";
 import { discoverData } from "./adapters/data.ts";
 import { discoverVersions } from "./adapters/versions.ts";
@@ -161,6 +162,8 @@ export async function surfaceReportOf(options: SurfaceReportOptions): Promise<{ 
     results.push(await discoverJavadoc(root, reference.source));
   } else if (reference?.format === "typedoc") {
     results.push(await discoverTypeDoc(root, reference.source));
+  } else if (reference?.format === "graphql") {
+    results.push(await discoverGraphql(root, reference.source));
   } else if (reference?.format === "asyncapi") {
     const result = await discoverAsyncApi(root, reference.source, version);
     asyncapi = result.lock;
