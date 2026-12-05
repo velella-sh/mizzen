@@ -1654,6 +1654,15 @@
       "release": "0.3.0"
     },
     {
+      "id": "graphql-reference",
+      "title": "Generate GraphQL schema reference pages, follow type links, and trace field diffs",
+      "status": "shipped",
+      "case": "acc-030-graphql-reference",
+      "epic": 1570,
+      "issue": 1711,
+      "release": "0.3.0"
+    },
+    {
       "id": "asyncapi-reference",
       "title": "Generate AsyncAPI reference for channels, operations, messages, payload schemas, and servers",
       "status": "shipped",

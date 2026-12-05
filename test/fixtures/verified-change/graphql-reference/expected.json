@@ -1,0 +1,42 @@
+{
+  "v1OrderedIds": [
+    "symbol:graphql:field:Document.author",
+    "symbol:graphql:field:Document.id",
+    "symbol:graphql:field:Document.tags",
+    "symbol:graphql:field:Document.title",
+    "symbol:graphql:field:User.id",
+    "symbol:graphql:field:User.name",
+    "symbol:graphql:query:document",
+    "symbol:graphql:query:documents",
+    "symbol:graphql:type:Document",
+    "symbol:graphql:type:Query",
+    "symbol:graphql:type:User"
+  ],
+  "v2OrderedIds": [
+    "symbol:graphql:field:Document.author",
+    "symbol:graphql:field:Document.excerpt",
+    "symbol:graphql:field:Document.id",
+    "symbol:graphql:field:Document.summary",
+    "symbol:graphql:field:Document.tags",
+    "symbol:graphql:field:Document.title",
+    "symbol:graphql:field:User.displayName",
+    "symbol:graphql:field:User.documents",
+    "symbol:graphql:field:User.id",
+    "symbol:graphql:query:document",
+    "symbol:graphql:query:search",
+    "symbol:graphql:type:Document",
+    "symbol:graphql:type:Query",
+    "symbol:graphql:type:User"
+  ],
+  "changes": [
+    { "id": "symbol:graphql:field:Document.excerpt", "area": "api", "change": "added" },
+    { "id": "symbol:graphql:field:Document.summary", "area": "api", "change": "added" },
+    { "id": "symbol:graphql:field:User.displayName", "area": "api", "change": "added" },
+    { "id": "symbol:graphql:field:User.documents", "area": "api", "change": "added" },
+    { "id": "symbol:graphql:field:User.name", "area": "api", "change": "removed" },
+    { "id": "symbol:graphql:query:documents", "area": "api", "change": "removed" },
+    { "id": "symbol:graphql:query:search", "area": "api", "change": "added" }
+  ],
+  "sourceSpan": "source/v2/schema.graphql:13:3",
+  "invalid": { "code": "graphql.syntax", "line": 2, "column": 10 }
+}
