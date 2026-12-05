@@ -42,9 +42,17 @@ function normalizeVersion(name: string): string {
   return /^v\d/.test(trimmed) ? trimmed : `v${trimmed}`;
 }
 
+function trimSlashes(value: string): string {
+  let start = 0;
+  let end = value.length;
+  while (start < end && value[start] === "/") start++;
+  while (end > start && value[end - 1] === "/") end--;
+  return value.slice(start, end);
+}
+
 function normalizeSegment(value: string | undefined): string {
   if (value === undefined) return "";
-  return value.replace(/^\/+|\/+$/g, "");
+  return trimSlashes(value);
 }
 
 function isValidBase(base: string): boolean {
@@ -62,7 +70,7 @@ function prettyUrl(base: string, routeBasePath: string, versionSegment: string |
   const prefixParts = [base ? base.slice(1) : "", cleanRoute, versionSegment ?? ""].filter((s) => s.length > 0);
   const prefix = prefixParts.length === 0 ? "" : `/${prefixParts.join("/")}`;
   if (slug !== undefined && slug.trim() !== "") {
-    const cleanSlug = slug.trim().replace(/^\/+|\/+$/g, "");
+    const cleanSlug = trimSlashes(slug.trim());
     return cleanSlug === "" ? `${prefix}/` : `${prefix}/${cleanSlug}/`;
   }
   const withoutExt = innerPath.replace(/\.(?:mdx?|markdown)$/i, "");
@@ -82,7 +90,8 @@ function parseDocusaurusConfig(
   configText: string,
   diagnostics: Diagnostic[],
 ): ParsedConfig {
-  const docsPath = /\bpath\s*:\s*["']([^"']+)["']/.exec(configText)?.[1]?.replace(/\/+$/, "") ?? "docs";
+  const rawDocsPath = /\bpath\s*:\s*["']([^"']+)["']/.exec(configText)?.[1];
+  const docsPath = rawDocsPath === undefined ? "docs" : trimSlashes(rawDocsPath);
   const routeBasePath = /\brouteBasePath\s*:\s*["']([^"']*)["']/.exec(configText)?.[1];
   const lastVersion = /\blastVersion\s*:\s*["']([^"']+)["']/.exec(configText)?.[1];
   const banners = new Map<string, VersionArchiveBanner>();
@@ -90,10 +99,17 @@ function parseDocusaurusConfig(
   const lines = configText.split("\n");
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!;
-    const match = /^\s*["']?([^"':\s]+)["']?\s*:\s*\{[^}]*\bbanner\s*:\s*["']([^"']+)["']/.exec(line);
-    if (match === null) continue;
-    const rawVer = match[1]!;
-    const bannerValue = match[2]!;
+    const trimmed = line.trim();
+    const brace = trimmed.indexOf("{");
+    const colon = brace > 0 ? trimmed.lastIndexOf(":", brace) : -1;
+    if (colon === -1) continue;
+    const rawVer = trimmed.slice(0, colon).trim().replace(/^["']|["']$/g, "");
+    if (rawVer === "" || /\s/.test(rawVer)) continue;
+    const closeBrace = trimmed.indexOf("}", brace);
+    const body = closeBrace === -1 ? trimmed.slice(brace + 1) : trimmed.slice(brace + 1, closeBrace);
+    const bannerMatch = /\bbanner\s*:\s*["']([^"']+)["']/.exec(body);
+    if (bannerMatch === null) continue;
+    const bannerValue = bannerMatch[1]!;
     if (VALID_BANNERS.has(bannerValue as VersionArchiveBanner)) {
       banners.set(normalizeVersion(rawVer), bannerValue as VersionArchiveBanner);
     } else {
