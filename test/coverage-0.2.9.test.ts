@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { readAsyncApiReference } from "../src/api-reference/asyncapi.ts";
 import { readTypeDoc } from "../src/api-reference/typedoc.ts";
 import { parseAuthoringDraft, validateAuthoringDraft } from "../src/authoring/draft.ts";
 import { environmentListText, formatBehaviorText } from "../src/behavior/format.ts";
@@ -200,4 +201,47 @@ test("readTypeDoc formats union/tuple/array/intersection/reflection types and @s
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("readAsyncApiReference handles invalid YAML, non-objects, unsupported versions, and server variables", () => {
+  const badYaml = readAsyncApiReference("asyncapi: [unclosed", "bad.yaml");
+  assert.ok(badYaml.diagnostics.some((d) => d.id === "asyncapi.input"));
+
+  const scalar = readAsyncApiReference('"just-a-string"', "scalar.yaml");
+  assert.ok(scalar.diagnostics.some((d) => d.id === "asyncapi.input"));
+
+  const badVer = readAsyncApiReference("asyncapi: 1.0.0\ninfo:\n  title: T\n  version: '1'\n", "old.yaml");
+  assert.ok(badVer.diagnostics.length > 0);
+
+  const v3 = readAsyncApiReference(
+    `asyncapi: 3.0.0
+info:
+  title: Orders
+  version: 1.0.0
+servers:
+  prod:
+    host: "{env}.example.com"
+    protocol: amqp
+    variables:
+      env:
+        default: prod
+        enum: [prod, staging]
+        description: Environment
+channels:
+  orders:
+    address: orders.created
+    messages:
+      OrderCreated:
+        payload:
+          type: object
+operations:
+  sendOrder:
+    action: send
+    channel:
+      $ref: "#/channels/orders"
+`,
+    "v3.yaml",
+  );
+  assert.ok(v3.document);
+  assert.equal(v3.document.servers[0]?.variables[0]?.default, "prod");
 });
