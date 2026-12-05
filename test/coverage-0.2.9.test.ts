@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
+import { readTypeDoc } from "../src/api-reference/typedoc.ts";
 import { parseAuthoringDraft, validateAuthoringDraft } from "../src/authoring/draft.ts";
+import { environmentListText, formatBehaviorText } from "../src/behavior/format.ts";
 import { previewVersionArchive } from "../src/versions/archive.ts";
 
 function validDraft(): Record<string, unknown> {
@@ -110,4 +115,89 @@ test("validateAuthoringDraft reports item, pageType, slug, block, heading, and c
   assert.ok(codes.has("authoring.page-type"));
   assert.ok(codes.has("authoring.location-mismatch"));
   assert.ok(codes.has("authoring.block-heading"));
+});
+
+test("formatBehaviorText formats comparison drift and environmentListText formats environments", () => {
+  assert.equal(environmentListText([]), "all");
+  assert.equal(environmentListText([{ os: "linux", language: "ts", runtime: "node>=24" }]), "os=linux, language=ts, runtime=node>=24");
+
+  const pos = { file: "docs/b.md", line: 1, column: 1, endLine: 1, endColumn: 1 };
+  const text = formatBehaviorText(
+    {
+      version: 1,
+      coverage: {
+        total: 1,
+        verified: 1,
+        unverified: 0,
+        private: 0,
+        byStatus: { supported: 1, experimental: 0, deprecated: 0, removed: 0 },
+        surface: { linked: 1, missing: 0 },
+      },
+      behaviors: [],
+      findings: [],
+    } as never,
+    {
+      version: 1,
+      baseline: "0.2.8",
+      added: ["b.new"],
+      removed: ["b.old"],
+      drift: [
+        {
+          behavior: "b.drift",
+          kinds: ["signature"],
+          documentation: { source: pos },
+          tests: { before: [], after: [{ file: "test/a.test.ts", name: "works", outcome: "pass", state: "changed" }] },
+          surface: { before: [], after: [{ item: "api:f", state: "changed", signature: "f(): void" }] },
+        },
+      ],
+    } as never,
+  );
+  assert.match(text, /Compared with 0\.2\.8: 3 changes/);
+  assert.match(text, /drift: b\.drift/);
+});
+
+test("readTypeDoc formats union/tuple/array/intersection/reflection types and @see links", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "td-cov-"));
+  try {
+    writeFileSync(
+      join(dir, "td.json"),
+      JSON.stringify({
+        version: 1,
+        typedoc: {
+          schemaVersion: "2.0",
+          name: "pkg",
+          kind: 1,
+          children: [
+          {
+            id: 1,
+            name: "fn",
+            kind: 64,
+            comment: {
+              summary: [{ kind: "text", text: "See " }, { kind: "inline-tag", tag: "@link", text: "Missing" }],
+              blockTags: [{ tag: "@see", content: [{ kind: "text", text: "Other", target: 2 }] }, { tag: "@deprecated" }],
+            },
+            signatures: [
+              {
+                name: "fn",
+                parameters: [
+                  { name: "a", type: { type: "array", elementType: { type: "intrinsic", name: "string" } } },
+                  { name: "b", type: { type: "union", types: [{ type: "intrinsic", name: "number" }, { type: "reflection" }] } },
+                  { name: "c", type: { type: "intersection", types: [{ type: "intrinsic", name: "object" }] } },
+                  { name: "d", type: { type: "tuple", elements: [{ type: "intrinsic", name: "boolean" }] } },
+                ],
+                type: { type: "intrinsic", name: "void" },
+              },
+            ],
+          },
+          { id: 2, name: "Other", kind: 256, type: { type: "intrinsic", name: "string" } },
+          ],
+        },
+      }),
+    );
+    const res = await readTypeDoc(dir, "td.json");
+    assert.ok(res.snapshot);
+    assert.equal(res.snapshot.items.length, 2);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
