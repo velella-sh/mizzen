@@ -13,6 +13,11 @@ mizzen build . --diagnose
 writes `.mizzen/build-report.json` beside the site. It is not a publishable file and is left out of the build hash;
 do not copy it, or anything else under `.mizzen/`, into `dist/` or a site's source folder.
 
+The same command also writes `.mizzen/invalidation-plan.json`: the versioned `InvalidationPlan` naming every output the
+build rebuilt, the shortest causal chain to each changed input, and the reason a full build was the only safe answer.
+The plan and its schema (`schema/invalidation-plan.schema.json`) are described in
+[build performance and incremental work](performance.md#the-invalidation-plan); it, too, is left out of the build hash.
+
 The report has one format version (`1`) and five comparable categories:
 
 | Category | What it records |

@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "complete": true,
+  "reasons": [
+    {
+      "kind": "theme",
+      "detail": "A theme change can affect every page, and the graph cannot read theme files."
+    }
+  ],
+  "changes": [],
+  "outputs": [
+    {
+      "id": "output:/",
+      "url": "/",
+      "action": "rebuild",
+      "direct": [],
+      "transitive": [
+        {
+          "kind": "global",
+          "node": "global:theme",
+          "explanation": "/ → theme (global)",
+          "chain": [
+            {
+              "id": "output:/",
+              "kind": "output",
+              "path": "/"
+            },
+            {
+              "id": "global:theme",
+              "kind": "external",
+              "path": "theme"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "collections": []
+}

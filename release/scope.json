@@ -3051,6 +3051,15 @@
       "status": "shipped",
       "test": "test/verified-change/verified-diff-share.test.ts",
       "release": "0.2.9"
+    },
+    {
+      "id": "incremental-outputs",
+      "title": "Incremental Outputs",
+      "status": "shipped",
+      "case": "acc-0210-incremental-outputs",
+      "test": "test/incremental-outputs-spec.test.ts",
+      "epic": 2065,
+      "release": "0.2.10"
     }
   ]
 }

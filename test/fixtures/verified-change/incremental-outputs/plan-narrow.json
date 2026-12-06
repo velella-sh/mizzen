@@ -1,0 +1,82 @@
+{
+  "version": 1,
+  "complete": false,
+  "reasons": [],
+  "changes": [
+    {
+      "kind": "changed",
+      "path": "_snippets/shared.md",
+      "node": "file:_snippets/shared.md"
+    },
+    {
+      "kind": "changed",
+      "path": "alpha.md",
+      "node": "file:alpha.md"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "output:/alpha/",
+      "url": "/alpha/",
+      "action": "rebuild",
+      "direct": [
+        {
+          "kind": "changed",
+          "node": "file:alpha.md",
+          "explanation": "/alpha/ → alpha.md (changed)",
+          "chain": [
+            {
+              "id": "output:/alpha/",
+              "kind": "output",
+              "path": "/alpha/"
+            },
+            {
+              "id": "file:alpha.md",
+              "kind": "page",
+              "path": "alpha.md",
+              "pos": {
+                "file": "alpha.md",
+                "line": 5,
+                "column": 1,
+                "endLine": 5,
+                "endColumn": 11
+              }
+            }
+          ]
+        }
+      ],
+      "transitive": [
+        {
+          "kind": "changed",
+          "node": "file:_snippets/shared.md",
+          "explanation": "/alpha/ → alpha.md → _snippets/shared.md (changed)",
+          "chain": [
+            {
+              "id": "output:/alpha/",
+              "kind": "output",
+              "path": "/alpha/"
+            },
+            {
+              "id": "file:alpha.md",
+              "kind": "page",
+              "path": "alpha.md"
+            },
+            {
+              "id": "file:_snippets/shared.md",
+              "kind": "include",
+              "path": "_snippets/shared.md",
+              "pos": {
+                "file": "alpha.md",
+                "line": 9,
+                "column": 1,
+                "endLine": 9,
+                "endColumn": 11
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "collections": []
+}

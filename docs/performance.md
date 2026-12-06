@@ -24,6 +24,24 @@ shortest causal chain to each changed input. For example, editing `_snippets/not
 not the pages that merely sit next to them. The plan is exposed on the build result; `mizzen watch` rebuilds through
 the same path.
 
+## The invalidation plan
+
+`mizzen build --diagnose` writes `.mizzen/invalidation-plan.json`, the versioned (`InvalidationPlan`, version `1`)
+record of what the build rebuilt. The same JSON schema ships as `schema/invalidation-plan.schema.json`, and the
+`InvalidationPlan` type is exported from `@velella/mizzen/contracts`.
+
+- A **warm** build that reused every page but one writes a **narrow** plan: `complete: false`, an empty `reasons` list,
+  and one entry per rebuilt output, each with the shortest `direct` and `transitive` chains back to the changed files.
+  Every chain step records the node's kind, path, and source position, so a failure points at the line that caused it.
+- A **cold** build, a settings change, or a build with no reusable render writes a **complete** plan: `complete: true`,
+  one or more `reasons`, and every output listed with `action: rebuild`.
+- A build with nothing changed writes an empty narrow plan (`complete: false`, no outputs), because nothing rebuilt.
+
+The plan is deterministic: every list is sorted and every path is relative, so two equivalent builds write the same
+bytes. Deleting `.mizzen/cache` costs time, not output, and it changes only whether the plan is narrow or complete.
+The full contract, its diagnostics, and its fixtures are in
+[incremental outputs](verified-change/incremental-outputs.md).
+
 A cache miss, a corrupt or foreign-format entry, a site with a code file, or an unreadable render is a **miss**: the
 build renders the page or builds cold. Nothing is guessed from an incomplete entry. `mizzen build` never needs the
 cache to be correct; deleting `.mizzen/cache` costs time, not output.

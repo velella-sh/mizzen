@@ -1,0 +1,40 @@
+{
+  "version": 2,
+  "complete": "yes",
+  "reasons": [
+    { "kind": "cosmic-rays", "detail": "" }
+  ],
+  "changes": [
+    { "kind": "moved", "path": "" },
+    { "kind": "renamed", "path": "beta.md", "from": "" }
+  ],
+  "outputs": [
+    {
+      "id": "",
+      "url": "/alpha/",
+      "action": "reuse",
+      "direct": [
+        {
+          "kind": "changed",
+          "node": "",
+          "explanation": "/alpha/ → alpha.md (changed)",
+          "chain": [
+            { "id": "output:/alpha/", "kind": "wat", "path": "/alpha/" },
+            { "id": "file:alpha.md", "kind": "page", "path": "alpha.md", "pos": { "file": "alpha.md", "line": 0, "column": 1, "endLine": 1, "endColumn": 1 } }
+          ]
+        }
+      ],
+      "transitive": []
+    }
+  ],
+  "collections": [
+    {
+      "id": "collection:items",
+      "name": "items",
+      "scope": "partial",
+      "records": [1, 2],
+      "causes": []
+    }
+  ],
+  "surprise": true
+}
