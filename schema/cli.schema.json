@@ -35,8 +35,8 @@
         "phrase": {
           "type": "string",
           "minLength": 1,
-          "pattern": "^[a-z][a-z-]*( [a-z][a-z-]*)?$",
-          "description": "The words before the first argument, such as `build` or `data extract`."
+          "pattern": "^[a-z][a-z-]*( [a-z][a-z-]*){0,2}$",
+          "description": "The words before the first argument, such as `build`, `data extract`, or `agent task register`."
         },
         "command": {
           "type": "string",

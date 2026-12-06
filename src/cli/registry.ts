@@ -1034,25 +1034,6 @@ export function cliCommandNames(): readonly string[] {
   return [...seen];
 }
 
-/** Every command line whose phrase starts with `command`, including subcommands. */
-export function cliCommandLines(command: string): readonly CliCommandDefinition[] {
-  return CLI_COMMANDS.filter((entry) => entry.command === command);
-}
-
-/** The command line whose phrase is exactly `phrase`, or `undefined`. */
-export function cliCommandLine(phrase: string): CliCommandDefinition | undefined {
-  return CLI_COMMANDS.find((entry) => entry.phrase === phrase);
-}
-
-/** The `--flag` tokens a command's help names, in order and without duplicates. */
-export function cliCommandFlags(phrase: string): readonly string[] {
-  const entry = cliCommandLine(phrase);
-  if (entry === undefined) return [];
-  const seen = new Set<string>();
-  for (const match of entry.help.matchAll(/(--[A-Za-z][\w-]*)/g)) seen.add(match[1]!);
-  return [...seen];
-}
-
 /** Every `--flag` the help documents, in order and without duplicates. */
 export function cliOptionFlags(): readonly string[] {
   const seen = new Set<string>();
