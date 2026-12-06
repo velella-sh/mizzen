@@ -101,6 +101,35 @@ test("the packed entry points export version and the contracts, and nothing else
   assert.deepEqual(imports, ["./version.js"], "the contracts entry loads only the version module");
 });
 
+test("the producer and consumer subpaths expose the stable SDK, evidence, and permissions surface", async () => {
+  const producer = await importEntry("@velella/mizzen/producer");
+  const consumer = await importEntry("@velella/mizzen/consumer");
+  const sdk = [
+    "produceChangeEnvelope", "produceKnowledgeBundle", "writeKnowledgeBundle", "canonicalChangeEnvelope",
+    "parseChangeEnvelope", "readPortableKnowledgeBundle", "verifyPortableKnowledgeBundle", "knowledgeBundleText",
+  ];
+  const evidence = ["readEvidenceReport", "readEvidenceVocabulary", "createClaimCoverage", "createUnknownEvidenceMap"];
+  const permissions = ["parseAccessPolicy", "decideAccess", "defaultAccessPolicy", "portableDecisionOf"];
+  for (const name of [...sdk, ...evidence, ...permissions]) {
+    assert.equal(typeof producer[name], "function", `producer exports ${name}`);
+  }
+  for (const name of [...evidence, ...permissions, "readKnowledgeSnapshot", "verifyKnowledgeSnapshot", "diffKnowledgeSnapshots"]) {
+    assert.equal(typeof consumer[name], "function", `consumer exports ${name}`);
+  }
+  assert.equal(producer.PRODUCER_SDK_VERSION, 1);
+  assert.equal(consumer.CONSUMER_SDK_VERSION, 1);
+  for (const entry of [producer, consumer]) {
+    for (const [name, value] of Object.entries(entry)) {
+      if (!VERSION_NAME.test(name)) continue;
+      assert.ok(Number.isInteger(value), `${name} is an integer constant`);
+    }
+  }
+  for (const subpath of ["producer", "consumer"]) {
+    const text = readFileSync(join(DIST, subpath, "public.js"), "utf8");
+    assert.doesNotMatch(text, /lateen/i, `${subpath}/public.js names no theme`);
+  }
+});
+
 const VERSION_NAME = /_(?:VERSION|MAJOR|MINOR)$/;
 
 /** Every runtime export of the contracts entry is an integer constant named `*_VERSION`, `*_MAJOR`, or `*_MINOR`. */
@@ -156,7 +185,7 @@ export type Publishing = [ApiConfig, CalendarConfig, CalendarLink, ChangeEvent, 
 });
 
 test("package.json exposes only the public entries and the manifest, all built", () => {
-  assert.deepEqual(Object.keys(manifest.exports).sort(), [".", "./contracts", "./hosting-config", "./package.json", "./redirect-formats", "./reports", "./version-archive"]);
+  assert.deepEqual(Object.keys(manifest.exports).sort(), [".", "./consumer", "./contracts", "./hosting-config", "./package.json", "./producer", "./redirect-formats", "./reports", "./version-archive"]);
   assert.ok(manifest.files.includes("dist"), "dist is packed");
   for (const [subpath, target] of Object.entries(manifest.exports)) {
     if (subpath === "./package.json") {

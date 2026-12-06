@@ -144,3 +144,23 @@ test("#1616 the SDK refuses an invalid bundle and writes nothing", async () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("#2083 an unknown input field is refused at its position with the contract's own code", async () => {
+  const change = fixture<{ change: ProducerChangeInput; bundle: ProducerBundleInput }>("valid.json");
+  const unknownChange = { ...structuredClone(change.change), extra: true } as unknown as ProducerChangeInput;
+  const changeResult = produceChangeEnvelope(unknownChange);
+  assert.equal(changeResult.envelope, undefined);
+  assert.equal(changeResult.canonical, undefined);
+  assert.deepEqual(problems(changeResult), [{ path: "/extra", code: "change-envelope.unknown-key" }]);
+
+  const unknownBundle = { ...structuredClone(change.bundle), extra: true } as unknown as ProducerBundleInput;
+  assert.deepEqual(problems(produceKnowledgeBundle(unknownBundle)), [{ path: "/extra", code: "knowledge-bundle.unknown-key" }]);
+
+  const dir = mkdtempSync(join(tmpdir(), "producer-sdk-unknown-"));
+  try {
+    assert.deepEqual(problems(await writeKnowledgeBundle(dir, unknownBundle)), [{ path: "/extra", code: "knowledge-bundle.unknown-key" }]);
+    assert.deepEqual(readdirSync(dir), [], "an unknown field writes nothing");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
