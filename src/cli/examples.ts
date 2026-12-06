@@ -256,7 +256,7 @@ async function runExamplesEmbedsRun(
     return 1;
   }
   const run = await runInteractiveExample({ sourceDir: collected.sourceDir, declaration: found.declaration });
-  const error = exampleErrorOf(found.declaration, run);
+  const error = exampleErrorOf(found.declaration, run, found.pos);
   const { error: _previous, ...before } = entry;
   const examples: Record<string, typeof entry> = {
     ...lock!.examples,

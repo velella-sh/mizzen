@@ -31,6 +31,7 @@ function failedReceipt(): SandboxReceipt {
     stderr: { sha256: digest("d"), bytes: 24 },
     artifacts: [],
     resources: { durationMs: 1, diskBytes: 0, outputBytes: 0 },
+    enforcement: { version: 1, method: "sandbox-exec", filesystem: "confined", network: "closed" },
   };
 }
 

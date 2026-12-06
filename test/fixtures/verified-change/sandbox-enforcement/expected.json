@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "valid": {
+    "receipt": "receipt.valid.json",
+    "profile": "profile.json",
+    "problems": [],
+    "verification": { "ok": true, "problems": [] }
+  },
+  "cases": [
+    {
+      "id": "missing-enforcement",
+      "receipt": "receipt.missing-enforcement.json",
+      "problems": [{ "path": "/enforcement", "code": "sandbox.receipt-missing" }]
+    },
+    {
+      "id": "unknown-key",
+      "receipt": "receipt.unknown-key.json",
+      "problems": [{ "path": "/confined", "code": "sandbox.receipt-unknown-key" }]
+    },
+    {
+      "id": "unconfined",
+      "receipt": "receipt.unconfined.json",
+      "problems": [{ "path": "/enforcement/filesystem", "code": "sandbox.receipt-shape" }],
+      "verification": { "ok": false, "problems": [{ "path": "/enforcement", "code": "sandbox.unconfined" }] }
+    }
+  ]
+}
