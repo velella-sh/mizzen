@@ -20,7 +20,8 @@ import {
   runCommand,
   statusCommand,
 } from "./run.ts";
-import { commandSchema, schemaList, unknownSchema } from "./schema.ts";
+import { commandSchema, schemaList, SCHEMA_VERSION, unknownSchema } from "./schema.ts";
+import { cliCommandNames, cliOptionFlags, cliSchemaDocument } from "../cli/registry.ts";
 
 /** The agent subcommands, for help and errors. */
 export const AGENT_COMMANDS = ["capabilities", "schema", "session", "task"] as const;
@@ -236,6 +237,10 @@ export async function runAgent(args: readonly string[], io: AgentIo): Promise<nu
     }
     const entry = commandSchema(name);
     if (entry === undefined) return refuse(io, chosen.format, "agent.schema", unknownSchema(name), 2);
+    if (name === "cli") {
+      const document = { version: SCHEMA_VERSION, ok: true, command: "agent.schema", name, summary: entry.summary, ...cliSchemaDocument(version) };
+      return emit(io, chosen.format, document, `mizzen: cli: ${cliCommandNames().length} commands, ${cliOptionFlags().length} options.`);
+    }
     const document = {
       version: 1,
       ok: true,
