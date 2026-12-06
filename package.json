@@ -38,6 +38,14 @@
       "types": "./dist/contracts/index.d.ts",
       "default": "./dist/contracts/index.js"
     },
+    "./producer": {
+      "types": "./dist/producer/public.d.ts",
+      "default": "./dist/producer/public.js"
+    },
+    "./consumer": {
+      "types": "./dist/consumer/public.d.ts",
+      "default": "./dist/consumer/public.js"
+    },
     "./reports": {
       "types": "./dist/reports/doctor.d.ts",
       "default": "./dist/reports/doctor.js"

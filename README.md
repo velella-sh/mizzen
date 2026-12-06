@@ -425,12 +425,19 @@ outputs:
 
 ## Programmatic API
 
-The package exposes two entry points today:
+The package exposes these entry points:
 
 | Entry | Exports |
 | --- | --- |
 | `@velella/mizzen` | `version`. |
-| `@velella/mizzen/contracts` | The frozen contract types, type-only. |
+| `@velella/mizzen/contracts` | The frozen contract types and integer version constants. |
+| `@velella/mizzen/producer` | The producer, evidence, and permissions surface: assemble and write a change and a bundle, read evidence, and parse and decide an access policy. |
+| `@velella/mizzen/consumer` | The read-only consumer, evidence, and permissions surface: read, verify, and diff a bundle, read evidence, and decide an access policy. |
+| `@velella/mizzen/reports` | `collectDoctorRun`. |
+| `@velella/mizzen/hosting-config`, `@velella/mizzen/redirect-formats`, `@velella/mizzen/version-archive` | The hosting-config, redirect-format, and version-archive importers. |
+
+The producer and consumer subpaths are the stable SDK entry points: a clean project imports them directly, with no
+`dist/` deep import. See [Public SDK entry points](docs/verified-change/public-sdk.md) for the full surface.
 
 `test/contracts-import.test.ts` builds the package and imports each entry point the way a consumer does, so the table above is checked against the artifact.
 

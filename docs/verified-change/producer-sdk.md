@@ -1,9 +1,9 @@
 # Independent Producer SDK
 
-Status: version 1, specified for 0.3.0 (`030-producer-sdk`, #1614, #1616, #1621). This note fixes the public
-contract; the assembly, validation, and writing functions compile into the package as
-`dist/producer/index.js`, and their types and `PRODUCER_SDK_VERSION` ship from
-`@velella/mizzen/contracts`.
+Status: version 1, specified for 0.3.0 (`030-producer-sdk`, #1614, #1616, #1621; exposed as a package subpath by
+`0210-public-sdk`, #2067, #2083, #2084, #2085). This note fixes the public contract; the assembly, validation, and
+writing functions are importable from `@velella/mizzen/producer`, and their types and `PRODUCER_SDK_VERSION` ship
+from `@velella/mizzen/contracts`.
 
 A generator that already knows what changed should not have to run the engine pipeline. The producer SDK is
 the small surface it calls instead: hand in one pinned source, explicit before and after file hashes, and an
@@ -86,21 +86,24 @@ The SDK adds no problem code. It returns the positioned problems of the contract
 | --- | --- | --- |
 | ChangeEnvelope | `/acceptance/0/evidence` | `change-envelope.evidence-unknown` |
 | Knowledge Bundle | `/files/0/visibility` | `knowledge-bundle.invalid-policy` |
+| Unknown input field | `/extra` | `change-envelope.unknown-key`, `knowledge-bundle.unknown-key` |
 
 Every problem carries the JSON Pointer of the offending value, a stable code, and one sentence that says what
 to write instead. The SDK reports every problem the chosen validator finds before deciding; it does not stop
-at the first one.
+at the first one. An input object that names a field the version 1 contract does not define is refused at that
+field's pointer with the delegated contract's own `unknown-key` code — the SDK never drops an unknown field and
+assembles a partial document.
 
 ## Usage
 
 ```js
 import { PRODUCER_SDK_VERSION } from "@velella/mizzen/contracts";
-// The assembly functions live in the compiled package, not in the contracts entry:
-import { produceChangeEnvelope, writeKnowledgeBundle } from "./dist/producer/index.js";
+import { produceChangeEnvelope, writeKnowledgeBundle } from "@velella/mizzen/producer";
 ```
 
-A consumer of this release imports the functions from the compiled artifact at `dist/producer/index.js`, the
-same way it imports `dist/verified-change/envelope.js` and `dist/knowledge/bundle.js`. The contract types and
+`@velella/mizzen/producer` is the stable entry: it exports the assembly, validation, and writing functions,
+the bundle reader and verifier, the offline evidence readers, and the access-policy parser and decision. A
+producer imports it by subpath from a clean project, with no `dist/` deep import. The contract types and
 `PRODUCER_SDK_VERSION` come from `@velella/mizzen/contracts`.
 
 ## Fixtures

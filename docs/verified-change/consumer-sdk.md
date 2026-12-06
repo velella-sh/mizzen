@@ -1,7 +1,8 @@
 # Independent Read-only Consumer SDK
 
-Status: version 1, specified for 0.3.0 (`030-consumer-sdk`, #1615, #1617, #1622). This note fixes the public
-contract; the reader, verifier, and diff compile into the package as `dist/knowledge/public.js`.
+Status: version 1, specified for 0.3.0 (`030-consumer-sdk`, #1615, #1617, #1622; exposed as a package subpath by
+`0210-public-sdk`, #2067, #2083, #2084, #2085). This note fixes the public contract; the reader, verifier, and diff
+are importable from `@velella/mizzen/consumer`.
 
 A consumer that has no renderer and no engine state reads a Portable Knowledge Bundle directory, verifies every
 byte the manifest names, and compares two verified snapshots. Reading writes nothing, imports no renderer, and
@@ -21,9 +22,9 @@ Additive helper functions that keep these shapes and codes keep version 1.
 
 ## Public interface
 
-The installed package ships the module; the package entry stays `version` only, the contracts entry stays types and
-integer version constants, and the public subpaths stay `.`, `./contracts`, `./reports`, and `./package.json`. A
-consumer imports the compiled `dist/knowledge/public.js` file from the installed package, as the acceptance test
+The installed package ships the module. The package entry stays `version` only, the contracts entry stays types and
+integer version constants, and `./producer` and `./consumer` are the stable SDK subpaths a clean project imports
+directly — no `dist/` deep import. A consumer imports from the installed package by subpath, as the acceptance test
 does:
 
 ```ts
@@ -31,7 +32,7 @@ import {
   diffKnowledgeSnapshots,
   readKnowledgeSnapshot,
   verifyKnowledgeSnapshot,
-} from "./node_modules/@velella/mizzen/dist/knowledge/public.js";
+} from "@velella/mizzen/consumer";
 ```
 
 | Export | Signature | Meaning |
