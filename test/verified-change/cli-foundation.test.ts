@@ -10,13 +10,13 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-const PACKAGE = fileURLToPath(new URL("../", import.meta.url));
+const PACKAGE = fileURLToPath(new URL("../../", import.meta.url));
 const HELP_FIXTURE = readFileSync(new URL("../fixtures/cli-foundation/help.txt", import.meta.url), "utf8");
 
 /** One installed CLI run: its exit code and both streams. */
@@ -40,7 +40,7 @@ test("acc-0210-cli-foundation-3: --help and agent schema cli are deterministic f
   try {
     // Build the tarball exactly as a release would: `npm pack` runs `prepack` (the build) and writes one file.
     const tars = join(workspace, "tars");
-    execFileSync("mkdir", ["-p", tars]);
+    mkdirSync(tars, { recursive: true });
     execFileSync("npm", ["pack", "--silent", "--pack-destination", tars], {
       cwd: PACKAGE,
       stdio: "pipe",
@@ -54,7 +54,7 @@ test("acc-0210-cli-foundation-3: --help and agent schema cli are deterministic f
 
     // Install into a clean project so the binary resolves from node_modules, never the checkout.
     const project = join(workspace, "project");
-    execFileSync("mkdir", ["-p", project]);
+    mkdirSync(project, { recursive: true });
     execFileSync("npm", ["install", "--silent", "--no-audit", "--no-fund", tarball], {
       cwd: project,
       stdio: "pipe",
