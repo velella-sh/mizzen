@@ -80,10 +80,10 @@ import { scanBuild } from "../readiness/scan.ts";
 import { RUBRIC } from "../readiness/rubric.ts";
 import type { ReadinessDimension } from "../contracts/readiness.ts";
 import type { OfflineExportFormat } from "../contracts/output.ts";
-import { CLI_COMMANDS, cliCommandNames, renderUsage } from "./registry.ts";
+import { CLI_NAME, cliCommandNames, renderUsage } from "./registry.ts";
 
 /** The command name on the PATH. */
-export const NAME = "mizzen";
+export const NAME = CLI_NAME;
 
 /** Every command the parser registers, in the order the help lists them. */
 export const COMMANDS = cliCommandNames();
