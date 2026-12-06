@@ -1,0 +1,132 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Mizzen invalidation plan",
+  "description": "`.mizzen/invalidation-plan.json`: the versioned `InvalidationPlan` one warm build writes for `mizzen build --diagnose`. It names every output the build rebuilt, the shortest causal chain to each changed input, and why a full build was the only safe answer. Every list is sorted, every path is relative, so two equivalent builds serialize byte for byte alike.",
+  "type": "object",
+  "required": ["version", "complete", "reasons", "changes", "outputs", "collections"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "description": "The plan format. Only 1 exists; Mizzen 0.2.10 reads it."
+    },
+    "complete": {
+      "type": "boolean",
+      "description": "True when the graph cannot name the affected set, so every output is listed with a full-build reason; false for a narrow plan."
+    },
+    "reasons": {
+      "type": "array",
+      "description": "Conservative full-build reasons, sorted; empty for a narrow plan, and never empty for a complete one.",
+      "items": { "$ref": "#/$defs/reason" }
+    },
+    "changes": {
+      "type": "array",
+      "description": "Direct changes, normalized to node ids where possible, sorted by path.",
+      "items": { "$ref": "#/$defs/change" }
+    },
+    "outputs": {
+      "type": "array",
+      "description": "Affected outputs only, sorted by id. Unaffected outputs are absent from a narrow plan.",
+      "items": { "$ref": "#/$defs/output" }
+    },
+    "collections": {
+      "type": "array",
+      "description": "Affected collections only, sorted by id: the ones whose lists, feeds, and indexes must be rebuilt.",
+      "items": { "$ref": "#/$defs/collection" }
+    }
+  },
+  "$defs": {
+    "reason": {
+      "type": "object",
+      "description": "One conservative full-build reason, with the detail a person can act on.",
+      "required": ["kind", "detail"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "$ref": "#/$defs/reasonKind" },
+        "detail": { "type": "string", "minLength": 1, "description": "One sentence saying why a full build was required." }
+      }
+    },
+    "reasonKind": {
+      "description": "An input outside the graph, or a rename the graph cannot follow.",
+      "enum": ["plugin", "theme", "output", "runtime", "unknown", "renamed"]
+    },
+    "change": {
+      "type": "object",
+      "description": "One direct change as the plan records it.",
+      "required": ["kind", "path"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "enum": ["changed", "deleted", "renamed"], "description": "What happened to the input." },
+        "path": { "type": "string", "minLength": 1, "description": "The path after the change; for a rename, the new path." },
+        "from": { "type": "string", "minLength": 1, "description": "The old path of a rename." },
+        "node": { "type": "string", "minLength": 1, "description": "The graph node the path resolved to, when it has one." }
+      }
+    },
+    "output": {
+      "type": "object",
+      "description": "What happens to one page output.",
+      "required": ["id", "url", "action", "direct", "transitive"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "description": "The output node's id." },
+        "url": { "type": "string", "description": "The output URL." },
+        "action": { "enum": ["rebuild", "delete"], "description": "`delete` when the page itself is gone; otherwise the page is rebuilt." },
+        "direct": { "type": "array", "items": { "$ref": "#/$defs/cause" }, "description": "Changes the output depends on directly, sorted by chain length then node id." },
+        "transitive": { "type": "array", "items": { "$ref": "#/$defs/cause" }, "description": "Changes reached through another node, sorted by chain length then node id." }
+      }
+    },
+    "collection": {
+      "type": "object",
+      "description": "What happens to the artifacts that read one collection as a whole: its lists, feeds, and indexes.",
+      "required": ["id", "name", "scope", "records", "causes"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "description": "The collection node's id." },
+        "name": { "type": "string", "minLength": 1, "description": "The collection's name." },
+        "scope": { "enum": ["records", "full"], "description": "`records` when the plan names the records that moved; `full` when the whole collection is read again." },
+        "records": { "type": "array", "items": { "type": "string" }, "description": "Ids of the records that changed, are new, or were deleted; empty for `full`." },
+        "causes": { "type": "array", "items": { "$ref": "#/$defs/cause" }, "description": "Why the collection is affected, shortest chains first." }
+      }
+    },
+    "cause": {
+      "type": "object",
+      "description": "One reason an output or collection is affected, with its shortest causal chain.",
+      "required": ["kind", "node", "explanation", "chain"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "enum": ["changed", "deleted", "renamed", "global", "unknown"], "description": "Why the input changed." },
+        "node": { "type": "string", "minLength": 1, "description": "The changed node's id, or a synthetic id for a change outside the graph." },
+        "explanation": { "type": "string", "minLength": 1, "description": "The chain as one line, such as `output:/alpha/ → alpha.md (changed)`." },
+        "chain": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/step" }, "description": "From the output to the changed input; the first step is this output." }
+      }
+    },
+    "step": {
+      "type": "object",
+      "description": "One step of a causal chain, from an output towards the input that changed.",
+      "required": ["id", "kind", "path"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "description": "Node id, or a synthetic id for a change outside the graph." },
+        "kind": {
+          "enum": ["page", "include", "data", "navigation", "asset", "output", "record", "collection", "external"],
+          "description": "What the step is; `external` is a change the graph could not model."
+        },
+        "path": { "type": "string", "minLength": 1, "description": "Path relative to the source folder, an output URL, or a human label for an external change." },
+        "pos": { "$ref": "#/$defs/pos", "description": "Where the dependency is declared, when it has a source position." }
+      }
+    },
+    "pos": {
+      "type": "object",
+      "description": "Where a dependency is declared, 1-based, with the end not before the start.",
+      "required": ["file", "line", "column", "endLine", "endColumn"],
+      "additionalProperties": false,
+      "properties": {
+        "file": { "type": "string", "minLength": 1, "description": "The file the position is in, relative to the site root." },
+        "line": { "type": "integer", "minimum": 1 },
+        "column": { "type": "integer", "minimum": 1 },
+        "endLine": { "type": "integer", "minimum": 1 },
+        "endColumn": { "type": "integer", "minimum": 1 }
+      }
+    }
+  }
+}

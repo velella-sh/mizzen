@@ -1,5 +1,5 @@
 /** `mizzen build`, `mizzen check`, `mizzen dev`, `mizzen doctor`, `mizzen edit apply`, `mizzen edit verify`, `mizzen export`, `mizzen pack`, `mizzen readiness`, `mizzen verify`, and `mizzen watch`: build a site, report diagnostics, serve it while developing, preflight a site, apply or verify an agent patch, write an offline export, print a context pack, score a build for agents, check a build, or rebuild on change. */
-import { access, mkdtemp, rm } from "node:fs/promises";
+import { access, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { availableParallelism, tmpdir } from "node:os";
 import { dirname, isAbsolute, join, resolve, sep } from "node:path";
@@ -8,6 +8,7 @@ import { loadConfig } from "../config/load.ts";
 import { readAsOfFlag, todayOf } from "../dates/as-of.ts";
 import { version } from "../index.ts";
 import { build } from "../pipeline/build.ts";
+import { INVALIDATION_PLAN_PATH, serializeInvalidationPlan } from "../pipeline/invalidation.ts";
 import { formatJson, formatSarif, formatText } from "../pipeline/diagnostics.ts";
 import { DEFAULT_DEV_HOST, DEFAULT_DEV_OUT, DEFAULT_DEV_PORT, dev } from "./dev.ts";
 import { doctor } from "./doctor.ts";
@@ -230,7 +231,7 @@ Commands:
 Options:
   --out <path>         Output folder: build (default: dist), doctor (default: temporary), dev (default: .mizzen/dev), watch (default: .mizzen/watch), export (default: _export), import (the generated project), author preview (a folder; other author commands write a file here); pack writes a file here instead of stdout; inputs export writes the package here
   --theme <dir>        Theme root folder (layouts/, chrome/, components/); author preview, verify, propose, and write build with it
-  --diagnose           For build: write .mizzen/build-report.json after the build
+  --diagnose           For build: write .mizzen/build-report.json and .mizzen/invalidation-plan.json after the build
   --format <format>    text, json, or sarif (check and doctor; default: text); html, pdf, or both for export; text, json, or markdown for diff; text or json for compare, reproduce, readiness, data schema, data transform-diff, edit apply, edit verify, urls check, and published-site check; markdown or json for pack and conformance
   --sitemap <url>      Sitemap or sitemap index URL for published-site check
   --domain <host>      The one host published-site check may request (default: the sitemap's host)
@@ -3123,6 +3124,7 @@ export async function main(args: readonly string[], io: Io = {}): Promise<number
         ...(options.workers === undefined ? {} : { workers: options.workers }),
         ...(options.updateUrls === true ? { updateUrls: true } : {}),
         ...(options.report === true ? { report: true } : {}),
+        ...(options.diagnose === true ? { diagnose: true } : {}),
         ...(options.updateBlocks === true ? { updateBlocks: true } : {}),
         ...(asOf === undefined ? {} : { asOf }),
         ...(options.basePath === undefined ? {} : { basePath: options.basePath }),
@@ -3142,6 +3144,10 @@ export async function main(args: readonly string[], io: Io = {}): Promise<number
           ...(options.basePath === undefined ? {} : { base: options.basePath }),
         });
         await writeBuildReport(join(root, BUILD_REPORT_PATH), report);
+        if (result.invalidation !== undefined) {
+          await mkdir(join(root, ".mizzen"), { recursive: true });
+          await writeFile(join(root, INVALIDATION_PLAN_PATH), serializeInvalidationPlan(result.invalidation));
+        }
       }
       if (result.diagnostics.length > 0) printDiagnostics(result.diagnostics, "text", log);
       return result.diagnostics.some((d) => d.severity === "error") ? 1 : 0;

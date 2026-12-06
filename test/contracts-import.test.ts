@@ -68,6 +68,7 @@ test("the packed entry points export version and the contracts, and nothing else
     "GATEWAY_SESSION_VERSION",
     "HOSTING_CONFIG_IMPORT_VERSION",
     "HUGO_IMPORT_VERSION",
+    "INVALIDATION_PLAN_VERSION",
     "JUPYTER_IMPORT_VERSION",
     "MIGRATION_PROOF_CARD_VERSION",
     "NEXTRA_IMPORT_VERSION",

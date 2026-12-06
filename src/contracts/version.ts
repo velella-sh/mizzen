@@ -114,3 +114,6 @@ export const HOSTING_CONFIG_IMPORT_VERSION = 1;
 
 /** The version archive migration: archived version routes, canonical URLs, banners, and equivalent-page links. */
 export const VERSION_ARCHIVE_MIGRATION_VERSION = 1;
+
+/** The Incremental Outputs plan: what one warm build rebuilt, the causal chain to each changed input, and why a full build was the only safe answer. */
+export const INVALIDATION_PLAN_VERSION = 1;

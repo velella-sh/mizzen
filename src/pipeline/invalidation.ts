@@ -15,17 +15,39 @@
  * are kept apart. Every list is sorted by stable ids, so two equivalent graphs and change sets serialize byte for
  * byte alike.
  */
+import { INVALIDATION_PLAN_VERSION } from "../contracts/index.ts";
+import type {
+  GlobalChange,
+  InvalidationCause,
+  InvalidationChange,
+  InvalidationPlan,
+  InvalidationPlanParseResult,
+  InvalidationPlanProblem,
+  InvalidationReason,
+  InvalidationReasonKind,
+  InvalidationStep,
+  InvalidationStepKind,
+  PlannedChange,
+  PlannedCollection,
+  PlannedOutput,
+} from "../contracts/index.ts";
 import type { SourcePos } from "../contracts/index.ts";
-import type { DependencyGraph, DependencyNode, DependencyNodeKind } from "./dependency-graph.ts";
+import type { DependencyGraph, DependencyNode } from "./dependency-graph.ts";
 
-/** A source change the caller observed. Paths and node ids are both accepted. */
-export type InvalidationChange =
-  | { readonly kind: "changed"; readonly path: string }
-  | { readonly kind: "deleted"; readonly path: string }
-  | { readonly kind: "renamed"; readonly from: string; readonly to: string };
-
-/** An input outside the graph: the graph cannot see its files, so it can narrow nothing. */
-export type GlobalChange = "plugin" | "theme" | "output" | "runtime" | "unknown";
+export type {
+  GlobalChange,
+  InvalidationCause,
+  InvalidationChange,
+  InvalidationPlan,
+  InvalidationPlanParseResult,
+  InvalidationPlanProblem,
+  InvalidationReason,
+  InvalidationReasonKind,
+  InvalidationStep,
+  PlannedChange,
+  PlannedCollection,
+  PlannedOutput,
+};
 
 /** What {@link planInvalidation} needs. */
 export interface InvalidationPlanOptions {
@@ -35,95 +57,15 @@ export interface InvalidationPlanOptions {
   readonly changes?: readonly InvalidationChange[];
   /** Changed inputs that have no node or edge in the graph. Any of them forces a complete plan. */
   readonly global?: readonly GlobalChange[];
+  /**
+   * A reason the whole site had to run when no change set explains it, such as a cold build with no previous render
+   * cache. It makes the plan complete and lists every output with this reason; a caller that narrows work leaves it out.
+   */
+  readonly fullReason?: InvalidationReason;
 }
 
-/** Why a complete build is required. */
-export type InvalidationReasonKind = GlobalChange | "renamed" | "unknown";
-
-/** One conservative full-build reason, with the detail a person can act on. */
-export interface InvalidationReason {
-  readonly kind: InvalidationReasonKind;
-  readonly detail: string;
-}
-
-/** One direct change as the plan records it. */
-export interface PlannedChange {
-  readonly kind: "changed" | "deleted" | "renamed";
-  /** The path after the change; for a rename, the new path. */
-  readonly path: string;
-  /** The old path of a rename. */
-  readonly from?: string;
-  /** The graph node the path resolved to, when it has one. */
-  readonly node?: string;
-}
-
-/** One step of a causal chain, from an output towards the input that changed. */
-export interface InvalidationStep {
-  /** Node id, or a synthetic id for a change outside the graph. */
-  readonly id: string;
-  readonly kind: DependencyNodeKind | "external";
-  /** Path relative to the source folder, an output URL, or a human label for an external change. */
-  readonly path: string;
-  /** Where the next step is declared, when the dependency has a source position. */
-  readonly pos?: SourcePos;
-}
-
-/** One reason an output is affected, with its shortest causal chain. */
-export interface InvalidationCause {
-  readonly kind: "changed" | "deleted" | "renamed" | "global" | "unknown";
-  /** The changed node's id, or a synthetic id for a change outside the graph. */
-  readonly node: string;
-  /** From the output to the changed input; the first step is this output. */
-  readonly chain: readonly InvalidationStep[];
-  /** The chain as one line, such as `output:/alpha/ → alpha.md (changed)`. */
-  readonly explanation: string;
-}
-
-/** What happens to one page output. */
-export interface PlannedOutput {
-  /** The output node's id. */
-  readonly id: string;
-  /** The output URL. */
-  readonly url: string;
-  /** `delete` when the page itself is gone; otherwise the page is rebuilt. */
-  readonly action: "rebuild" | "delete";
-  /** Changes the output depends on directly, sorted by chain length then node id. */
-  readonly direct: readonly InvalidationCause[];
-  /** Changes reached through another node, sorted by chain length then node id. */
-  readonly transitive: readonly InvalidationCause[];
-}
-
-/**
- * What happens to the artifacts that read one collection as a whole: its feeds and search entries, and the lists the
- * outputs above already name. A record-level change leaves the other records alone; a change to the collection's
- * source file, schema, lock, or config cannot say which record moved, so every record of it is read again.
- */
-export interface PlannedCollection {
-  /** The collection node's id. */
-  readonly id: string;
-  /** The collection's name. */
-  readonly name: string;
-  /** `records` when the plan names the records that moved; `full` when the whole collection is read again. */
-  readonly scope: "records" | "full";
-  /** Ids of the records that changed, are new in the graph's view, or were deleted; empty for `full`. */
-  readonly records: readonly string[];
-  /** Why the collection is affected, shortest chains first. */
-  readonly causes: readonly InvalidationCause[];
-}
-
-/** The answer: whether every output must be rebuilt, and what to do with each. */
-export interface InvalidationPlan {
-  /** True when the graph cannot name the affected set, so every output is listed. */
-  readonly complete: boolean;
-  /** Conservative full-build reasons, sorted; empty for a narrow plan. */
-  readonly reasons: readonly InvalidationReason[];
-  /** Direct changes, normalized to node ids where possible, sorted by path. */
-  readonly changes: readonly PlannedChange[];
-  /** Affected outputs only, sorted by id. Unaffected outputs are absent. */
-  readonly outputs: readonly PlannedOutput[];
-  /** Affected collections only, sorted by id: the ones whose feeds and indexes must be rebuilt. */
-  readonly collections: readonly PlannedCollection[];
-}
+/** Where `mizzen build --diagnose` writes the plan, relative to the site root. */
+export const INVALIDATION_PLAN_PATH = ".mizzen/invalidation-plan.json";
 
 /** How strong a change for one node is: a deletion wins over a change. */
 const SEED_PRIORITY = { changed: 1, deleted: 2, renamed: 3 } as const;
@@ -266,6 +208,15 @@ export function planInvalidation(options: InvalidationPlanOptions): Invalidation
 
   for (const kind of new Set(options.global ?? [])) {
     addReason(kind, GLOBAL_DETAIL[kind], { kind: "global", node: `global:${kind}`, label: kind });
+  }
+
+  if (options.fullReason !== undefined) {
+    const { kind, detail } = options.fullReason;
+    addReason(kind, detail, {
+      kind: kind === "renamed" ? "renamed" : "global",
+      node: `full:${kind}`,
+      label: kind,
+    });
   }
 
   const externalCauses: ExternalCause[] = [...reasons.keys()]
@@ -479,7 +430,7 @@ export function serializeInvalidationPlan(plan: InvalidationPlan): string {
     causes: sortedCauses(collection.causes).map(causeJson),
   }));
 
-  return `${JSON.stringify({ version: 1, complete: plan.complete, reasons, changes, outputs, collections }, null, 2)}\n`;
+  return `${JSON.stringify({ version: INVALIDATION_PLAN_VERSION, complete: plan.complete, reasons, changes, outputs, collections }, null, 2)}\n`;
 }
 
 /**
@@ -499,4 +450,199 @@ export function formatInvalidationReport(plan: InvalidationPlan): string {
     for (const cause of sortedCauses([...output.direct, ...output.transitive])) lines.push(`  ${cause.explanation}`);
   }
   return `${lines.join("\n")}\n`;
+}
+
+/** The top-level fields version 1 names; anything else is refused instead of guessed or dropped. */
+const PLAN_KEYS = ["version", "complete", "reasons", "changes", "outputs", "collections"] as const;
+
+/** The step kinds a chain may name, matching the dependency node kinds plus the external marker. */
+const STEP_KINDS: ReadonlySet<InvalidationStepKind> = new Set([
+  "page",
+  "include",
+  "data",
+  "navigation",
+  "asset",
+  "output",
+  "record",
+  "collection",
+  "external",
+]);
+
+const REASON_KINDS: ReadonlySet<InvalidationReasonKind> = new Set(["plugin", "theme", "output", "runtime", "unknown", "renamed"]);
+const CHANGE_KINDS: ReadonlySet<PlannedChange["kind"]> = new Set(["changed", "deleted", "renamed"]);
+const CAUSE_KINDS: ReadonlySet<InvalidationCause["kind"]> = new Set(["changed", "deleted", "renamed", "global", "unknown"]);
+const ACTIONS: ReadonlySet<PlannedOutput["action"]> = new Set(["rebuild", "delete"]);
+const SCOPES: ReadonlySet<PlannedCollection["scope"]> = new Set(["records", "full"]);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function problem(path: string, code: string, message: string): InvalidationPlanProblem {
+  return { path, code, message };
+}
+
+/** True for a source position the plan may carry: five numbers, with the end not before the start. */
+function isPos(value: unknown): value is SourcePos {
+  if (!isRecord(value)) return false;
+  const keys = ["file", "line", "column", "endLine", "endColumn"] as const;
+  if (Object.keys(value).some((key) => !(keys as readonly string[]).includes(key))) return false;
+  if (typeof value["file"] !== "string" || value["file"] === "") return false;
+  for (const key of ["line", "column", "endLine", "endColumn"] as const) {
+    if (typeof value[key] !== "number" || !Number.isInteger(value[key]) || (value[key] as number) < 1) return false;
+  }
+  const start = value["line"] as number;
+  const end = value["endLine"] as number;
+  return end > start || (end === start && (value["endColumn"] as number) >= (value["column"] as number));
+}
+
+/** Validates one causal step at `/…/chain/<index>`. */
+function stepProblems(value: unknown, path: string): InvalidationPlanProblem[] {
+  if (!isRecord(value)) return [problem(path, "invalidation-plan.step", "Write every chain step as { id, kind, path }, plus pos when the dependency has one.")];
+  const problems: InvalidationPlanProblem[] = [];
+  if (typeof value["id"] !== "string" || value["id"] === "") problems.push(problem(`${path}/id`, "invalidation-plan.step", "Give every chain step a non-empty id."));
+  if (typeof value["kind"] !== "string" || !STEP_KINDS.has(value["kind"] as InvalidationStepKind)) {
+    problems.push(problem(`${path}/kind`, "invalidation-plan.step", `Write kind as one of ${[...STEP_KINDS].join(", ")}.`));
+  }
+  if (typeof value["path"] !== "string" || value["path"] === "") problems.push(problem(`${path}/path`, "invalidation-plan.step", "Give every chain step a path or label."));
+  if (value["pos"] !== undefined && !isPos(value["pos"])) problems.push(problem(`${path}/pos`, "invalidation-plan.pos", "Write pos as { file, line, column, endLine, endColumn } with whole numbers of at least 1."));
+  return problems;
+}
+
+/** Validates one cause at `/…/<index>`. */
+function causeProblems(value: unknown, path: string): InvalidationPlanProblem[] {
+  if (!isRecord(value)) return [problem(path, "invalidation-plan.cause", "Write every cause as { kind, node, explanation, chain }.")];
+  const problems: InvalidationPlanProblem[] = [];
+  if (typeof value["kind"] !== "string" || !CAUSE_KINDS.has(value["kind"] as InvalidationCause["kind"])) {
+    problems.push(problem(`${path}/kind`, "invalidation-plan.cause", `Write cause kind as one of ${[...CAUSE_KINDS].join(", ")}.`));
+  }
+  if (typeof value["node"] !== "string" || value["node"] === "") problems.push(problem(`${path}/node`, "invalidation-plan.cause", "Give every cause a non-empty node id."));
+  if (typeof value["explanation"] !== "string" || value["explanation"] === "") problems.push(problem(`${path}/explanation`, "invalidation-plan.cause", "Give every cause a one-line explanation."));
+  if (!Array.isArray(value["chain"]) || value["chain"].length === 0) {
+    problems.push(problem(`${path}/chain`, "invalidation-plan.chain", "Write every cause chain as a non-empty list of steps from the output to the changed input."));
+  } else {
+    value["chain"].forEach((step, index) => problems.push(...stepProblems(step, `${path}/chain/${index}`)));
+  }
+  return problems;
+}
+
+/** Validates a list of causes at `/…`. */
+function causesProblems(value: unknown, path: string): InvalidationPlanProblem[] {
+  if (!Array.isArray(value)) return [problem(path, "invalidation-plan.type", "Write this field as a list of causes.")];
+  const problems: InvalidationPlanProblem[] = [];
+  value.forEach((cause, index) => problems.push(...causeProblems(cause, `${path}/${index}`)));
+  return problems;
+}
+
+/** Validates one output at `/outputs/<index>`. */
+function outputProblems(value: unknown, path: string): InvalidationPlanProblem[] {
+  if (!isRecord(value)) return [problem(path, "invalidation-plan.output", "Write every output as { id, url, action, direct, transitive }.")];
+  const problems: InvalidationPlanProblem[] = [];
+  if (typeof value["id"] !== "string" || value["id"] === "") problems.push(problem(`${path}/id`, "invalidation-plan.output", "Give every output a non-empty id."));
+  if (typeof value["url"] !== "string") problems.push(problem(`${path}/url`, "invalidation-plan.output", "Write the output URL as a string."));
+  if (typeof value["action"] !== "string" || !ACTIONS.has(value["action"] as PlannedOutput["action"])) {
+    problems.push(problem(`${path}/action`, "invalidation-plan.output", 'Write action as "rebuild" or "delete".'));
+  }
+  problems.push(...causesProblems(value["direct"], `${path}/direct`));
+  problems.push(...causesProblems(value["transitive"], `${path}/transitive`));
+  return problems;
+}
+
+/** Validates one collection at `/collections/<index>`. */
+function collectionProblems(value: unknown, path: string): InvalidationPlanProblem[] {
+  if (!isRecord(value)) return [problem(path, "invalidation-plan.collection", "Write every collection as { id, name, scope, records, causes }.")];
+  const problems: InvalidationPlanProblem[] = [];
+  if (typeof value["id"] !== "string" || value["id"] === "") problems.push(problem(`${path}/id`, "invalidation-plan.collection", "Give every collection a non-empty id."));
+  if (typeof value["name"] !== "string" || value["name"] === "") problems.push(problem(`${path}/name`, "invalidation-plan.collection", "Give every collection a name."));
+  if (typeof value["scope"] !== "string" || !SCOPES.has(value["scope"] as PlannedCollection["scope"])) {
+    problems.push(problem(`${path}/scope`, "invalidation-plan.collection", 'Write scope as "records" or "full".'));
+  }
+  if (!Array.isArray(value["records"]) || !value["records"].every((record) => typeof record === "string")) {
+    problems.push(problem(`${path}/records`, "invalidation-plan.collection", "Write records as a list of record ids; leave it empty for a full scope."));
+  }
+  problems.push(...causesProblems(value["causes"], `${path}/causes`));
+  return problems;
+}
+
+/** Validates one full-build reason at `/reasons/<index>`. */
+function reasonProblems(value: unknown, path: string): InvalidationPlanProblem[] {
+  if (!isRecord(value) || Object.keys(value).some((key) => key !== "kind" && key !== "detail")) {
+    return [problem(path, "invalidation-plan.reason", "Write every reason as { kind, detail }.")];
+  }
+  const problems: InvalidationPlanProblem[] = [];
+  if (typeof value["kind"] !== "string" || !REASON_KINDS.has(value["kind"] as InvalidationReasonKind)) {
+    problems.push(problem(`${path}/kind`, "invalidation-plan.reason", `Write reason kind as one of ${[...REASON_KINDS].join(", ")}.`));
+  }
+  if (typeof value["detail"] !== "string" || value["detail"] === "") problems.push(problem(`${path}/detail`, "invalidation-plan.reason", "Give every reason a one-sentence detail."));
+  return problems;
+}
+
+/** Validates one recorded change at `/changes/<index>`. */
+function changeProblems(value: unknown, path: string): InvalidationPlanProblem[] {
+  if (!isRecord(value) || Object.keys(value).some((key) => key !== "kind" && key !== "path" && key !== "from" && key !== "node")) {
+    return [problem(path, "invalidation-plan.change", "Write every change as { kind, path }, plus from for a rename and node for a resolved path.")];
+  }
+  const problems: InvalidationPlanProblem[] = [];
+  if (typeof value["kind"] !== "string" || !CHANGE_KINDS.has(value["kind"] as PlannedChange["kind"])) {
+    problems.push(problem(`${path}/kind`, "invalidation-plan.change", `Write change kind as one of ${[...CHANGE_KINDS].join(", ")}.`));
+  }
+  if (typeof value["path"] !== "string" || value["path"] === "") problems.push(problem(`${path}/path`, "invalidation-plan.change", "Give every change a non-empty path."));
+  if (value["from"] !== undefined && (typeof value["from"] !== "string" || value["from"] === "")) problems.push(problem(`${path}/from`, "invalidation-plan.change", "Write from as the old path of a rename, or leave it out."));
+  if (value["node"] !== undefined && (typeof value["node"] !== "string" || value["node"] === "")) problems.push(problem(`${path}/node`, "invalidation-plan.change", "Write node as the resolved graph node id, or leave it out."));
+  return problems;
+}
+
+/** Every problem, in path then code then message order so a reversed document gives the same list. */
+function orderedProblems(problems: readonly InvalidationPlanProblem[]): InvalidationPlanProblem[] {
+  return [...problems].sort((a, b) => byCodePoint(a.path, b.path) || byCodePoint(a.code, b.code) || byCodePoint(a.message, b.message));
+}
+
+/**
+ * Reads a serialized plan and rejects anything this version does not name. Version 1 owns the fields above; a top-level
+ * key it does not name, a wrong version, a bad action, kind, scope, reason, change, cause, step, or position is a
+ * positioned problem rather than a silent drop. Every problem is reported before deciding, and a shape problem stops
+ * the plan, because a plan over a guessed shape is not the one a consumer reads.
+ */
+export function parseInvalidationPlan(value: unknown): InvalidationPlanParseResult {
+  if (!isRecord(value)) return { problems: [problem("", "invalidation-plan.type", "Supply the plan as a JSON object.")] };
+
+  const problems: InvalidationPlanProblem[] = [];
+  for (const key of Object.keys(value)) {
+    if (!(PLAN_KEYS as readonly string[]).includes(key)) {
+      problems.push(problem(`/${key}`, "invalidation-plan.unknown-key", `Remove /${key}; version 1 does not name that field.`));
+    }
+  }
+  if (value["version"] !== INVALIDATION_PLAN_VERSION) {
+    problems.push(problem("/version", "invalidation-plan.version", `Set version to ${INVALIDATION_PLAN_VERSION}; this release reads no other version.`));
+  }
+  if (typeof value["complete"] !== "boolean") {
+    problems.push(problem("/complete", "invalidation-plan.type", "Write complete as true or false."));
+  }
+
+  const reasons = value["reasons"];
+  if (!Array.isArray(reasons)) problems.push(problem("/reasons", "invalidation-plan.type", "Write reasons as a list, empty for a narrow plan."));
+  else reasons.forEach((reason, index) => problems.push(...reasonProblems(reason, `/reasons/${index}`)));
+
+  const changes = value["changes"];
+  if (!Array.isArray(changes)) problems.push(problem("/changes", "invalidation-plan.type", "Write changes as a list."));
+  else changes.forEach((change, index) => problems.push(...changeProblems(change, `/changes/${index}`)));
+
+  const outputs = value["outputs"];
+  if (!Array.isArray(outputs)) problems.push(problem("/outputs", "invalidation-plan.type", "Write outputs as a list, empty when nothing rebuilds."));
+  else outputs.forEach((output, index) => problems.push(...outputProblems(output, `/outputs/${index}`)));
+
+  const collections = value["collections"];
+  if (!Array.isArray(collections)) problems.push(problem("/collections", "invalidation-plan.type", "Write collections as a list."));
+  else collections.forEach((collection, index) => problems.push(...collectionProblems(collection, `/collections/${index}`)));
+
+  if (problems.length > 0) return { problems: orderedProblems(problems) };
+
+  // A complete plan must say why; a narrow plan over an empty reason list is the whole point of the optimization.
+  if (value["complete"] === true && (reasons as readonly unknown[]).length === 0) {
+    return {
+      problems: [problem("/reasons", "invalidation-plan.reason", "A complete plan must record at least one full-build reason.")],
+    };
+  }
+
+  return { plan: value as unknown as InvalidationPlan, problems: [] };
 }
