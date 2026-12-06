@@ -11,6 +11,7 @@ import { parseAuthoringDraft, validateAuthoringDraft } from "../src/authoring/dr
 import { authoringPreview } from "../src/authoring/preview.ts";
 import { environmentListText, formatBehaviorText } from "../src/behavior/format.ts";
 import { behaviorMatrixHtml } from "../src/behavior/matrix.ts";
+import { runAuthor } from "../src/cli/author.ts";
 import { previewVersionArchive } from "../src/versions/archive.ts";
 
 function validDraft(): Record<string, unknown> {
@@ -350,4 +351,47 @@ test("behaviorMatrixHtml renders findings, redacted/unresolved evidence, and rep
   assert.match(html, /evidence withheld/);
   assert.match(html, /unresolved/);
   assert.match(html, /Check me/);
+});
+
+test("runAuthor handles help, parse errors, and tasks/export on a minimal site", async () => {
+  const logs: string[] = [];
+  const errors: string[] = [];
+  const io = {
+    log: (m: string) => logs.push(m),
+    error: (m: string) => errors.push(m),
+  };
+
+  assert.equal(await runAuthor([], io), 0);
+  assert.equal(await runAuthor(["tasks", "--help"], io), 0);
+
+  const badCases: string[][] = [
+    ["bogus"],
+    ["tasks", "--out"],
+    ["tasks", "--budget", "0"],
+    ["tasks", "--bogus", "x"],
+    ["export"],
+    ["export", "a", "b", "c"],
+    ["tasks", "a", "b"],
+    ["preview"],
+    ["preview", "a", "b", "c"],
+    ["tasks", "--theme", "t"],
+    ["export", "a", "--approve"],
+    ["preview", "d.json", "--budget", "10"],
+    ["export", "a", "--item", "x"],
+  ];
+  for (const args of badCases) {
+    assert.equal(await runAuthor(args, io), 2, `expected exit 2 for ${args.join(" ")}`);
+  }
+
+  const dir = mkdtempSync(join(tmpdir(), "author-cli-cov-"));
+  try {
+    writeFileSync(join(dir, "mizzen.yml"), "site:\n  title: Cov\n");
+    writeFileSync(join(dir, "index.md"), "# Home\n");
+    const outFile = join(dir, "out", "tasks.json");
+    const code = await runAuthor(["tasks", "--json", "--budget", "1000", "--item", "api:none", "--version", "0.2.9", "--out", outFile, dir], io);
+    assert.ok(code === 0 || code === 1);
+    assert.equal(await runAuthor(["export", "api:none", dir], io), 1);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
