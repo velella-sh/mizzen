@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "narrow",
+      "input": "plan-narrow.json",
+      "plan": true,
+      "complete": false,
+      "reasons": [],
+      "outputs": ["output:/alpha/"],
+      "actions": ["rebuild"],
+      "collections": [],
+      "codes": [],
+      "paths": []
+    },
+    {
+      "id": "complete",
+      "input": "plan-complete.json",
+      "plan": true,
+      "complete": true,
+      "reasons": ["theme"],
+      "outputs": ["output:/"],
+      "actions": ["rebuild"],
+      "collections": [],
+      "codes": [],
+      "paths": []
+    },
+    {
+      "id": "invalid",
+      "input": "plan-invalid.json",
+      "plan": false,
+      "codes": [
+        "invalidation-plan.change",
+        "invalidation-plan.change",
+        "invalidation-plan.change",
+        "invalidation-plan.collection",
+        "invalidation-plan.collection",
+        "invalidation-plan.type",
+        "invalidation-plan.output",
+        "invalidation-plan.step",
+        "invalidation-plan.pos",
+        "invalidation-plan.cause",
+        "invalidation-plan.output",
+        "invalidation-plan.reason",
+        "invalidation-plan.reason",
+        "invalidation-plan.unknown-key",
+        "invalidation-plan.version"
+      ],
+      "paths": [
+        "/changes/0/kind",
+        "/changes/0/path",
+        "/changes/1/from",
+        "/collections/0/records",
+        "/collections/0/scope",
+        "/complete",
+        "/outputs/0/action",
+        "/outputs/0/direct/0/chain/0/kind",
+        "/outputs/0/direct/0/chain/1/pos",
+        "/outputs/0/direct/0/node",
+        "/outputs/0/id",
+        "/reasons/0/detail",
+        "/reasons/0/kind",
+        "/surprise",
+        "/version"
+      ]
+    }
+  ]
+}

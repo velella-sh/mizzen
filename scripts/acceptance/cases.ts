@@ -23,6 +23,7 @@ import { acceptRedirectFormats } from "./redirect-formats.ts";
 import { acceptHostingConfigImport } from "./hosting-config-import.ts";
 import { astroCollectionsImport } from "./astro-collections-import.ts";
 import { acceptVersionArchiveMigration } from "./version-archive-migration.ts";
+import { acceptIncrementalOutputs } from "./incremental-outputs.ts";
 
 /** Runs one CLI command and returns its exit status and output. */
 export interface RunResult {
@@ -2287,6 +2288,7 @@ export const CASES: readonly AcceptanceCase[] = [
   { id: "acc-030-hosting-config-import", title: "Translate Netlify and Vercel hosting config into Mizzen config", run: acceptHostingConfigImport },
   astroCollectionsImport,
   { id: "acc-030-version-archive-migration", title: "Migrate archived documentation versions with canonical URLs, banners, and equivalent-page links", run: acceptVersionArchiveMigration },
+  { id: "acc-0210-incremental-outputs", title: "Run only affected outputs and write a deterministic invalidation plan from the installed package", run: acceptIncrementalOutputs },
   externalEvidence,
   coverageDrivenAuthoring,
   blog,

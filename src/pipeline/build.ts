@@ -87,6 +87,12 @@ export interface BuildOptions {
    */
   readonly report?: boolean;
   /**
+   * Always compute an {@link BuildResult.invalidation} plan. A warm build that narrowed the work gives its narrow plan;
+   * a cold build, a settings change, or an unreadable render cache gives a complete plan that names every output and the
+   * reason the whole site ran. `mizzen build --diagnose` sets this so it can write `.mizzen/invalidation-plan.json`.
+   */
+  readonly diagnose?: boolean;
+  /**
    * The site `base` this build is written under, from `--base`: `/preview/pr-1` builds the same pages and assets under
    * that path, so each preview gets its own. Wins over the config's `base`.
    */
@@ -430,7 +436,11 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
       if (hit !== undefined) {
         try {
           await commit(hit.staging, out);
-          return { out, files: hit.files, diagnostics: [...hit.diagnostics], renderedPages: 0, cachedPages: 0 };
+          // Nothing had to rebuild: the cache entry was the whole output. `--diagnose` records that as an empty plan.
+          const empty = options.diagnose === true
+            ? { invalidation: { complete: false, reasons: [], changes: [], outputs: [], collections: [] } as InvalidationPlan }
+            : {};
+          return { out, files: hit.files, diagnostics: [...hit.diagnostics], renderedPages: 0, cachedPages: 0, ...empty };
         } catch {
           // A cache entry that cannot be put in place is no better than no entry: build cold below.
         } finally {
@@ -689,9 +699,11 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
   }
 
   // With the settings unchanged, the pages whose render key missed and the snippets whose bytes changed are the
-  // changed inputs; the graph turns them into the outputs that must rebuild and the causal chain for each.
+  // changed inputs; the graph turns them into the outputs that must rebuild and the causal chain for each. With
+  // `diagnose`, a build always records a plan, even one that rebuilt nothing, so the file says what happened.
+  const narrowable = renderStore !== undefined && cachedRenders.size > 0 && retiredSettings.length === 0;
   let invalidation: InvalidationPlan | undefined;
-  if (renderStore !== undefined && cachedRenders.size > 0 && retiredSettings.length === 0) {
+  if (narrowable) {
     const changedPages = site.pages.filter((page) => page.kind === "doc" && !cachedRenders.has(page.url));
     const changedSnippets = Object.keys(includeInputs).filter((path) => previousInputs[path] !== includeInputs[path]);
     if (changedPages.length + changedSnippets.length > 0) {
@@ -705,6 +717,21 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
           ],
         });
       }
+    } else if (options.diagnose === true) {
+      // Every render was reused and no input changed, so nothing rebuilt: the honest plan is narrow with no outputs.
+      invalidation = { complete: false, reasons: [], changes: [], outputs: [], collections: [] };
+    }
+  }
+  if (options.diagnose === true && invalidation === undefined) {
+    const graph = await buildDependencyGraph({ root, site, files }).catch(() => undefined);
+    if (graph !== undefined) {
+      invalidation = planInvalidation({
+        graph: graph.graph,
+        fullReason:
+          retiredSettings.length > 0
+            ? { kind: "unknown", detail: "A build setting changed, so every output was rebuilt from scratch." }
+            : { kind: "unknown", detail: "This build had no reusable render, so every output was rebuilt from scratch." },
+      });
     }
   }
 
