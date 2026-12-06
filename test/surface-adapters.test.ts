@@ -185,8 +185,8 @@ test("#1339 reads the running CLI's commands and flags with real help lines", as
   assert.ok(ids.has("flag:--json"));
   const build = result.items.find((item) => item.id === "command:build")!;
   assert.equal(build.area, "cli");
-  assert.match(build.source.file, /cli\/index\.ts$/);
-  assert.ok(build.source.line > 100, "the help line is inside the usage literal, not the module's first line");
+  assert.match(build.source.file, /cli\/registry\.ts$/);
+  assert.ok(build.source.line > 1, "the help line points at the command's registry entry, not the module's first line");
   // `examples` was registered but missing from `COMMANDS`; the epic fixed that drift, so it is now registered.
   assert.ok(!result.findings.some((finding) => finding.code === "cli.unregistered-command"));
 });

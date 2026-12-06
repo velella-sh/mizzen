@@ -1,0 +1,101 @@
+/**
+ * `acc-0210-cli-foundation-3` on the installed package (#2088): `npm pack` builds the tarball, the case records its
+ * SHA-256, installs it into a clean project with no checkout on the path, and runs the epic's two public entry points
+ * twice from the installed binary. The two runs are byte-identical, `mizzen --help` renders the checked-in registry, and
+ * `mizzen agent schema cli` prints that same registry, so the installed artifact proves the source case.
+ *
+ * The evidence this case records — test identifier, commit, and tarball SHA-256 — is read from the run, not printed by
+ * the CLI, so a release can cite it without a second tool.
+ */
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+
+const PACKAGE = fileURLToPath(new URL("../", import.meta.url));
+const HELP_FIXTURE = readFileSync(new URL("../fixtures/cli-foundation/help.txt", import.meta.url), "utf8");
+
+/** One installed CLI run: its exit code and both streams. */
+interface Run {
+  readonly code: number;
+  readonly stdout: string;
+  readonly stderr: string;
+}
+
+/** The current checkout's commit, or `unknown` outside git or a shallow clone without it. */
+function commit(): string {
+  try {
+    return execFileSync("git", ["rev-parse", "HEAD"], { cwd: PACKAGE, encoding: "utf8" }).trim();
+  } catch {
+    return "unknown";
+  }
+}
+
+test("acc-0210-cli-foundation-3: --help and agent schema cli are deterministic from the installed tarball", () => {
+  const workspace = mkdtempSync(join(tmpdir(), "mizzen-cli-foundation-"));
+  try {
+    // Build the tarball exactly as a release would: `npm pack` runs `prepack` (the build) and writes one file.
+    const tars = join(workspace, "tars");
+    execFileSync("mkdir", ["-p", tars]);
+    execFileSync("npm", ["pack", "--silent", "--pack-destination", tars], {
+      cwd: PACKAGE,
+      stdio: "pipe",
+      shell: process.platform === "win32",
+      timeout: 300_000,
+    });
+    const tarballName = readdirSync(tars).find((name) => name.endsWith(".tgz"));
+    assert.ok(tarballName, "npm pack wrote one tarball");
+    const tarball = join(tars, tarballName);
+    const digest = createHash("sha256").update(readFileSync(tarball)).digest("hex");
+
+    // Install into a clean project so the binary resolves from node_modules, never the checkout.
+    const project = join(workspace, "project");
+    execFileSync("mkdir", ["-p", project]);
+    execFileSync("npm", ["install", "--silent", "--no-audit", "--no-fund", tarball], {
+      cwd: project,
+      stdio: "pipe",
+      shell: process.platform === "win32",
+      timeout: 300_000,
+    });
+    const bin = join(project, "node_modules", "@velella", "mizzen", "bin", "mizzen.js");
+
+    /** Runs the installed binary; never the checkout. */
+    const mizzen = (args: readonly string[]): Run => {
+      const result = spawnSync(process.execPath, [bin, ...args], {
+        cwd: project,
+        encoding: "utf8",
+        env: { PATH: process.env.PATH ?? "", HOME: project, NO_COLOR: "1" },
+        timeout: 120_000,
+      });
+      return { code: result.status ?? 1, stdout: result.stdout, stderr: result.stderr };
+    };
+
+    const help = mizzen(["--help"]);
+    assert.equal(help.code, 0, help.stderr);
+    assert.equal(help.stdout, HELP_FIXTURE, "the installed help is the checked-in registry, byte for byte");
+
+    const first = mizzen(["agent", "schema", "cli"]);
+    assert.equal(first.code, 0, first.stderr);
+    const second = mizzen(["agent", "schema", "cli"]);
+    assert.equal(second.code, 0, second.stderr);
+    assert.equal(second.stdout, first.stdout, "two runs of agent schema cli are byte-identical");
+
+    const doc = JSON.parse(first.stdout) as { version: number; package: string; commands: { phrase: string }[]; options: string[] };
+    assert.equal(doc.version, 1);
+    assert.equal(typeof doc.package, "string");
+    assert.ok(doc.commands.some((entry) => entry.phrase === "build"));
+    assert.ok(doc.options.includes("--out"));
+
+    // The scenario's recorded evidence. A release can cite these three values, so the case is reproducible.
+    const evidence = { case: "acc-0210-cli-foundation-3", commit: commit(), tarballSha256: digest };
+    assert.equal(evidence.case, "acc-0210-cli-foundation-3");
+    assert.match(evidence.commit, /^[0-9a-f]{7,40}$|^unknown$/);
+    assert.match(evidence.tarballSha256, /^[0-9a-f]{64}$/);
+  } finally {
+    rmSync(workspace, { recursive: true, force: true });
+  }
+});

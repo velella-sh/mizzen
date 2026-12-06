@@ -238,6 +238,38 @@ const COMMANDS: readonly AgentCommandSchema[] = [
     ),
   },
   {
+    name: "cli",
+    summary: "Read the whole command surface: every command, its arguments, and every documented option, generated from the help registry.",
+    cli: "mizzen agent schema cli [--format json|text]",
+    input: {
+      type: "object",
+      properties: { format: { type: "string", enum: ["json", "text"], default: "json" } },
+      additionalProperties: false,
+    },
+    output: success(
+      "agent.schema",
+      {
+        package: { type: "string", description: "The installed Mizzen version." },
+        commands: {
+          type: "array",
+          description: "Every command line, in the order the help lists it.",
+          items: {
+            type: "object",
+            required: ["phrase", "command", "args", "summary"],
+            properties: {
+              phrase: { type: "string", description: "The words before the first argument, such as `data extract`." },
+              command: { type: "string", description: "The top-level command, which is the phrase's first word." },
+              args: { type: "array", items: { type: "string" } },
+              summary: { type: "string" },
+            },
+          },
+        },
+        options: { type: "array", items: { type: "string" }, description: "Every documented `--flag`, in help order." },
+      },
+      ["package", "commands", "options"],
+    ),
+  },
+  {
     name: "agent.task.register",
     summary: "Register a task from a file or stdin; a repeat with the same key returns the same task.",
     cli: "mizzen agent task register [dir] --file <path>|--stdin [--format json|text]",
