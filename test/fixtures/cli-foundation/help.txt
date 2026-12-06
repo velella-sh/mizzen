@@ -1,0 +1,198 @@
+Usage: mizzen <command> [dir] [options]
+
+Commands:
+  agent capabilities        Print versioned JSON capabilities: task, pack, edit, verify, replay, eval
+  agent schema [name]       Print a command's input schema, output schema, and exit codes
+  agent task register [dir]  Register a task from --file <path> or --stdin
+  agent task preview [dir]  Show proposed changes, required checks, and affected outputs; writes nothing
+  agent task run <id> [dir]  Compile a task; --dry-run previews, --events <file> writes JSON Lines
+  agent task status <id> [dir]  Print a task, its last run, and its approvals
+  agent task resume <id> [dir]  Resume a waiting or blocked task; --approve <ids|all>
+  agent task cancel <id> [dir]  Cancel a task; --reason <text>
+  api check [dir]           Fail when the data API breaks a consumer of --against <built folder|git ref>
+  author <subcommand> [dir]  Turn surface gaps into tasks, validate a draft, preview it, verify it, propose a PR, or write it
+  behavior [dir]            Report behavior contracts, surface/test/evidence links, and drift (--json, --version, --status)
+  build [dir]               Build the site into --out (default: dist)
+  check [dir]               Build to a temp folder and print diagnostics only
+  compare <a> <b>           Compare two build diagnostic reports
+  conformance <manifest>    Run the public change conformance cases a manifest names (--format markdown|json)
+  data extract [dir]        Lock local SQLite and NDJSON collection results (--check verifies only)
+  data fetch [dir]          Fetch and pin HTTPS collection sources (--check verifies only)
+  data refresh [dir]        Fetch selected sources, validate, and write a review report (--collections, --report)
+  data changes [name] [dir]  List a collection's pending history events (--write appends, --check fails on any)
+  data verify [dir]         Compare the lock's record of each collection with its data; read-only
+  data quality [dir]        Report records that fail the config's quality rules (--json, --write, --as-of)
+  data snapshot <name> [dir]  Record the last commit and date of a file collection in the lock
+  data schema [dir]          Report the fields each schema added or removed since its recorded baseline
+  data migrate [name] [dir]  Preview the records a schema's renames would migrate; read-only
+  data explain <collection> <id> [dir]
+                            Explain one field's lineage (--field <path>, --json, --public)
+  data transform [name] [dir]  Preview the records a collection's transform rules produce (--limit, --json)
+  data transform-diff <baseline> <proposed> [dir]
+                            Compare two rule versions on one input (--collection, --format, --check)
+  dev [dir]                 Serve the site, rebuild on change, and reload the browser
+  diff <a> <b>              Compare two built folders, or --base <ref> a git ref with the current site
+  doctor [dir]              Check the config, content, output paths, runtime, and toolchain
+  edit apply <patch.json> [dir]
+                            Apply a span patch to its source file and record a proof
+  edit transaction <file.json> [dir]
+                            Apply a versioned multi-file edit atomically (--dry-run, --rebase, --approve)
+  edit rollback <receipt.json> [dir]
+                            Restore only the files a transaction receipt names
+  edit verify <proof.json>  Check an edit proof or a verification proof (--input <file> for public evidence)
+  eval [suite]              Run a deterministic evaluation suite and print its report (--format, --out, --baseline)
+  evidence ingest <envelope.json> [dir] [--artifact <file>]
+                            Validate evidence and store it by SHA-256
+  examples lock [dir]       Record .mizzen-env.json: runtime, packages, fixtures, limits
+  examples record [dir]     Run and record fences (--date YYYY-MM-DD --commit <full SHA>)
+  examples embeds lock [dir]  Lock interactive example runtimes, dependencies, and files
+  examples embeds run [dir]   Run one locked interactive example (--name <name>)
+  export [dir]              Write a reproducible offline bundle to --out (--format, --audience, --locale, --as-of)
+  federation fetch [dir]    Fetch and pin every project's bundle in federation.lock.json (--check compares)
+  federation status [dir]   Report the pinned bundles and every missing bundle (--json)
+  federation graph [dir]    Print the composed graph over every visible project (--json)
+  federation query [dir]    Answer one cross-repository query (--from, --to, --project, --json)
+  federation pack [dir]     Compile one context pack across projects (--goal, --budget, --from)
+  federation chain [dir]    Trace a claim's evidence chain across projects (--claim, --project, --json)
+  federation resolve [dir]  Resolve a stable reference to a pinned snapshot or a compatible channel (--reference)
+  propagate check [dir]     Validate consumer dependencies and version policies (--manifest, --json)
+  propagate diff [dir]      Diff two locked snapshots into semantic change events (--baseline, --current, --json)
+  propagate preview [dir]   Show downstream snapshots, pages, and proposed tasks (--baseline, --current)
+  propagate propose [dir]   Print downstream task proposals with scope, evidence, and acceptance
+  propagate apply [dir]     Record receipts under each consumer's approval policy (--approve, --dry-run)
+  propagate receipt <id>    Read back a stored receipt by id
+  propagate verify <id>     Mark a receipt verified after its downstream task passes
+  graph [dir]               Query the knowledge graph: neighbors and the shortest path (--from, --to)
+  import <name> <dir>         Preview a migration; --out <dir> writes it, --fail-on-manual gates on manual items
+  import redirects <file>    Preview or convert Netlify, Vercel, and Cloudflare Pages redirects (--from, --to, --base, --origin, --out)
+  import hosting <file>      Preview or translate Netlify (netlify.toml) and Vercel (vercel.json) config into mizzen.yml (--from, --base, --out)
+  import algolia <dir>        Preview a search snapshot; --previous <file> records deletions
+  init [dir]                Start a site from a theme starter: --starter <name> copies it, --list names them
+  knowledge [dir]           Report explicit unknowns, documentation gaps, and unsupported cases (--json, --baseline)
+  decisions [dir]           Report versioned decisions and answer why a behavior or page exists (why <subject>, --json)
+  mcp [dir]                 Serve the site to an AI client over MCP on stdio (read-only; --allow-edits adds apply_edit)
+  network check <file>      Check the shared network file: ids, paths, titles
+  network update [dir]      Fetch the network and write network.lock.json (--check, --accept)
+  network sitemap [dir]     Write the organization's sitemap index (--url <origin>, --out <dir>)
+  pack [dir]                Print one context pack for a topic or an ad-hoc request, to stdout or --out
+  published-site attest <bundle> <provenance.json> [--key <private.pem>]
+                            Print a detached site and evidence attestation
+  published-site check      Check a published site from --sitemap <url>: status, canonical URL, redirects
+  published-site verify <bundle> <attestation.json> <trust-policy.json>
+                            Verify a local bundle offline and print a JSON report
+  readiness [built]         Score a built folder against the public readiness rubric (--report, --badge, --compare)
+  references check <file|-> [dir]
+                            Resolve a JSON array of stored block references: resolved, removed, or unknown
+  reproduce <report> [dir]  Preflight a recorded build, rebuild it, and compare the reports (--check: preflight only)
+  stale [dir]               List pages whose covered files changed since review (--json, --fail, --changed <files…>, --git-diff <base>)
+  stale mark <page…>        Record a page's covered files as reviewed (--all for every page)
+  trace show <trace.json>   Print a recorded agent trace: task, snapshot, stages, and evidence
+  trace search <trace.json>  Filter events by --stage, --file, --task, or --status
+  trace replay <trace.json>  Check the recorded order, input hashes, and results; writes nothing
+  trace export <trace.json>  Write or print only the authorized fields (--out <dir>)
+  trace handoff <trace.json>  Print the state, changes, decisions, and remaining work
+  trace audit <audit.json>  Query, verify, export, retain, or alert on an audit ledger
+  urls check [dir]          Compare record page URLs with urls.lock.json
+  verify [dir]              Check a built folder against the hash in its manifest
+  versions snapshot <vN> [dir]
+                            Copy the current pages and navigation into a new version folder
+  surface [dir]             Report public-surface documentation coverage and gaps (--json, --baseline, --min)
+  watch [dir]               Rebuild the site whenever a source or theme file changes
+  workflow <subcommand>     List, verify, or run a versioned workflow pack (--dir, --lock, --json)
+  inputs export [dir]       Write selected collection sources to one transferable package (--collections, --out)
+  inputs inspect <file>     Print a package's format, inputs, sizes, and hashes (--json); changes nothing
+  inputs verify <file>      Check every content hash and that no undeclared bytes follow; changes nothing
+  inputs import <file> [dir]
+                            Install a package's inputs and lock entries (--accept on a conflict)
+  tool check <module>       Build a tool module, import it in Node with no DOM, run it per input, and validate each result (--input, --data, --root, --network, --timeout, --format)
+
+Options:
+  --out <path>         Output folder: build (default: dist), doctor (default: temporary), dev (default: .mizzen/dev), watch (default: .mizzen/watch), export (default: _export), import (the generated project), author preview (a folder; other author commands write a file here); pack writes a file here instead of stdout; inputs export writes the package here
+  --theme <dir>        Theme root folder (layouts/, chrome/, components/); author preview, verify, propose, and write build with it
+  --diagnose           For build: write .mizzen/build-report.json and .mizzen/invalidation-plan.json after the build
+  --format <format>    text, json, or sarif (check and doctor; default: text); html, pdf, or both for export; text, json, or markdown for diff; text or json for compare, reproduce, readiness, data schema, data transform-diff, edit apply, edit verify, urls check, and published-site check; markdown or json for pack and conformance
+  --sitemap <url>      Sitemap or sitemap index URL for published-site check
+  --domain <host>      The one host published-site check may request (default: the sitemap's host)
+  --redirects <file>   Redirect map for published-site check: a JSON object from a source address to its final address
+  --hash <hex>         Expected build hash for verify (default: the manifest's)
+  --site <dir>         Site root for edit verify (default: .)
+  --input <file>       Public evidence for a verification proof: files, before, checks, output, human review, and package binding
+  --doctor             Rerun the doctor for edit verify
+  --port <number>      Port for dev (default: 3000; 0 picks a free one)
+  --host <host>        Host for dev (default: 127.0.0.1)
+  --as-of <date|today> The date the build pretends it is, YYYY-MM-DD (build, check, watch, data quality); today reads the system date once. Wins over the config's asOf
+  --workers <n|auto>   Render pages in n worker threads; auto is the CPU count minus one (default: 1)
+  --check              For data fetch: compare with mizzen.lock.json without writing; for data transform-diff: exit 1 on a change, 2 on a failure; for reproduce: preflight only
+  --allow-dirty        For data snapshot: record the last commit although the file has uncommitted changes
+  --json               For data quality: print the findings and scopes as JSON; for data refresh: print the report; for data explain: print the versioned lineage report; for inputs inspect: print the report as JSON; for author: print the task list, validation, preview, verification, proposal, or write result
+  --field <path>       For data explain: the field to trace, such as title or author.name
+  --public             For data explain: print only permitted metadata, with no values or internal paths
+  --limit <n>          For data transform: records to show per collection (default: 5)
+  --write              For data quality: record the current data as data-quality.json
+  --update-urls        For build: accept changed record URLs and write urls.lock.json
+  --report             For build: print why each page was rebuilt after a warm build
+  --report <file>      For data refresh: write the structured report here; for readiness: write the versioned JSON report
+  --update-blocks      For build: give pages stable block ids and write blocks.lock.json
+  --request <file|->   Versioned JSON context request for pack; - reads stdin
+  --task <file>        JSON task contract for pack; compiles task-aware context against the site
+  --topic <name>       Topic for pack (default: the site's only topic); not with --request or --task
+  --budget <tokens>    Token budget for pack, overriding the topic's; for author tasks or export: the task or pack budget
+  --against <x>        For api check: a built folder or a git ref holding the API consumers rely on
+  --base <path>        For build: write the site under this base path (such as /preview/pr-1); for diff: build this git ref and compare it with the current site (one dir)
+  --commit <sha>       For build: record this commit in a preview's manifest (default: GITHUB_SHA)
+  --preview-canonical <url>
+                       For build: mark every page noindex and point its canonical at this URL plus the page's URL
+  --baseline <dir>     For build: the latest public build to compare this preview with, written to .mizzen/preview-diff.json; needs --preview-canonical
+  --audience <name>    For build and export: publish a variant for this audience; repeat for a reader who must hold several audiences. Without it, only public content is written
+  --locale <tag>       For export: write only pages in this language (default: the site language)
+  --max-pages <n>      For export: refuse a selection larger than n pages instead of writing part of it
+  --max-asset-bytes <n>  For export: refuse any single asset or font larger than n bytes
+  --fail-on <kinds>    For diff: exit 1 on removed-pages, broken-urls, or render-only (comma-separated)
+  --change-type <type> For diff: list only one change type, such as heading, table, link, or record
+  --fail-on-manual     For import: exit 1 while a manual item has no recorded decision
+  --allow <ids>        For import: comma-separated manual-item ids recorded as reviewed, with --fail-on-manual
+  --previous <file>   For import algolia: compare a complete export with a previous search-migration.json
+  --max-entries <n>    For diff --format markdown: table rows before "N more" (default: 50)
+  --link-base <url>    For diff --format markdown: link page URLs under this base
+  --allow-edits        For mcp: also offer apply_edit, which writes a patch to source with a proof
+  --print-config <c>   For mcp: print the configuration for claude-code, claude-desktop, cursor, or vscode, and exit
+  --bind <host>        For mcp: serve over HTTP on this address instead of stdio; a non-loopback host also needs --credentials
+  --port <n>           For mcp: the HTTP port for --bind (default: 7331)
+  --credentials <file> For mcp: "credential agent client" lines that authenticate callers of a remote HTTP bind
+  --starter <name>     For init: the theme starter to copy into the folder (default folder: .)
+  --collections <a,b>  For inputs export: collections to carry; their references targets are added. For data refresh: collections to fetch (default: every collection)
+  --collection <name>  For data transform-diff: the collection to compare when both configs declare several
+  --accept <ids|all>   For inputs import: inputs whose differing destination files or lock entries may be replaced
+  --list               For init: print the theme's starters with their titles and descriptions
+  --min <section>=<n>  For readiness: minimum score for one rubric section (repeatable)
+  --min-overall <n>    For readiness: minimum overall score
+  --fail-on-unknown    For readiness: fail when a rule has no evidence
+  --evals <file>       For readiness: an evaluation report whose suite, version, and build snapshot must match
+  --badge <file>       For readiness: write a deterministic SVG badge (.md writes Markdown)
+  --evidence <url>     For readiness: public CI evidence link kept in the report and badge
+  --compare <file>     For readiness: compare this build with an earlier verified report
+  --lang <a,b>         For init: keep only these of the starter's optional languages
+  --dry-run            For edit apply: print the diff without writing; for versions snapshot: print the files without writing
+  --allow-unchecked    Apply an edit apply patch that carries neither "expected" nor "beforeHash"
+  --proof <path>       Proof record for edit apply (default: <patch>.proof.json)
+  --baseline <file>    For surface or behavior: compare against an earlier report written by this command
+  --min <percent>      For surface: exit 1 when the documented percentage is below this, 0 to 100
+  --min-verified <pct> For behavior: exit 1 when the verified percentage is below this, 0 to 100
+  --manifest <file>    For federation fetch: read this manifest instead of the config's federation.manifest
+  --goal <text>        For federation pack: the topic the pack is about
+  --budget <tokens>    For federation pack: the one shared budget
+  --per-project <n>    For federation pack: the most fragments one project may contribute
+  --claim <id>         For federation chain: the claim to start from
+  --reference <file>   For federation resolve: a JSON file holding one stable reference
+  --version <version>  For surface or behavior: the product version to inventory or query; for author: the version the gap is inventoried at
+  --status <status>    For behavior: only supported, experimental, deprecated, or removed
+  --os <name>          For behavior: only behaviors that cover this operating system
+  --language <name>    For behavior: only behaviors that cover this language
+  --runtime <name>     For behavior: only behaviors that cover this runtime
+  --policy <file>      For author preview or write: the repository access policy the write must satisfy
+  --approval <file>    For author preview or write: an approval made under that policy and snapshot
+  --approve            For author preview or write: approve the write on the command line
+  --item <id>          For author tasks: only this public surface item, such as symbol:parseWidget
+  -h, --help           Show this help
+
+Exit codes: 0 ok, 1 errors, 2 usage.

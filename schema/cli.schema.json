@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/velella-sh/mizzen/schema/cli.schema.json",
+  "title": "Mizzen CLI surface",
+  "description": "The `mizzen agent schema cli` document: version 1, the installed package version, every command line the help prints, and every documented option. It is generated from the same shared registry that renders `mizzen --help` and gates the parser, so it cannot name a command the binary does not dispatch. Any unknown top-level key, command field, or option is refused.",
+  "type": "object",
+  "required": ["version", "package", "commands", "options"],
+  "properties": {
+    "version": {
+      "const": 1,
+      "description": "The CLI contract version. Additive commands, options, and fields keep it; a change to an existing command's meaning or to an option bumps it."
+    },
+    "package": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The installed Mizzen version that produced this document."
+    },
+    "commands": {
+      "type": "array",
+      "description": "Every command line, in the order the help lists it. A phrase may name a subcommand, such as `data extract`.",
+      "items": { "$ref": "#/$defs/command" }
+    },
+    "options": {
+      "type": "array",
+      "description": "Every documented `--flag`, in help order, one entry per help line; the same flag may appear twice with different meanings.",
+      "items": { "type": "string", "pattern": "^--[A-Za-z][\\w-]*$" }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "command": {
+      "type": "object",
+      "required": ["phrase", "command", "args", "summary"],
+      "properties": {
+        "phrase": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[a-z][a-z-]*( [a-z][a-z-]*){0,2}$",
+          "description": "The words before the first argument, such as `build`, `data extract`, or `agent task register`."
+        },
+        "command": {
+          "type": "string",
+          "pattern": "^[a-z][a-z-]*$",
+          "description": "The top-level command, which is the phrase's first word."
+        },
+        "args": {
+          "type": "array",
+          "description": "The argument tokens, such as `[dir]` or `<id>`, in order; empty when the command takes none.",
+          "items": { "type": "string", "pattern": "^[\\[<].*[\\]>]$" }
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "description": "One sentence a client can show, taken from the command's help line."
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}
