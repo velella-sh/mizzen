@@ -10,7 +10,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -51,6 +51,23 @@ ${renderDocsTruthTable("version")}
 `;
 }
 
+/**
+ * Copies the build inputs into an isolated package folder. `npm pack` runs `prepack` there, so two pack tests in one
+ * test shard never rebuild or remove the shared `dist` at the same time.
+ */
+function writePackage(workspace: string): string {
+  const source = join(workspace, "package");
+  mkdirSync(source, { recursive: true });
+  for (const entry of ["src", "bin", "schema", "skills"]) {
+    cpSync(join(PACKAGE, entry), join(source, entry), { recursive: true });
+  }
+  for (const file of ["package.json", "tsconfig.json", "tsconfig.build.json", "CHANGELOG.md"]) {
+    cpSync(join(PACKAGE, file), join(source, file));
+  }
+  symlinkSync(join(PACKAGE, "node_modules"), join(source, "node_modules"), "junction");
+  return source;
+}
+
 /** Writes a minimal theme into `dir/theme` and returns its path. */
 function writeTheme(dir: string): string {
   const theme = join(dir, "theme");
@@ -76,11 +93,11 @@ function writeSite(dir: string): string {
 test("acc-0210-docs-truth-3: check site and the generated tables are deterministic from the installed tarball", () => {
   const workspace = mkdtempSync(join(tmpdir(), "mizzen-docs-truth-"));
   try {
-    // Build the tarball exactly as a release would: `npm pack` runs `prepack` (the build) and writes one file.
+    // Build the tarball from an isolated copy: `npm pack` runs `prepack` (the build) and writes one file.
     const tars = join(workspace, "tars");
     mkdirSync(tars, { recursive: true });
     execFileSync("npm", ["pack", "--silent", "--pack-destination", tars], {
-      cwd: PACKAGE,
+      cwd: writePackage(workspace),
       stdio: "pipe",
       shell: process.platform === "win32",
       timeout: 300_000,
