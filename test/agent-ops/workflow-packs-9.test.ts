@@ -31,11 +31,11 @@ async function root(): Promise<string> {
 function executor(step: WorkflowPackStep): WorkflowStepResult {
   switch (step.id) {
     case "plan-version":
-      return { outputs: { "version-plan": `version:${release.version}` }, evidence: ["version-diff:0.2.8->0.2.9"] };
+      return { outputs: { "version-plan": `version:${release.version}` }, evidence: [`version-diff:0.2.9->${release.version}`] };
     case "plan-changelog":
       return { outputs: { "changelog-plan": `changelog:${release.version}` }, evidence: ["changelog-link:CHANGELOG.md"] };
     case "plan-migration":
-      return { outputs: { "migration-plan": `migration:${release.version}` }, evidence: ["migration-plan:upgrade-0.2.9"] };
+      return { outputs: { "migration-plan": `migration:${release.version}` }, evidence: [`migration-plan:upgrade-${release.version}`] };
     case "plan-docs":
       return { outputs: { "docs-plan": `docs:${release.version}` }, evidence: ["docs-link:docs/workflow-packs"] };
     default:
@@ -93,7 +93,7 @@ test("every supplied release claim links to an executable acceptance case", asyn
       result.claims.map((claim) => [claim.id, claim.linked]),
       release.claims.map((claim) => [claim.id, true]),
     );
-    assert.equal(result.outputs.find((output) => output.id === "version-plan")?.refs[0], "version:0.2.9");
+    assert.equal(result.outputs.find((output) => output.id === "version-plan")?.refs[0], `version:${release.version}`);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

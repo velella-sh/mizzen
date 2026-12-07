@@ -1,5 +1,5 @@
 {
-  "version": "0.2.9",
+  "version": "0.2.10",
   "features": [
     {
       "id": "mdx-runtime-subset",
@@ -3053,40 +3053,250 @@
       "release": "0.2.9"
     },
     {
-      "id": "incremental-outputs",
-      "title": "Incremental Outputs",
+      "id": "sandbox-enforcement-1",
+      "title": "Sandbox Enforcement: public contract and fixtures",
       "status": "shipped",
-      "case": "acc-0210-incremental-outputs",
-      "test": "test/incremental-outputs-spec.test.ts",
-      "epic": 2065,
+      "test": "test/sandbox-enforcement-contract.test.ts",
+      "epic": 2064,
+      "issue": 2074,
       "release": "0.2.10"
     },
     {
-      "id": "adoption-recipes",
-      "title": "Three Getting-Started Workflows",
+      "id": "sandbox-enforcement-2",
+      "title": "Sandbox Enforcement: operating-system boundary",
       "status": "shipped",
-      "case": "acc-0210-adoption-recipes",
-      "test": "test/verified-change/adoption-recipes.test.ts",
+      "test": "test/agent-ops/sandbox-enforcement-2.test.ts",
+      "epic": 2064,
+      "issue": 2075,
+      "release": "0.2.10"
+    },
+    {
+      "id": "sandbox-enforcement-3",
+      "title": "Sandbox Enforcement verified from the installed package",
+      "status": "shipped",
+      "test": "test/verified-change/sandbox-enforcement.test.ts",
+      "epic": 2064,
+      "issue": 2076,
+      "release": "0.2.10"
+    },
+    {
+      "id": "incremental-outputs-1",
+      "title": "Incremental Outputs: public contract and fixtures",
+      "status": "shipped",
+      "test": "test/incremental-outputs-spec.test.ts",
+      "epic": 2065,
+      "issue": 2077,
+      "release": "0.2.10"
+    },
+    {
+      "id": "incremental-outputs-2",
+      "title": "Incremental Outputs: warm build writes only affected outputs",
+      "status": "shipped",
+      "test": "test/incremental-outputs-diagnose.test.ts",
+      "epic": 2065,
+      "issue": 2078,
+      "release": "0.2.10"
+    },
+    {
+      "id": "incremental-outputs-3",
+      "title": "Incremental Outputs verified from the installed package",
+      "status": "shipped",
+      "case": "acc-0210-incremental-outputs",
+      "test": "test/verified-change/incremental-outputs.test.ts",
+      "epic": 2065,
+      "issue": 2079,
+      "release": "0.2.10"
+    },
+    {
+      "id": "streaming-scale-1",
+      "title": "Memory-Efficient Processing at Scale: public contract and fixtures",
+      "status": "shipped",
+      "test": "test/benchmark-contract.test.ts",
+      "epic": 2066,
+      "issue": 2080,
+      "release": "0.2.10"
+    },
+    {
+      "id": "streaming-scale-2",
+      "title": "Memory-Efficient Processing at Scale: bounded memory",
+      "status": "shipped",
+      "test": "test/output-related.test.ts",
+      "epic": 2066,
+      "issue": 2081,
+      "release": "0.2.10"
+    },
+    {
+      "id": "streaming-scale-3",
+      "title": "Memory-Efficient Processing at Scale verified from the installed package",
+      "status": "shipped",
+      "test": "test/verified-change/streaming-scale.test.ts",
+      "epic": 2066,
+      "issue": 2082,
+      "release": "0.2.10"
+    },
+    {
+      "id": "public-sdk-1",
+      "title": "Public SDK Entry Points: public contract and fixtures",
+      "status": "shipped",
+      "test": "test/producer-sdk-spec.test.ts",
+      "epic": 2067,
+      "issue": 2083,
+      "release": "0.2.10"
+    },
+    {
+      "id": "public-sdk-2",
+      "title": "Public SDK Entry Points: producer and consumer subpaths",
+      "status": "shipped",
+      "test": "test/producer-sdk.test.ts",
+      "epic": 2067,
+      "issue": 2084,
+      "release": "0.2.10"
+    },
+    {
+      "id": "public-sdk-3",
+      "title": "Public SDK Entry Points verified from the installed package",
+      "status": "shipped",
+      "test": "test/verified-change/public-sdk.test.ts",
+      "epic": 2067,
+      "issue": 2085,
+      "release": "0.2.10"
+    },
+    {
+      "id": "cli-foundation-1",
+      "title": "CLI Architecture Stabilization: public contract and fixtures",
+      "status": "shipped",
+      "test": "test/cli-schema.test.ts",
+      "epic": 2068,
+      "issue": 2086,
+      "release": "0.2.10"
+    },
+    {
+      "id": "cli-foundation-2",
+      "title": "CLI Architecture Stabilization: one shared registry",
+      "status": "shipped",
+      "test": "test/cli-registry.test.ts",
+      "epic": 2068,
+      "issue": 2087,
+      "release": "0.2.10"
+    },
+    {
+      "id": "cli-foundation-3",
+      "title": "CLI Architecture Stabilization verified from the installed package",
+      "status": "shipped",
+      "test": "test/verified-change/cli-foundation.test.ts",
+      "epic": 2068,
+      "issue": 2088,
+      "release": "0.2.10"
+    },
+    {
+      "id": "receipt-chain-1",
+      "title": "Verifiable Receipt Chain: public contract and fixtures",
+      "status": "shipped",
+      "test": "test/receipt-chain.test.ts",
+      "epic": 2069,
+      "issue": 2089,
+      "release": "0.2.10"
+    },
+    {
+      "id": "receipt-chain-2",
+      "title": "Verifiable Receipt Chain: conformance and trace replay",
+      "status": "shipped",
+      "test": "test/receipt-chain-cli.test.ts",
+      "epic": 2069,
+      "issue": 2090,
+      "release": "0.2.10"
+    },
+    {
+      "id": "receipt-chain-3",
+      "title": "Verifiable Receipt Chain verified from the installed package",
+      "status": "shipped",
+      "case": "acc-0210-receipt-chain",
+      "test": "test/verified-change/receipt-chain.test.ts",
+      "epic": 2069,
+      "issue": 2091,
+      "release": "0.2.10"
+    },
+    {
+      "id": "docs-truth-1",
+      "title": "Documentation and Release Consistency: public contract and fixtures",
+      "status": "shipped",
+      "test": "test/docs-truth-spec.test.ts",
+      "epic": 2070,
+      "issue": 2092,
+      "release": "0.2.10"
+    },
+    {
+      "id": "docs-truth-2",
+      "title": "Documentation and Release Consistency: generated tables and gate",
+      "status": "shipped",
+      "test": "test/docs-truth-check.test.ts",
+      "epic": 2070,
+      "issue": 2093,
+      "release": "0.2.10"
+    },
+    {
+      "id": "docs-truth-3",
+      "title": "Documentation and Release Consistency verified from the installed package",
+      "status": "shipped",
+      "test": "test/verified-change/docs-truth.test.ts",
+      "epic": 2070,
+      "issue": 2094,
+      "release": "0.2.10"
+    },
+    {
+      "id": "adoption-recipes-1",
+      "title": "Three Getting-Started Workflows: public contract and fixtures",
+      "status": "shipped",
+      "test": "test/adoption-recipes-spec.test.ts",
+      "epic": 2071,
+      "issue": 2095,
+      "release": "0.2.10"
+    },
+    {
+      "id": "adoption-recipes-2",
+      "title": "Three Getting-Started Workflows: starters and recipes",
+      "status": "shipped",
+      "test": "test/cli-init.test.ts",
       "epic": 2071,
       "issue": 2096,
       "release": "0.2.10"
     },
     {
-      "id": "receipt-chain",
-      "title": "Verifiable Change-to-Publish Receipt Chain",
+      "id": "adoption-recipes-3",
+      "title": "Three Getting-Started Workflows verified from the installed package",
       "status": "shipped",
-      "case": "acc-0210-receipt-chain",
-      "test": "test/verified-change/receipt-chain.test.ts",
-      "epic": 2069,
+      "case": "acc-0210-adoption-recipes",
+      "test": "test/verified-change/adoption-recipes.test.ts",
+      "epic": 2071,
+      "issue": 2097,
       "release": "0.2.10"
     },
     {
-      "id": "real-world-corpus",
-      "title": "Validation on Real-World Sites and Data",
+      "id": "real-world-corpus-1",
+      "title": "Real-World Corpus: public contract and fixtures",
+      "status": "shipped",
+      "test": "test/real-world-corpus-spec.test.ts",
+      "epic": 2072,
+      "issue": 2098,
+      "release": "0.2.10"
+    },
+    {
+      "id": "real-world-corpus-2",
+      "title": "Real-World Corpus: importers reproduce the baseline",
+      "status": "shipped",
+      "test": "test/import-real-world-corpus.test.ts",
+      "epic": 2072,
+      "issue": 2099,
+      "release": "0.2.10"
+    },
+    {
+      "id": "real-world-corpus-3",
+      "title": "Real-World Corpus verified from the installed package",
       "status": "shipped",
       "case": "acc-0210-real-world-corpus",
       "test": "test/verified-change/real-world-corpus.test.ts",
       "epic": 2072,
+      "issue": 2100,
       "release": "0.2.10"
     }
   ]

@@ -95,7 +95,7 @@ Every refusal a subpath returns carries a stable code and a source position:
 
 ## Acceptance evidence
 
-`test/verified-change/public-sdk.test.ts` (`acc-210-public-sdk`) compiles the package, packs the tarball a consumer
+`test/verified-change/public-sdk.test.ts` (`acc-0210-public-sdk`) compiles the package, packs the tarball a consumer
 installs, unpacks it into a clean project's `node_modules/@velella/mizzen`, and imports `@velella/mizzen/producer` and
 `@velella/mizzen/consumer` by subpath — never a `dist/` deep import. From that clean project it:
 

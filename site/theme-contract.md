@@ -71,7 +71,7 @@ The message names both versions and tells you to upgrade Mizzen (or, for an olde
 | Theme contract | `THEME_CONTRACT_MAJOR`, `THEME_CONTRACT_MINOR` | 1.12 |
 | Tool module | `TOOL_CONTRACT_VERSION` | 1 |
 | Client adapter | `CLIENT_CONTRACT_VERSION` | 1 |
-| Package | `version` | 0.2.9 |
+| Package | `version` | 0.2.10 |
 <!-- docs-truth:version:end -->
 
 The version table is generated from the constants this build publishes. It covers the theme contract, the tool contract, the client adapter, and the package, so a release note can cite the exact numbers without reading the source.

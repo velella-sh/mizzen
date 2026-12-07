@@ -1,24 +1,24 @@
 ---
-title: Upgrade to 0.2.9
-description: Upgrade a 0.2.8 site without changing its Markdown, config, URLs, or output, and adopt verified change, agent operations, importers, and export features when you need them.
+title: Upgrade to 0.2.10
+description: Upgrade a 0.2.9 site without changing its Markdown, config, URLs, or output, and adopt sandbox enforcement, incremental outputs, the public SDK, and the verifiable receipt chain when you need them.
 layout: doc
 permalink: /upgrade/
 ---
 
-# Upgrade to 0.2.9
+# Upgrade to 0.2.10
 
-An existing `0.2.8` docs or data site needs no content migration. Every new key, contract, and command is opt-in:
-keeping your Markdown, `mizzen.yml`, navigation, and theme as they are builds the same pages at the same URLs. A build still
-opens no network connection unless you configure one.
+An existing `0.2.9` docs or data site needs no content migration. Every new key, contract, and command is opt-in:
+keeping your Markdown, `mizzen.yml`, navigation, and theme as they are builds the same pages at the same URLs. A build
+still opens no network connection unless you configure one.
 
-If you are coming from `0.2.7` or earlier, read the [0.2.8 upgrade notes](https://github.com/velella-sh/mizzen/blob/v0.2.8/site/upgrade.md) first.
+If you are coming from `0.2.8` or earlier, read the [0.2.9 upgrade notes](https://github.com/velella-sh/mizzen/blob/v0.2.9/site/upgrade.md) first.
 
 ## Update and check
 
-After `0.2.9` is published, update the engine in the site's project:
+After `0.2.10` is published, update the engine in the site's project:
 
 ```sh
-npm install --save-dev @velella/mizzen@0.2.9
+npm install --save-dev @velella/mizzen@0.2.10
 npx mizzen check .
 npx mizzen build . --out dist
 npx mizzen verify dist
@@ -27,8 +27,8 @@ npx mizzen verify dist
 Commit `package.json` and `package-lock.json`. Keep your existing theme. Lateen `0.2.8` is the published theme the
 release workflow compares with; Node 24 or later is still required.
 
-The [0.2.9 contract and upgrade guide](https://github.com/velella-sh/mizzen/blob/main/docs/upgrade-0.2.9.md) gives each
-change with its schema, export, command, or output, and an example.
+The [0.2.10 contract and upgrade guide](https://github.com/velella-sh/mizzen/blob/main/docs/upgrade-0.2.10.md) gives
+each change with its schema, export, command, or output, and an example.
 
 ## What stays the same
 
@@ -39,10 +39,10 @@ change with its schema, export, command, or output, and an example.
 
 ## Compatibility evidence
 
-The published baseline is `@velella/mizzen@0.2.8`. `scripts/release-compat.ts` builds the committed compatibility site
+The published baseline is `@velella/mizzen@0.2.9`. `scripts/release-compat.ts` builds the committed compatibility site
 with that package and with the candidate tarball and reports URL, effective-configuration, CLI, contract-surface, and
-public-output differences in one review report. The committed `fixtures/compat-0.2.8/` records the baseline (`197` files,
-`33` canonical links, `2` redirect rules, and `31` sitemap URLs) checked by `test/compat-0.2.8.test.ts`. The release
+public-output differences in one review report. The committed `fixtures/compat-0.2.9/` records the baseline (`197` files,
+`33` canonical links, `2` redirect rules, and `31` sitemap URLs) checked by `test/compat-0.2.9.test.ts`. The release
 workflow reruns the comparison on the exact candidate tarball and uploads the report.
 
 `release/scope.json` records, for each feature of this release, the public acceptance case or test that proves it. The
