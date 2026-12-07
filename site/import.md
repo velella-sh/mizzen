@@ -80,3 +80,23 @@ success. The report prints the page, block, link, and asset totals on both sides
 error, or while a manual item has no recorded decision under `--fail-on-manual`.
 
 See the [command line](/cli/) for `--out`, `--fail-on-manual`, and `--allow`.
+
+## Prove a migration and check the real-world corpus
+
+Two flags ride on `mizzen import`:
+
+- `mizzen import <name> <dir> --proof-card <file>` writes the public migration proof card: one canonical JSON document
+  recording how many files and blocks arrived full, approximately, or manually, what each measure carried before and
+  after, and every manual item a person still has to resolve. It is built from the same accuracy and coverage reports the
+  preview prints, so the card cannot disagree with the preview. An existing file is never overwritten. See
+  [Shareable migration proof card](https://github.com/velella-sh/mizzen/blob/main/docs/verified-change/migration-proof-card.md).
+- `mizzen import --corpus <manifest>` evaluates a set of pinned public documentation sites with the importers the baseline
+  names, and compares the result with the recorded baseline. A case that carries less of a site than the baseline says,
+  a common error that reappears, or a case that cannot run exits `1`; `--out <file>` writes the observed corpus so a
+  contributor can review and commit it. The check reads no network: the snapshots are checked in. See
+  [Real-world corpus](https://github.com/velella-sh/mizzen/blob/main/docs/verified-change/real-world-corpus.md).
+
+```sh
+mizzen import plain docs --proof-card proof-card.json
+mizzen import --corpus test/fixtures/verified-change/real-world-corpus/baseline.json
+```

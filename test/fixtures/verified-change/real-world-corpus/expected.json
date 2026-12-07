@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "baseline": "baseline.json",
+  "cases": [
+    {
+      "id": "unknown-key",
+      "fixture": "baseline.unknown-key.json",
+      "codes": ["real-world-corpus.unknown-key"],
+      "paths": ["/cases/0/surprise"],
+      "schema": false
+    },
+    {
+      "id": "version",
+      "fixture": "baseline.version.json",
+      "codes": ["real-world-corpus.version"],
+      "paths": ["/version"],
+      "schema": false
+    },
+    {
+      "id": "unsorted",
+      "fixture": "baseline.unsorted.json",
+      "codes": ["real-world-corpus.unsorted"],
+      "paths": ["/cases/1/importer"],
+      "schema": true
+    }
+  ]
+}

@@ -1,18 +1,21 @@
 /**
- * `mizzen import <name> <dir> [--out <folder>]`: previews a migration, or writes it to a separate folder. The named
- * importer reads the source, the shared command builds one mapping per input file, rewrites links to the mapped
- * destination, and the report lists the proposed destinations and the items a person still has to do. A preview writes
- * nothing; `--out` writes the mapped project and never touches the source.
+ * `mizzen import <name> <dir> [--out <folder>] [--proof-card <file>]`: previews a migration, or writes it to a separate
+ * folder. The named importer reads the source, the shared command builds one mapping per input file, rewrites links to
+ * the mapped destination, and the report lists the proposed destinations and the items a person still has to do. A
+ * preview writes nothing; `--out` writes the mapped project and never touches the source. `--proof-card` also writes the
+ * public migration proof card, built from the same accuracy and coverage reports.
  */
+import { writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import type { Diagnostic } from "../contracts/index.ts";
 import { FILE_KINDS } from "../import/inventory.ts";
 import type { Importer } from "../import/contract.ts";
-import { accuracyReport, type AccuracyCounts, type AccuracyReport } from "../import/accuracy.ts";
-import { COVERAGE_MEASURES, coverageReport, type CoverageReport, type FileCoverage } from "../import/coverage.ts";
-import { CONFIG_DESTINATION, buildMappings, type ImportMapping } from "../import/mapping.ts";
+import type { AccuracyCounts, AccuracyReport } from "../import/accuracy.ts";
+import { COVERAGE_MEASURES, type CoverageReport, type FileCoverage } from "../import/coverage.ts";
+import { CONFIG_DESTINATION, type ImportMapping } from "../import/mapping.ts";
+import { analyzeImport } from "../import/analyze.ts";
+import { migrationProofCardJson, migrationProofCardOf } from "../import/proof-card.ts";
 import { generateProject } from "../import/generate.ts";
-import { rewriteLinks } from "../import/links.ts";
 import { mkdocsImporter } from "../import/mkdocs/index.ts";
 import { sphinxImporter } from "../import/sphinx/index.ts";
 import { mdxImporter, plainImporter } from "../import/plain.ts";
@@ -25,8 +28,6 @@ import { hugoImporter } from "../import/hugo/index.ts";
 import { nextraImporter } from "../import/nextra/index.ts";
 import { astroImporter } from "../import/astro/index.ts";
 import { EXTERNAL_IMPORTERS } from "../import/external.ts";
-import { inventoryOf } from "../import/inventory.ts";
-import { readImportSource } from "../import/source.ts";
 import { docsifyImporter } from "../import/docsify/index.ts";
 import { jupyterImporter } from "../import/jupyter.ts";
 import { runAlgoliaImport } from "./import-algolia.ts";
@@ -193,7 +194,8 @@ function importStatus(diagnostics: readonly Diagnostic[], policy: ImportPolicy):
 /**
  * Reads the source, maps every file, prints the preview, and exits 1 when a mapping is an error. With `out`, writes the
  * mapped project there instead, but only when nothing is an error and the destination is empty and outside the source.
- * `policy` can also fail the command while a manual item lacks a recorded decision.
+ * `policy` can also fail the command while a manual item lacks a recorded decision. `proofCard` writes the public
+ * migration proof card from the same reports, whether or not `out` is given.
  */
 export async function runImport(
   name: string,
@@ -202,6 +204,7 @@ export async function runImport(
   out?: string,
   policy: ImportPolicy = {},
   previous?: string,
+  proofCard?: string,
 ): Promise<number> {
   if (name === "algolia") return runAlgoliaImport(root, io, out, previous, (findings) => importStatus(findings, policy));
   if (previous !== undefined) {
@@ -214,21 +217,16 @@ export async function runImport(
     io.error(`mizzen: unknown importer: ${name}; choose ${names}`);
     return 2;
   }
-  const source = readImportSource(resolve(root));
-  const outcome = await importer.import(source);
-  const { files } = inventoryOf(source.files, outcome.files);
-  const { mappings, diagnostics } = buildMappings(files, outcome.pages, outcome.assets, outcome.config, outcome.urls, outcome.base);
-  const links = rewriteLinks(outcome.pages, mappings, {
-    ...(outcome.base === undefined ? {} : { base: outcome.base }),
-    ...(outcome.contentRoot === undefined ? {} : { contentRoot: outcome.contentRoot }),
-  });
-  const found = [...outcome.diagnostics, ...diagnostics, ...links.diagnostics];
-  const accuracy = accuracyReport(links.pages, mappings, found);
-  const coverage = coverageReport(links.pages, mappings, links.counts);
+  const analysis = await analyzeImport(importer, resolve(root));
+  const { source, outcome, mappings, pages, accuracy, coverage } = analysis;
+  const found = analysis.diagnostics;
+  const card = proofCard === undefined ? undefined : await writeProofCard(proofCard, mappings, accuracy, coverage, io);
+
   if (out === undefined) {
     io.log(
       importReport(name, source.root, mappings, outcome.config.source === undefined, found, accuracy, coverage).replace(/\n$/, ""),
     );
+    if (card === false) return 1;
     return importStatus(found, policy);
   }
 
@@ -239,7 +237,7 @@ export async function runImport(
         source,
         destination,
         mappings,
-        pages: links.pages,
+        pages,
         assets: outcome.assets,
         config: outcome.config,
         ...(outcome.navigation === undefined ? {} : { navigation: outcome.navigation }),
@@ -253,5 +251,26 @@ export async function runImport(
       files: generated.files,
     }).replace(/\n$/, ""),
   );
+  if (card === false) return 1;
   return importStatus(all, policy);
+}
+
+/**
+ * Writes the public migration proof card to `file` from the import's reports. The source paths the card may name are the
+ * ones the import mapped, so an operator running the command asserts the source is publishable; the builder still
+ * redacts a note that quotes a machine-local path and withholds an item whose source is not listed. Returns `false` when
+ * the card was refused, after printing the reasons, so the command exits 1 without writing a card.
+ */
+async function writeProofCard(
+  file: string,
+  mappings: readonly ImportMapping[],
+  accuracy: AccuracyReport,
+  coverage: CoverageReport,
+  io: ImportIo,
+): Promise<boolean> {
+  const built = migrationProofCardOf({ accuracy, coverage, public: mappings.map((mapping) => mapping.source) });
+  for (const finding of built.diagnostics) io.error(diagnosticLine(finding).trimStart());
+  if (built.card === undefined) return false;
+  await writeFile(resolve(file), migrationProofCardJson(built.card), { flag: "wx" });
+  return true;
 }
