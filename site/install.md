@@ -31,6 +31,8 @@ npx mizzen init --starter docs my-docs
 
 `init` finds the theme the way `build` does: `--theme`, else `theme.name` in the config, else the default theme. It copies the theme's `starters/<name>/` folder into the target, leaves out the starter's own `starter.json`, and refuses a folder that is not empty. A starter that declares optional languages in `starter.json` keeps all of them unless you pass `--lang`, which keeps only the ones you name.
 
+Three worked examples start from these starters: a [basic site](https://github.com/velella-sh/mizzen/blob/main/docs/recipes/basic-site.md), a [data-driven site](https://github.com/velella-sh/mizzen/blob/main/docs/recipes/data-driven-site.md), and a [verified change](https://github.com/velella-sh/mizzen/blob/main/docs/recipes/verified-change.md). Each installs the engine and theme, copies one starter, and runs the commands that build, diff, and verify it. `starter.json` is a closed version 1 document; a key or type this version does not know is refused with a `starter.*` code and its source position.
+
 ## Write a page
 
 Put a Markdown file in the folder. Front matter is optional; without it the title is the first `h1`.

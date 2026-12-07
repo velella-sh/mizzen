@@ -121,5 +121,8 @@ export const VERSION_ARCHIVE_MIGRATION_VERSION = 1;
 /** The Incremental Outputs plan: what one warm build rebuilt, the causal chain to each changed input, and why a full build was the only safe answer. */
 export const INVALIDATION_PLAN_VERSION = 1;
 
+/** The theme starter contract: the `starter.json` a theme ships in `starters/<name>/` and the files `mizzen init --starter` copies. */
+export const STARTER_CONTRACT_VERSION = 1;
+
 /** The data benchmark report and budget: the document `scripts/bench-data.ts` prints and the limits it is checked against. */
 export const DATA_BENCHMARK_VERSION = 1;
