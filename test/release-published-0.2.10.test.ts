@@ -20,7 +20,9 @@ test("the release version is one number across the package, the scope, and the c
   const scope = JSON.parse(read("release/scope.json")) as { version: string };
   assert.equal(scope.version, version);
   const changelog = read("CHANGELOG.md");
-  assert.match(changelog, new RegExp(`^## ${version.replace(/\./g, "\\.")} — \\d{4}-\\d{2}-\\d{2}$`, "m"));
+  const heading = changelog.split("\n").find((line) => line.startsWith(`## ${version} — `));
+  assert.ok(heading, `the changelog has no ${version} section`);
+  assert.match(heading.slice(`## ${version} — `.length), /^\d{4}-\d{2}-\d{2}$/);
 });
 
 test("the publish job uploads the tested tarball to npm with provenance on the latest dist-tag", () => {
