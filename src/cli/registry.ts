@@ -684,6 +684,10 @@ export const CLI_OPTIONS: readonly CliOptionDefinition[] = [
     help: "  --format <format>    text, json, or sarif (check and doctor; default: text); html, pdf, or both for export; text, json, or markdown for diff; text or json for compare, reproduce, readiness, data schema, data transform-diff, edit apply, edit verify, urls check, and published-site check; markdown or json for pack and conformance",
   },
   {
+    flags: "--chain",
+    help: "  --chain <file>       For trace replay: verify a change-to-publish receipt chain against the trace",
+  },
+  {
     flags: "--sitemap",
     help: "  --sitemap <url>      Sitemap or sitemap index URL for published-site check",
   },

@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "9f708610e9c5fe0e7a850aab4678388a301d32648220520230592fb5d20cefed",
+  "task": {
+    "id": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "goal": "Different run"
+  },
+  "snapshot": {
+    "content": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "data": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "config": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "tooling": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "id": "b57c9a8375ec215bec29b2ea7e96c0b7b5dffc36812812d8ccce77794a49d1ea"
+  },
+  "events": [
+    {
+      "sequence": 0,
+      "parent": null,
+      "stage": "edit",
+      "kind": "edit",
+      "capability": "edit.apply",
+      "status": "ok",
+      "inputHash": "06a9b8dd68771ec7ff4ded2f4d1ce94174accc7dc2bb8ed7b96ad63a0c8030d9",
+      "result": "other.proof.json",
+      "file": "docs/other.md"
+    },
+    {
+      "sequence": 1,
+      "parent": 0,
+      "stage": "decision",
+      "kind": "approval",
+      "capability": "publish.approve",
+      "status": "refused",
+      "inputHash": "1580c79a804b1d837ffbb264a95c21be037675e47e212131b4a74adaa0a7ae76",
+      "result": null,
+      "reason": "The change is out of scope.",
+      "policy": "policy.proof-required"
+    }
+  ],
+  "receipts": [
+    {
+      "id": "6a6baf7f4ca389d0eeb670a125c84b26bbb8c18e1acadd70b36818d35b25f044",
+      "kind": "proof",
+      "reference": "other.proof.json"
+    }
+  ],
+  "nondeterministic": []
+}
