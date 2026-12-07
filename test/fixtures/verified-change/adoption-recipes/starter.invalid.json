@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "title": "Invalid starter",
+  "descrption": "The description key is misspelled and description is missing.",
+  "languages": {
+    "default": "en",
+    "optional": [
+      { "code": "fa", "name": "فارسی", "prefix": "/fa" },
+      { "code": "fa", "name": "Persian again", "prefix": "/fa" },
+      { "code": 7, "name": "Broken", "prefix": "/xx" }
+    ]
+  }
+}

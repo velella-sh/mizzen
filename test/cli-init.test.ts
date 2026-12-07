@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { main } from "../src/cli/index.ts";
+import { init } from "../src/cli/init.ts";
 
 /** A theme folder with starters, written under a fresh temp folder. */
 function theme(): string {
@@ -12,7 +13,15 @@ function theme(): string {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), text);
   };
-  put("starters/docs/starter.json", JSON.stringify({ title: "Docs", description: "A small docs site.", optionalLanguages: ["fa"] }));
+  put(
+    "starters/docs/starter.json",
+    JSON.stringify({
+      version: 1,
+      title: "Docs",
+      description: "A small docs site.",
+      languages: { default: "en", optional: [{ code: "fa", name: "فارسی", prefix: "/fa" }] },
+    }),
+  );
   put("starters/docs/mizzen.yml", "title: Docs\n");
   put("starters/docs/index.md", "# Home\n");
   put("starters/docs/index.fa.md", "# خانه\n");
@@ -104,6 +113,102 @@ test("a missing starter or theme is named in the error", async () => {
   } finally {
     rmSync(themeRoot, { recursive: true, force: true });
     rmSync(dirname(dir), { recursive: true, force: true });
+  }
+});
+
+test("a starter.json this version does not understand is refused with a stable code and position", async () => {
+  const themeRoot = theme();
+  const dir = target();
+  try {
+    writeFileSync(
+      join(themeRoot, "starters/docs/starter.json"),
+      `${JSON.stringify({ version: 2, title: "Docs", descrption: "A misspelled description." }, null, 2)}\n`,
+    );
+    const result = await run(["init", "--starter", "docs", dir, "--theme", themeRoot]);
+    assert.equal(result.code, 1);
+    assert.match(result.errors, /starter\.version: starters\/docs\/starter\.json:2:3 version must be 1/);
+    assert.match(result.errors, /starter\.unknown-key: .*unknown key "descrption"/);
+    assert.match(result.errors, /starter\.required: .*"description" is required/);
+    assert.ok(!existsSync(dir), "nothing is created on failure");
+  } finally {
+    rmSync(themeRoot, { recursive: true, force: true });
+    rmSync(dirname(dir), { recursive: true, force: true });
+  }
+});
+
+test("a malformed optional language is refused with starter.language", async () => {
+  const themeRoot = theme();
+  const dir = target();
+  try {
+    writeFileSync(
+      join(themeRoot, "starters/docs/starter.json"),
+      JSON.stringify({ title: "Docs", description: "A small docs site.", languages: { optional: [{ code: "fa" }] } }),
+    );
+    const result = await run(["init", "--starter", "docs", dir, "--theme", themeRoot]);
+    assert.equal(result.code, 1);
+    assert.match(result.errors, /starter\.language: .*needs "name"/);
+    assert.match(result.errors, /starter\.language: .*needs "prefix"/);
+    assert.ok(!existsSync(dir));
+  } finally {
+    rmSync(themeRoot, { recursive: true, force: true });
+    rmSync(dirname(dir), { recursive: true, force: true });
+  }
+});
+
+test("malformed member values are refused with their stable code", async () => {
+  const themeRoot = theme();
+  const cases: readonly [string, string, RegExp][] = [
+    ["not JSON", "{", /starter\.document: starters\/docs\/starter\.json:1:1 is not valid JSON/],
+    ["not an object", "[]", /starter\.document: .*must be a JSON object/],
+    ["languages not an object", JSON.stringify({ title: "T", description: "D", languages: [] }), /starter\.type: .*"languages" must be an object/],
+    ["optional not a list", JSON.stringify({ title: "T", description: "D", languages: { optional: {} } }), /starter\.type: .*"languages\.optional" must be a list/],
+    ["default not a string", JSON.stringify({ title: "T", description: "D", languages: { default: 1 } }), /starter\.type: .*"languages\.default" must be a non-empty string/],
+    ["title not a string", JSON.stringify({ title: 1, description: "D" }), /starter\.type: .*"title" must be a string/],
+    ["empty description", JSON.stringify({ title: "T", description: "" }), /starter\.required: .*"description" must not be empty/],
+    ["unknown languages key", JSON.stringify({ title: "T", description: "D", languages: { extra: 1 } }), /starter\.unknown-key: .*languages\.extra/],
+    ["optional entry not an object", JSON.stringify({ title: "T", description: "D", languages: { optional: ["fa"] } }), /starter\.language: .*must be an object/],
+    ["empty language code", JSON.stringify({ title: "T", description: "D", languages: { optional: [{ code: "", name: "F", prefix: "/f" }] } }), /starter\.language: .*"code" must not be empty/],
+    ["prefix not a string", JSON.stringify({ title: "T", description: "D", languages: { optional: [{ code: "fa", name: "F", prefix: 1 }] } }), /starter\.language: .*"prefix" must be a string/],
+    [
+      "duplicate language code",
+      JSON.stringify({ title: "T", description: "D", languages: { optional: [{ code: "fa", name: "F", prefix: "/fa" }, { code: "fa", name: "F2", prefix: "/fa" }] } }),
+      /starter\.language: .*optional language "fa" is declared twice/,
+    ],
+    [
+      "unknown optional key",
+      JSON.stringify({ title: "T", description: "D", languages: { optional: [{ code: "fa", name: "F", prefix: "/fa", extra: 1 }] } }),
+      /starter\.unknown-key: .*languages\.optional\.extra/,
+    ],
+  ];
+  try {
+    for (const [label, document, expected] of cases) {
+      writeFileSync(join(themeRoot, "starters/docs/starter.json"), document);
+      const dir = target();
+      const result = await run(["init", "--starter", "docs", dir, "--theme", themeRoot]);
+      assert.equal(result.code, 1, label);
+      assert.match(result.errors, expected, label);
+      assert.ok(!existsSync(dir), `${label}: nothing is created`);
+    }
+  } finally {
+    rmSync(themeRoot, { recursive: true, force: true });
+  }
+});
+
+test("a target that is a file and a missing theme are refused with their code", async () => {
+  const themeRoot = theme();
+  try {
+    const file = join(mkdtempSync(join(tmpdir(), "init-file-")), "site");
+    writeFileSync(file, "keep\n");
+    const target = await run(["init", "--starter", "docs", file, "--theme", themeRoot]);
+    assert.equal(target.code, 1);
+    assert.match(target.errors, /starter\.target-file: .* exists and is not a folder/);
+    rmSync(dirname(file), { recursive: true, force: true });
+
+    const result = await init({ themeRoot: undefined, starter: "docs", target: join(tmpdir(), "never"), list: false });
+    assert.equal(result.code, 1);
+    assert.match(result.errors.join("\n"), /starter\.no-theme: no theme found/);
+  } finally {
+    rmSync(themeRoot, { recursive: true, force: true });
   }
 });
 

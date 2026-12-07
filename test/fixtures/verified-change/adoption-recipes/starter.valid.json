@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "title": "Documentation",
+  "description": "A documentation site for one tool.",
+  "languages": {
+    "default": "en",
+    "optional": [
+      { "code": "fa", "name": "فارسی", "prefix": "/fa" },
+      { "code": "ar", "name": "العربية", "prefix": "/ar" }
+    ]
+  }
+}

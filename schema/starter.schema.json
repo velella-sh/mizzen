@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://velella.sh/mizzen/schema/starter.schema.json",
+  "title": "Theme starter",
+  "description": "The optional starter.json a theme ships in starters/<name>/. Version 1 (STARTER_CONTRACT_VERSION): a title and description for `mizzen init --list`, and the optional languages `mizzen init --lang` may drop. An unknown key is refused, not ignored.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["title", "description"],
+  "properties": {
+    "version": {
+      "description": "The starter contract version. Absent means 1; any other value is refused.",
+      "type": "integer",
+      "const": 1
+    },
+    "title": {
+      "description": "The starter's name in `mizzen init --list`.",
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "description": "One line that says what the starter is.",
+      "type": "string",
+      "minLength": 1
+    },
+    "languages": {
+      "description": "The starter's languages. `optional` names the codes `--lang` may keep or drop.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "default": {
+          "description": "The language of the files that carry no language marker.",
+          "type": "string",
+          "minLength": 1
+        },
+        "optional": {
+          "description": "The languages a person may leave out. A code is declared once.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["code", "name", "prefix"],
+            "properties": {
+              "code": {
+                "description": "The language code, as in `<name>.<code>.<ext>` and a top-level `<code>/` folder.",
+                "type": "string",
+                "minLength": 1
+              },
+              "name": {
+                "description": "The language's name, as a person reads it.",
+                "type": "string",
+                "minLength": 1
+              },
+              "prefix": {
+                "description": "The URL prefix the language's pages live under.",
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
