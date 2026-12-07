@@ -20,12 +20,14 @@ import type {
   SandboxArtifact,
   SandboxProfile,
   SandboxReceipt,
+  SandboxReceiptReadResult,
   SandboxReceiptVerification,
   SandboxResourceUse,
   SandboxRunStatus,
 } from "../contracts/permissions.ts";
 import { pathMatches } from "../permissions/match.ts";
 import { parseSandboxProfile, decideSandboxPath, sandboxProfileDigest } from "./sandbox-profile.ts";
+import { planSandboxEnforcement } from "./sandbox-enforcement.ts";
 
 /** The folders one run owns while it exists. */
 export interface SandboxWorkspace {
@@ -79,6 +81,17 @@ export interface SandboxRunResult {
 }
 
 const TRUNCATION_MARKER = "\n[output truncated]\n";
+
+/** Every recorded run status, in the order the contract documents them, for the untrusted reader to accept. */
+const SANDBOX_RUN_STATUSES: readonly SandboxRunStatus[] = [
+  "ok",
+  "failed",
+  "denied",
+  "timed-out",
+  "cancelled",
+  "output-limited",
+  "limit-reached",
+];
 const ANSI = /\u001b\[[0-9;?]*[ -/]*[@-~]/g;
 const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g;
 
@@ -314,6 +327,118 @@ export interface SandboxObservation {
 }
 
 /**
+ * Reads a receipt from untrusted JSON, such as the `.mizzen-interactive.json` a build reads or a value another process
+ * handed over. An unknown key, a missing field, or a malformed value refuses the whole receipt instead of returning a
+ * partial one, so a reader never trusts a record it patched together.
+ */
+export function readSandboxReceipt(value: unknown): SandboxReceiptReadResult {
+  const problems: AccessPolicyProblem[] = [];
+  const fail = (path: string, code: string, message: string): void => {
+    problems.push({ path, code, message });
+  };
+  const isRecord = (candidate: unknown): candidate is Record<string, unknown> =>
+    typeof candidate === "object" && candidate !== null && !Array.isArray(candidate);
+  if (!isRecord(value)) {
+    fail("", "sandbox.receipt-shape", "A sandbox receipt must be a JSON object.");
+    return { problems };
+  }
+  const keys = ["artifacts", "command", "enforcement", "env", "exitCode", "profile", "resources", "snapshot", "status", "stderr", "stdout", "version"];
+  for (const key of Object.keys(value).sort()) {
+    if (!keys.includes(key)) fail(`/${key}`, "sandbox.receipt-unknown-key", `Unknown field \`${key}\`; a receipt names only ${keys.join(", ")}.`);
+  }
+  for (const key of keys) {
+    if (!(key in value)) fail(`/${key}`, "sandbox.receipt-missing", `Missing required field \`${key}\`.`);
+  }
+  if (problems.length > 0) return { problems };
+  if (value.version !== 1) fail("/version", "sandbox.receipt-version", `Receipt version ${String(value.version)} is not supported.`);
+
+  const digest = (candidate: unknown, at: string): boolean => {
+    if (!isRecord(candidate)) {
+      fail(at, "sandbox.receipt-shape", `\`${at}\` must be a \`{ sha256, bytes }\` object.`);
+      return false;
+    }
+    const ok = typeof candidate.sha256 === "string" && /^[0-9a-f]{64}$/.test(candidate.sha256) && typeof candidate.bytes === "number" && Number.isSafeInteger(candidate.bytes) && candidate.bytes >= 0;
+    if (!ok) fail(at, "sandbox.receipt-shape", `\`${at}\` must carry a 64-character \`sha256\` and a non-negative \`bytes\`.`);
+    return ok;
+  };
+  const hex = (candidate: unknown, at: string): boolean => {
+    const ok = typeof candidate === "string" && /^[0-9a-f]{64}$/.test(candidate);
+    if (!ok) fail(at, "sandbox.receipt-shape", `\`${at}\` must be a 64-character lowercase hexadecimal digest.`);
+    return ok;
+  };
+  const strings = (candidate: unknown, at: string): boolean => {
+    const ok = Array.isArray(candidate) && candidate.every((entry) => typeof entry === "string");
+    if (!ok) fail(at, "sandbox.receipt-shape", `\`${at}\` must be an array of strings.`);
+    return ok;
+  };
+
+  hex(value.profile, "/profile");
+  hex(value.snapshot, "/snapshot");
+  strings(value.command, "/command");
+  strings(value.env, "/env");
+  if (typeof value.status !== "string" || !SANDBOX_RUN_STATUSES.includes(value.status as SandboxRunStatus)) {
+    fail("/status", "sandbox.receipt-shape", "`/status` must name one of the recorded run statuses.");
+  }
+  if (value.exitCode !== null && !(typeof value.exitCode === "number" && Number.isSafeInteger(value.exitCode))) {
+    fail("/exitCode", "sandbox.receipt-shape", "`/exitCode` must be an integer or null.");
+  }
+  digest(value.stdout, "/stdout");
+  digest(value.stderr, "/stderr");
+  if (!Array.isArray(value.artifacts)) {
+    fail("/artifacts", "sandbox.receipt-shape", "`/artifacts` must be an array.");
+  } else {
+    for (const [index, artifact] of value.artifacts.entries()) {
+      const at = `/artifacts/${index}`;
+      if (!isRecord(artifact)) {
+        fail(at, "sandbox.receipt-shape", `\`${at}\` must be an artifact object.`);
+        continue;
+      }
+      if (typeof artifact.path !== "string" || artifact.path === "" || artifact.path.startsWith("/") || artifact.path.split("/").includes("..")) {
+        fail(`${at}/path`, "sandbox.receipt-shape", `\`${at}/path\` must be a workspace-relative path.`);
+      }
+      hex(artifact.sha256, `${at}/sha256`);
+      if (typeof artifact.bytes !== "number" || !Number.isSafeInteger(artifact.bytes) || artifact.bytes < 0) {
+        fail(`${at}/bytes`, "sandbox.receipt-shape", `\`${at}/bytes\` must be a non-negative integer.`);
+      }
+    }
+  }
+  const resources = value.resources;
+  if (!isRecord(resources)) {
+    fail("/resources", "sandbox.receipt-shape", "`/resources` must be an object.");
+  } else {
+    const nonNegative = (candidate: unknown): boolean => typeof candidate === "number" && Number.isFinite(candidate) && candidate >= 0;
+    if (!nonNegative(resources.durationMs)) fail("/resources/durationMs", "sandbox.receipt-shape", "`/resources/durationMs` must be a non-negative number.");
+    for (const key of ["diskBytes", "outputBytes"]) {
+      if (!nonNegative(resources[key]) || !Number.isSafeInteger(resources[key])) {
+        fail(`/resources/${key}`, "sandbox.receipt-shape", `\`/resources/${key}\` must be a non-negative integer.`);
+      }
+    }
+  }
+  const enforcement = value.enforcement;
+  if (!isRecord(enforcement)) {
+    fail("/enforcement", "sandbox.receipt-shape", "`/enforcement` must name the operating-system control that confined the run.");
+  } else {
+    for (const key of Object.keys(enforcement).sort()) {
+      if (!["filesystem", "method", "network", "version"].includes(key)) {
+        fail(`/enforcement/${key}`, "sandbox.receipt-unknown-key", `Unknown enforcement field \`${key}\`.`);
+      }
+    }
+    if (enforcement.version !== 1) fail("/enforcement/version", "sandbox.receipt-shape", "`/enforcement/version` must be 1.");
+    if (enforcement.method !== "sandbox-exec" && enforcement.method !== "bwrap") {
+      fail("/enforcement/method", "sandbox.receipt-shape", "`/enforcement/method` must be `sandbox-exec` or `bwrap`.");
+    }
+    if (enforcement.filesystem !== "confined") {
+      fail("/enforcement/filesystem", "sandbox.receipt-shape", "`/enforcement/filesystem` must be `confined`.");
+    }
+    if (enforcement.network !== "closed" && enforcement.network !== "unavailable") {
+      fail("/enforcement/network", "sandbox.receipt-shape", "`/enforcement/network` must be `closed` or `unavailable`.");
+    }
+  }
+  if (problems.length > 0) return { problems };
+  return { receipt: value as unknown as SandboxReceipt, problems };
+}
+
+/**
  * Verifies a receipt against observed output without rerunning the command. A changed stream, a missing or extra
  * artifact, or a different artifact byte is named; the wildly variable duration is never compared.
  */
@@ -327,6 +452,9 @@ export function verifySandboxReceipt(
   };
   if (receipt.version !== 1) {
     fail("/version", "sandbox.receipt-version", `Receipt version ${String(receipt.version)} is not supported.`);
+  }
+  if (receipt.enforcement?.filesystem !== "confined" || (receipt.enforcement?.network !== "closed" && receipt.enforcement?.network !== "unavailable")) {
+    fail("/enforcement", "sandbox.unconfined", "The receipt does not record an operating-system boundary, so it proves nothing about confinement.");
   }
   if (observation.profile !== undefined && observation.profile !== receipt.profile) {
     fail("/profile", "sandbox.profile-mismatch", "The receipt was recorded under a different profile.");
@@ -556,14 +684,17 @@ export async function runSandbox(request: SandboxRunRequest): Promise<SandboxRun
 
   let root: string | undefined;
   let sealed = false;
+  let cleanupEnforcement: (() => Promise<void>) | undefined;
   try {
     root = await mkdtemp(join(tmpdir(), "mizzen-sandbox-"));
     const snapshot = join(root, "snapshot");
     const overlay = join(root, "overlay");
+    const home = join(root, "home");
+    const temp = join(root, "tmp");
     await mkdir(snapshot, { recursive: true });
     await mkdir(overlay, { recursive: true });
-    await mkdir(join(root, "home"), { recursive: true });
-    await mkdir(join(root, "tmp"), { recursive: true });
+    await mkdir(home, { recursive: true });
+    await mkdir(temp, { recursive: true });
 
     if (request.source !== undefined) {
       await copyTree(request.source, snapshot, profile);
@@ -575,10 +706,34 @@ export async function runSandbox(request: SandboxRunRequest): Promise<SandboxRun
 
     const runStarted = performance.now();
     const args = request.args ?? [];
+    // The operating-system boundary is built before the command exists: a host that cannot apply it refuses the run
+    // here, so nothing runs less confined than the profile claims.
+    const enforcement = await planSandboxEnforcement({ profile, workspace: { root, overlay, home, tmp: temp } }, "/bin/sh", [
+      "-c",
+      limitsPrelude(profile.limits),
+      request.command,
+      ...args,
+    ]);
+    if (enforcement.plan === undefined) {
+      if (sealed) await unsealTree(snapshot);
+      sealed = false;
+      return {
+        status: "denied",
+        exitCode: null,
+        stdout: "",
+        stderr: "",
+        problems: enforcement.problems,
+        durationMs: performance.now() - started,
+        changed: [],
+        artifacts: [],
+        resources: { durationMs: 0, diskBytes: 0, outputBytes: 0 },
+      };
+    }
+    cleanupEnforcement = enforcement.plan.cleanup;
     const outcome = await runProcess(
-      "/bin/sh",
-      ["-c", limitsPrelude(profile.limits), request.command, ...args],
-      overlay,
+      enforcement.plan.command,
+      enforcement.plan.args,
+      enforcement.plan.cwd,
       environmentFor(profile, root, request.env),
       profile,
       request.signal,
@@ -647,6 +802,7 @@ export async function runSandbox(request: SandboxRunRequest): Promise<SandboxRun
       stderr: digestOf(outcome.stderr),
       artifacts: allowedArtifacts,
       resources,
+      enforcement: enforcement.plan.enforcement,
     };
     return {
       status,
@@ -690,6 +846,7 @@ export async function runSandbox(request: SandboxRunRequest): Promise<SandboxRun
       resources: { durationMs: 0, diskBytes: 0, outputBytes: 0 },
     };
   } finally {
+    if (cleanupEnforcement !== undefined) await cleanupEnforcement();
     if (root !== undefined && request.keepWorkspace !== true) {
       if (sealed) await unsealTree(join(root, "snapshot"));
       await rm(root, { recursive: true, force: true }).catch(() => {});

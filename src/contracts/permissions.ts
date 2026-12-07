@@ -575,6 +575,31 @@ export interface SandboxResourceUse {
 }
 
 /**
+ * The operating-system control that confined one run. A run is refused when this host has none, so a receipt that
+ * names one is the proof that the boundary was enforced rather than assumed.
+ */
+export type SandboxEnforcementMethod = "sandbox-exec" | "bwrap";
+
+/**
+ * What the operating system confined before the command started. Version 1 confines writes to the run's overlay and
+ * closes the network where the host can express it. A host that cannot confine writes refuses the run; a host that
+ * cannot close the network records `unavailable` instead of claiming a boundary it did not get.
+ */
+export interface SandboxEnforcement {
+  /** The enforcement contract version. Only 1 exists. */
+  readonly version: 1;
+  /** The tool that applied the boundary: `sandbox-exec` on macOS, `bwrap` on Linux. */
+  readonly method: SandboxEnforcementMethod;
+  /** Writes outside the run's overlay are refused by the operating system. */
+  readonly filesystem: "confined";
+  /**
+   * `closed` when a rule leaves the run no network route, `unavailable` when the host cannot create the namespace the
+   * route would live in. A confined run is still a confined run; the difference is recorded, never hidden.
+   */
+  readonly network: "closed" | "unavailable";
+}
+
+/**
  * The record one run leaves behind: the profile and snapshot digests, the command, the status, and a digest of
  * every output. An offline reader verifies it without rerunning the command.
  */
@@ -590,10 +615,18 @@ export interface SandboxReceipt {
   readonly stderr: SandboxDigest;
   readonly artifacts: readonly SandboxArtifact[];
   readonly resources: SandboxResourceUse;
+  /** The operating-system control that confined the run; a run without one leaves no receipt. */
+  readonly enforcement: SandboxEnforcement;
 }
 
 /** The result of reading a receipt against observed output. */
 export interface SandboxReceiptVerification {
   readonly ok: boolean;
+  readonly problems: readonly AccessPolicyProblem[];
+}
+
+/** A receipt read back from untrusted JSON, or every reason it was refused. */
+export interface SandboxReceiptReadResult {
+  readonly receipt?: SandboxReceipt;
   readonly problems: readonly AccessPolicyProblem[];
 }

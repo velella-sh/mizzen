@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "filesystem": { "read": ["**"], "write": ["out/**"] },
+  "network": { "allow": [] },
+  "env": [],
+  "limits": { "cpuMs": 5000, "memoryMb": 256, "diskMb": 16, "processes": 8, "deadlineMs": 5000, "outputBytes": 8192 }
+}

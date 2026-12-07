@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "profile": "84150ed710222787e60b27475048be2afb05b48e26881f65e9daf430d8f11b51",
+  "snapshot": "1f0a0a6f4c0f1c9d2a9d3d27f3b0f7c3cd8ac2f6f6b1df5b5c0a1d5ad9f0a2c4",
+  "command": ["/bin/sh", "-c", "mkdir -p out; printf 'triangle\\n' > out/result.md; printf 'triangle\\n'"],
+  "env": [],
+  "status": "ok",
+  "exitCode": 0,
+  "stdout": { "sha256": "fcd3288b53061299fcd70004d242a11a917b9c01e980053adc7c921c0c39c838", "bytes": 9 },
+  "stderr": { "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "bytes": 0 },
+  "artifacts": [
+    { "path": "out/result.md", "sha256": "fcd3288b53061299fcd70004d242a11a917b9c01e980053adc7c921c0c39c838", "bytes": 9 }
+  ],
+  "resources": { "durationMs": 12.5, "diskBytes": 9, "outputBytes": 9 },
+  "enforcement": { "version": 1, "method": "sandbox-exec", "filesystem": "confined", "network": "closed" },
+  "confined": true
+}

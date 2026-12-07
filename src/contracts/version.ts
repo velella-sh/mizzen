@@ -13,6 +13,9 @@ export const GATEWAY_SESSION_VERSION = 1;
 /** The sandbox execution profile version this build writes and reads. */
 export const SANDBOX_PROFILE_VERSION = 1;
 
+/** The sandbox enforcement record version: the operating-system control a receipt proves confined one run. */
+export const SANDBOX_ENFORCEMENT_VERSION = 1;
+
 /** The API playground contract version this build writes: the manifest and the renderer data the theme reads. */
 export const PLAYGROUND_CONTRACT_VERSION = 1;
 

@@ -19,8 +19,9 @@ import { parseFrontMatter } from "../content/frontmatter.ts";
 import { frontMatterKeySpan } from "../knowledge/span.ts";
 import { loadConfig } from "../config/load.ts";
 import { resolve } from "node:path";
-import type { SandboxProfile, SandboxReceipt } from "../contracts/permissions.ts";
+import type { AccessPolicyProblem, SandboxProfile, SandboxReceipt } from "../contracts/permissions.ts";
 import { parseSandboxProfile } from "../runtime/sandbox-profile.ts";
+import { readSandboxReceipt } from "../runtime/sandbox.ts";
 
 /** The lock an explicit `mizzen examples embeds lock` writes; a normal build reads it and resolves nothing. */
 export const INTERACTIVE_LOCK_FILE = ".mizzen-interactive.json";
@@ -69,7 +70,9 @@ function isLockEntry(value: unknown): value is InteractiveLockEntry {
   if (!isRecord(value.runtime) || typeof value.runtime.name !== "string" || typeof value.runtime.version !== "string") return false;
   if (!isRecord(value.dependencies) || Object.values(value.dependencies).some((version) => typeof version !== "string")) return false;
   if (!isRecord(value.files) || Object.values(value.files).some((digest) => typeof digest !== "string")) return false;
-  if (value.receipt !== undefined && !isRecord(value.receipt)) return false;
+  // A recorded run is read back through the strict reader, so a hand-edited receipt cannot claim confinement it does not
+  // name. A lock that predates the enforcement record is malformed and the explicit lock step rewrites it.
+  if (value.receipt !== undefined && readSandboxReceipt(value.receipt).receipt === undefined) return false;
   if (value.error !== undefined) {
     if (!isRecord(value.error) || typeof value.error.code !== "string" || typeof value.error.message !== "string" || !isRecord(value.error.pos)) return false;
     const pos = value.error.pos;
@@ -135,14 +138,21 @@ export async function writeInteractiveLock(root: string, lock: InteractiveLock):
 }
 
 /**
- * The positioned error a failed run leaves. The runner's stderr is searched for its own `file:line:column`, so a
+ * The positioned error a failed run leaves. A denial names its own stable code and points at the declaration, because it
+ * has no runtime `file:line` to land on. Otherwise the runner's stderr is searched for its own `file:line:column`, so a
  * reader lands on the failing source line; without one, the entry file's first line is the position.
  */
 export function exampleErrorOf(
   declaration: ExampleDeclaration,
-  run: { readonly status: string; readonly stderr: string },
+  run: { readonly status: string; readonly stderr: string; readonly problems?: readonly AccessPolicyProblem[] },
+  declarationPos?: SourcePos,
 ): ExampleError | undefined {
   if (run.status === "ok") return undefined;
+  const denied = run.problems?.find((finding) => finding.code.startsWith("sandbox."));
+  if (denied !== undefined) {
+    const pos = declarationPos ?? { file: `${declaration.dir}/${declaration.entry}`, line: 1, column: 1, endLine: 1, endColumn: 1 };
+    return { code: denied.code, message: denied.message, pos };
+  }
   const matches = [...run.stderr.matchAll(/(?:^|\n)([^\s:]+):(\d+):(\d+)(?::|\s|$)/g)];
   const match = matches.at(-1);
   const path = match?.[1]?.replace(/^\.\//, "");
