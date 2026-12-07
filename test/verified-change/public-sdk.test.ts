@@ -1,4 +1,4 @@
-// acc-210-public-sdk: the package is compiled and packed into a tarball, then a clean project outside the repository
+// acc-0210-public-sdk: the package is compiled and packed into a tarball, then a clean project outside the repository
 // installs that tarball into node_modules and imports `@velella/mizzen/producer` and `/consumer` by subpath — never a
 // `dist/` deep import. The producer assembles the checked-in change and bundle, the consumer reads and verifies the
 // bundle offline, evidence and permissions answer, and an unknown field is refused with a stable code at its source
@@ -18,7 +18,7 @@ const FIXTURE = fileURLToPath(new URL("../fixtures/verified-change/producer-sdk/
 const TSC = join(PACKAGE, "node_modules", "typescript", "bin", "tsc");
 
 /** The identity this acceptance case records in the evidence line below. */
-const CASE = "acc-210-public-sdk";
+const CASE = "acc-0210-public-sdk";
 
 let workspace: string;
 let project: string;

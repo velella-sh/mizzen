@@ -4,6 +4,29 @@ Releases of this package are tagged `v<version>`. Add a one-line fragment in `ch
 
 ## Unreleased
 
+## 0.2.10 — 2026-12-07
+
+This release hardens `0.2.9` without adding a new format, provider, service, or theme surface: sandbox boundaries are
+enforced by the operating system before a command runs, a warm build writes only the outputs a change affects and keeps
+the clean build's bytes, the site is processed in bounded memory at scale, stable `producer`/`consumer` SDK subpaths
+replace `dist/` deep imports, the CLI renders from one registry, a change-to-publish receipt chain verifies offline, the
+version and theme-contract tables are generated and gated, three getting-started workflows ship, and the shipped
+importers are measured against pinned real-world sites. An existing `0.2.9` site needs no content migration: every new
+key, contract, and command is opt-in. See [upgrade notes](docs/upgrade-0.2.10.md) and
+`fixtures/compat-0.2.9/README.md`.
+
+### Added
+
+- Enforce the filesystem and network boundary with an operating-system control before a command runs, and record the control in a `SandboxReceipt`; a host that cannot apply it refuses the run instead of recording an unconfined result. Case: `acc-0210-sandbox-enforcement-3`.
+- Write `.mizzen/invalidation-plan.json` from `mizzen build --diagnose`: the versioned `InvalidationPlan` naming every output a warm build rebuilt and the shortest causal chain to each changed input. A warm build's bytes equal a clean build's. Case: `acc-0210-incremental-outputs`.
+- Process the site in bounded chunks so peak memory no longer grows with the square of the page count: the `related` output keeps each page's five best relations instead of every pair, and a record page looks its source record up by id through an index. The output is byte-identical, and a 50,000-record benchmark joins the 1,000 and 10,000 ones. Case: `acc-0210-streaming-scale-3`.
+- Expose stable producer, consumer, evidence, and permissions entry points as `@velella/mizzen/producer` and `@velella/mizzen/consumer`, so a clean project imports them by subpath with no `dist/` deep import; an unknown input field is refused at its JSON Pointer with the contract's own `unknown-key` code. Case: `acc-0210-public-sdk`.
+- Render `mizzen --help`, the parser's unknown-command gate, and `mizzen agent schema cli` from one shared registry, preserving the existing help, JSON diagnostics, and exit codes; the help bytes are pinned by a checked-in fixture and `schema/cli.schema.json` describes the surface document. Case: `acc-0210-cli-foundation-3`.
+- Verify the change, check, approval, and publish proposal chain offline: `mizzen conformance` runs a `chain` case kind and `mizzen trace replay --chain <chain.json>` verifies a chain against the trace that recorded the run, with a stable code and position for a missing phase, a check with no event, a refused approval, or a publish path the trace never edited. The chain ships its closed version 1 contract and `schema/receipt-chain.schema.json`. Case: `acc-0210-receipt-chain`.
+- Generate the version and theme-contract tables from code and gate them with `mizzen check site`, which reports `docs-truth.stale-table`, `docs-truth.unknown-table`, and `docs-truth.unclosed-table` at their source line; `node scripts/docs-truth.ts --write` regenerates them. Case: `acc-0210-docs-truth-3`.
+- Add three getting-started workflows under `docs/recipes/` — a basic site, a data-driven site, and a verified change — each starting from `mizzen init --starter` with the version 1 `starter.json` contract (`schema/starter.schema.json`). Case: `acc-0210-adoption-recipes`.
+- Evaluate pinned public documentation sites with `mizzen import --corpus <manifest>` and compare them with a committed baseline, and write the migration proof card from `mizzen import <name> <dir> --proof-card <file>`. Case: `acc-0210-real-world-corpus`.
+
 ## 0.2.9 — 2026-12-05
 
 This release adds trusted agent operations, verified change proofs and portable evidence contracts, cross-repository federation and propagation, documentation importers (Sphinx, Read the Docs, Jekyll, Hugo, Nextra, Docsify, Astro Content Collections, Jupyter notebooks), API reference formats (GraphQL, AsyncAPI, TypeDoc, Rustdoc, Javadoc), hosting/redirect/version/Algolia migrations, and offline export. An existing `0.2.8` site needs no content migration: every new key, contract, and command is opt-in. See [upgrade notes](docs/upgrade-0.2.9.md) and `fixtures/compat-0.2.8/README.md`.

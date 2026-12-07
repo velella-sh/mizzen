@@ -34,5 +34,6 @@ test("the theme contract keeps major 1 and the documented minor, and every claim
 test("the release workflow still builds the candidate with the published theme tarball", () => {
   assert.match(workflow, /scripts\/release-compat\.ts/);
   assert.match(workflow, /--theme "\$RUNNER_TEMP"\/theme\/velella-lateen-\*\.tgz/);
-  assert.match(workflow, /--baseline @velella\/mizzen@0\.2\.8/);
+  // The workflow compares against the previous release as the baseline; the exact version advances each release.
+  assert.match(workflow, /--baseline @velella\/mizzen@0\.2\.\d/);
 });
