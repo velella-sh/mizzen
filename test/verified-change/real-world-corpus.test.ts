@@ -38,10 +38,19 @@ function commit(): string {
 test("acc-0210-real-world-corpus-3: --corpus and --proof-card are deterministic from the installed tarball", () => {
   const workspace = mkdtempSync(join(tmpdir(), "mizzen-real-world-corpus-"));
   try {
-    // Build the tarball exactly as a release would: `npm pack` runs `prepack` (the build) and writes one file.
+    // Pack a private copy of the package, never the shared checkout: several installed-package cases run `npm pack`
+    // concurrently, and `prepack` deletes `dist`, so building into the checkout would race them. The copy carries the
+    // same manifest, `bin`, `schema`, and freshly built `dist` the published tarball names.
+    const packageDir = join(workspace, "package");
+    cpSync(join(PACKAGE, "package.json"), join(packageDir, "package.json"));
+    cpSync(join(PACKAGE, "bin"), join(packageDir, "bin"), { recursive: true });
+    cpSync(join(PACKAGE, "schema"), join(packageDir, "schema"), { recursive: true });
+    cpSync(join(PACKAGE, "skills"), join(packageDir, "skills"), { recursive: true });
+    cpSync(join(PACKAGE, "CHANGELOG.md"), join(packageDir, "CHANGELOG.md"));
+    execFileSync(process.execPath, [join(PACKAGE, "node_modules", "typescript", "bin", "tsc"), "-p", join(PACKAGE, "tsconfig.build.json"), "--outDir", join(packageDir, "dist")], { cwd: PACKAGE, stdio: "pipe" });
     const tars = join(workspace, "tars");
     mkdirSync(tars, { recursive: true });
-    execFileSync("npm", ["pack", "--silent", "--pack-destination", tars], {
+    execFileSync("npm", ["pack", packageDir, "--ignore-scripts", "--silent", "--pack-destination", tars], {
       cwd: PACKAGE,
       stdio: "pipe",
       shell: process.platform === "win32",
