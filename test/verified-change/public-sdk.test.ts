@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
@@ -24,6 +24,8 @@ let workspace: string;
 let project: string;
 let tarball: string;
 let commit: string;
+/** The isolated build this case packs, so it never reads the checkout's shared `dist`. */
+let builtDist: string;
 
 /** A SHA-256 for every file under `root`, keyed by its relative path, so two runs compare exactly. */
 function hashes(root: string): Record<string, string> {
@@ -61,11 +63,20 @@ function runScenario(): string {
 
 before(() => {
   workspace = mkdtempSync(join(tmpdir(), "public-sdk-tarball-"));
-  // Build the package the way `npm pack` reads it, then pack the real tarball a consumer installs.
-  execFileSync(process.execPath, [TSC, "-p", join(PACKAGE, "tsconfig.build.json")], { cwd: PACKAGE, stdio: "pipe" });
+  // Build and pack in a scratch copy, so this case never touches the checkout's `dist` another test may be rebuilding.
+  const scratch = join(workspace, "package");
+  mkdirSync(scratch);
+  for (const entry of ["package.json", "bin", "schema", "skills", "CHANGELOG.md"]) {
+    cpSync(join(PACKAGE, entry), join(scratch, entry), { recursive: true });
+  }
+  execFileSync(process.execPath, [TSC, "-p", join(PACKAGE, "tsconfig.build.json"), "--outDir", join(scratch, "dist")], {
+    cwd: PACKAGE,
+    stdio: "pipe",
+  });
+  builtDist = join(scratch, "dist");
   const [packed] = JSON.parse(
     execFileSync("npm", ["pack", "--ignore-scripts", "--json", "--pack-destination", workspace], {
-      cwd: PACKAGE,
+      cwd: scratch,
       encoding: "utf8",
       shell: process.platform === "win32",
       maxBuffer: 8 * 1024 * 1024,
@@ -188,5 +199,5 @@ test("the installed tarball keeps the package export map and ships no theme", ()
   for (const subpath of ["./producer", "./consumer"]) {
     assert.ok(manifest.exports[subpath] !== undefined, `the tarball declares ${subpath}`);
   }
-  assert.deepEqual(hashes(join(project, "node_modules", "@velella", "mizzen", "dist")), hashes(join(PACKAGE, "dist")), "the tarball carries the built dist byte for byte");
+  assert.deepEqual(hashes(join(project, "node_modules", "@velella", "mizzen", "dist")), hashes(builtDist), "the tarball carries the built dist byte for byte");
 });
