@@ -123,3 +123,6 @@ export const INVALIDATION_PLAN_VERSION = 1;
 
 /** The data benchmark report and budget: the document `scripts/bench-data.ts` prints and the limits it is checked against. */
 export const DATA_BENCHMARK_VERSION = 1;
+
+/** The real-world corpus baseline: how the shipped importers carry a set of pinned public sites, and what `mizzen import --corpus` compares against. */
+export const REAL_WORLD_CORPUS_VERSION = 1;

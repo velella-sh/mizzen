@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Mizzen real-world corpus",
+  "description": "The baseline `mizzen import --corpus` reads and compares against: how the shipped importers carry a set of pinned public sites, one case per importer. Each case records the accuracy and coverage counts the import computed and every finding a person still has to resolve. Cases ascend by importer and findings ascend by file then line, so two evaluations of the same snapshots serialize byte for byte alike. Any unknown field is refused.",
+  "type": "object",
+  "required": ["version", "format", "cases"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "description": "The baseline format. Only 1 exists; Mizzen 0.2.10 reads it."
+    },
+    "format": {
+      "const": "mizzen-real-world-corpus",
+      "description": "The document kind, so a similarly shaped file is not read as a baseline."
+    },
+    "cases": {
+      "type": "array",
+      "description": "One case per importer, ascending by importer; an importer appears once.",
+      "items": { "$ref": "#/$defs/case" }
+    }
+  },
+  "$defs": {
+    "counts": {
+      "type": "object",
+      "description": "Migrated files or blocks by how faithfully the import carried them.",
+      "required": ["full", "approximate", "manual"],
+      "additionalProperties": false,
+      "properties": {
+        "full": { "type": "integer", "minimum": 0 },
+        "approximate": { "type": "integer", "minimum": 0 },
+        "manual": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "description": "One coverage measure of what a migration carried.",
+      "required": ["blocks", "links", "assets", "unsupported"],
+      "additionalProperties": false,
+      "properties": {
+        "blocks": { "type": "integer", "minimum": 0 },
+        "links": { "type": "integer", "minimum": 0 },
+        "assets": { "type": "integer", "minimum": 0 },
+        "unsupported": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "finding": {
+      "type": "object",
+      "description": "One finding the import reported at an input file and line.",
+      "required": ["id", "severity", "file", "line"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "description": "The stable diagnostic id, such as `nextra.component`." },
+        "severity": { "enum": ["error", "warning", "info"], "description": "How much the finding needs a person; `error` is worst." },
+        "file": { "type": "string", "minLength": 1, "description": "Input path relative to the case's source folder, `/`-separated." },
+        "line": { "type": "integer", "minimum": 1, "description": "1-based line in that file." }
+      }
+    },
+    "case": {
+      "type": "object",
+      "description": "One importer evaluated against one pinned public site.",
+      "required": ["importer", "source", "accuracy", "coverage", "findings"],
+      "additionalProperties": false,
+      "properties": {
+        "importer": { "type": "string", "minLength": 1, "description": "The name `mizzen import <name>` selects." },
+        "source": { "type": "string", "minLength": 1, "description": "The pinned snapshot folder, relative to the baseline document, `/`-separated." },
+        "accuracy": {
+          "type": "object",
+          "description": "How faithfully the files and their blocks arrived.",
+          "required": ["files", "blocks"],
+          "additionalProperties": false,
+          "properties": {
+            "files": { "$ref": "#/$defs/counts" },
+            "blocks": { "$ref": "#/$defs/counts" }
+          }
+        },
+        "coverage": {
+          "type": "object",
+          "description": "What the case carried before and after the conversion.",
+          "required": ["before", "after"],
+          "additionalProperties": false,
+          "properties": {
+            "before": { "$ref": "#/$defs/coverage" },
+            "after": { "$ref": "#/$defs/coverage" }
+          }
+        },
+        "findings": {
+          "type": "array",
+          "description": "Every reported finding, sorted by file then line then id.",
+          "items": { "$ref": "#/$defs/finding" }
+        }
+      }
+    }
+  }
+}

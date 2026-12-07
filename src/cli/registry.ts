@@ -408,8 +408,8 @@ export const CLI_COMMANDS: readonly CliCommandDefinition[] = [
     phrase: "import",
     command: "import",
     args: ["<name>", "<dir>"],
-    summary: "Preview a migration; --out <dir> writes it, --fail-on-manual gates on manual items",
-    help: "  import <name> <dir>         Preview a migration; --out <dir> writes it, --fail-on-manual gates on manual items",
+    summary: "Preview a migration; --out <dir> writes it, --fail-on-manual gates on manual items, --proof-card writes the proof card, --corpus checks the pinned sites",
+    help: "  import <name> <dir>         Preview a migration; --out <dir> writes it, --fail-on-manual gates, --proof-card writes the card, --corpus checks pinned sites",
   },
   {
     phrase: "import redirects",
@@ -842,6 +842,14 @@ export const CLI_OPTIONS: readonly CliOptionDefinition[] = [
   {
     flags: "--previous",
     help: "  --previous <file>   For import algolia: compare a complete export with a previous search-migration.json",
+  },
+  {
+    flags: "--proof-card",
+    help: "  --proof-card <file>  For import: also write the public migration proof card to this file",
+  },
+  {
+    flags: "--corpus",
+    help: "  --corpus <manifest>  For import: evaluate the pinned public sites and compare with the recorded baseline",
   },
   {
     flags: "--max-entries",
