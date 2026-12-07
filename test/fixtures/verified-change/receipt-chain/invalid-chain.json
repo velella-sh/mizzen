@@ -1,0 +1,105 @@
+{
+  "version": 1,
+  "change": {
+    "version": 1,
+    "source": {
+      "repository": {
+        "id": "velella-sh-mizzen",
+        "commit": "0123456789abcdef0123456789abcdef01234567",
+        "build": "5555555555555555555555555555555555555555555555555555555555555555"
+      },
+      "path": "docs/guide/install.md",
+      "span": {
+        "file": "docs/guide/install.md",
+        "line": 3,
+        "column": 1,
+        "endLine": 9,
+        "endColumn": 1
+      }
+    },
+    "base": {
+      "id": "8f9db4d26255002c4f1b50d9fa811202e47b41df83910930db07cb5fef68966e",
+      "files": {
+        "docs/guide/install.md": "1111111111111111111111111111111111111111111111111111111111111111",
+        "mizzen.yml": "2222222222222222222222222222222222222222222222222222222222222222"
+      }
+    },
+    "target": {
+      "id": "0f2a42dda2ea02ba2f666112504eafd08e8b6320f7761469037398f820d4c713",
+      "files": {
+        "docs/guide/install.md": "3333333333333333333333333333333333333333333333333333333333333333",
+        "mizzen.yml": "4444444444444444444444444444444444444444444444444444444444444444"
+      }
+    },
+    "scope": {
+      "pages": [
+        "/guide/install/",
+        "/guide/setup/"
+      ],
+      "blocks": [
+        "install-steps"
+      ],
+      "symbols": [
+        "build"
+      ],
+      "records": [],
+      "files": [
+        "docs/guide/install.md"
+      ]
+    },
+    "evidence": [
+      {
+        "id": "test-install",
+        "ref": "test/install.test.ts",
+        "snapshot": "0f2a42dda2ea02ba2f666112504eafd08e8b6320f7761469037398f820d4c713"
+      }
+    ],
+    "acceptance": [
+      {
+        "id": "install-tests",
+        "statement": "The install page still builds and its tests pass.",
+        "check": "test/install.test.ts",
+        "evidence": [
+          "test-install"
+        ]
+      }
+    ],
+    "id": "1339f9cdca1ebe4f246fe621e4802aae32d149603519220774be5c6aecd45106"
+  },
+  "checks": [
+    {
+      "id": "0b3218063d3dd6b415b7c3da2d8d97b5e82a9a36074e03b0ba67ec4ab071f865",
+      "change": "1339f9cdca1ebe4f246fe621e4802aae32d149603519220774be5c6aecd45106",
+      "snapshot": "0f2a42dda2ea02ba2f666112504eafd08e8b6320f7761469037398f820d4c713",
+      "capability": "test.install",
+      "status": "passed",
+      "output": "3c2347865a2fac598f701ef92f8c39e2cb2e901b0dce4adff9d224a6c90cc896"
+    },
+    {
+      "id": "ee0f4bdcd93a688e1fb9dee597917035c7f05bd7574b235d705f50f765de85d7",
+      "change": "1339f9cdca1ebe4f246fe621e4802aae32d149603519220774be5c6aecd45106",
+      "snapshot": "0f2a42dda2ea02ba2f666112504eafd08e8b6320f7761469037398f820d4c713",
+      "capability": "check.site",
+      "status": "passed",
+      "output": "f76d0a3793b8b793c33930330d5700884ebd779b1bbccf0c0c3447d9ae04dddc"
+    }
+  ],
+  "approval": {
+    "id": "760b6f252c3518da4df8c73a057a1069009bdfd1d5c71a2c48c13cfb81e0d45e",
+    "change": "1339f9cdca1ebe4f246fe621e4802aae32d149603519220774be5c6aecd45106",
+    "snapshot": "0f2a42dda2ea02ba2f666112504eafd08e8b6320f7761469037398f820d4c713",
+    "decision": "approved",
+    "principal": "armin",
+    "policy": "policy.proof-required"
+  },
+  "publish": {
+    "id": "6ad27c2f40a7e59f331b8a06474443262e6126c781256fc46af2d5f70f269a7e",
+    "change": "1339f9cdca1ebe4f246fe621e4802aae32d149603519220774be5c6aecd45106",
+    "snapshot": "0f2a42dda2ea02ba2f666112504eafd08e8b6320f7761469037398f820d4c713",
+    "approval": "760b6f252c3518da4df8c73a057a1069009bdfd1d5c71a2c48c13cfb81e0d45e",
+    "paths": [
+      "docs/guide/install.md"
+    ]
+  },
+  "id": "2e3294348a44f8ce8915fcddd38dfa595de1ccb79b1ee293b2c4910461c4c7f4"
+}

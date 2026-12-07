@@ -26,6 +26,7 @@ import { acceptVersionArchiveMigration } from "./version-archive-migration.ts";
 import { acceptIncrementalOutputs } from "./incremental-outputs.ts";
 import { acceptAdoptionRecipes } from "./adoption-recipes.ts";
 import { acceptRealWorldCorpus } from "./real-world-corpus.ts";
+import { acceptReceiptChain } from "./receipt-chain.ts";
 
 /** Runs one CLI command and returns its exit status and output. */
 export interface RunResult {
@@ -2293,6 +2294,7 @@ export const CASES: readonly AcceptanceCase[] = [
   { id: "acc-0210-incremental-outputs", title: "Run only affected outputs and write a deterministic invalidation plan from the installed package", run: acceptIncrementalOutputs },
   { id: "acc-0210-adoption-recipes", title: "Set up a basic site, a data-driven site, and a verified change from the installed package", run: acceptAdoptionRecipes },
   { id: "acc-0210-real-world-corpus", title: "Evaluate pinned public-site snapshots twice from the installed package and match the recorded baseline", run: acceptRealWorldCorpus },
+  { id: "acc-0210-receipt-chain", title: "Verify the change-to-publish receipt chain offline through conformance and trace replay", run: acceptReceiptChain },
   externalEvidence,
   coverageDrivenAuthoring,
   blog,

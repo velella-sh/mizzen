@@ -24,6 +24,7 @@ import { CHANGE_CONFORMANCE_VERSION } from "../contracts/version.ts";
 import { canonicalJson } from "../data/lock.ts";
 import { verifyPortableKnowledgeBundle } from "../knowledge/bundle.ts";
 import { parseChangeEnvelope } from "../verified-change/envelope.ts";
+import { parseReceiptChain } from "../verified-change/receipt-chain.ts";
 
 // ajv is CommonJS: its default export is the class at run time, but its types name it.
 const Ajv2020 = createRequire(import.meta.url)("ajv/dist/2020.js") as typeof Ajv2020Class;
@@ -33,7 +34,7 @@ const schema = JSON.parse(
 const validateShape = new Ajv2020({ strict: true, allErrors: true }).compile(schema);
 
 /** The checks version 1 runs. */
-const KINDS = new Set(["envelope", "bundle"]);
+const KINDS = new Set(["envelope", "bundle", "chain"]);
 
 /** The expectations version 1 judges. */
 const EXPECTATIONS = new Set(["valid", "invalid", "tampered", "visibility-restricted", "version-mismatch"]);
@@ -44,10 +45,15 @@ const TAMPER_CODES = new Set([
   "change-envelope.snapshot-id",
   "knowledge-bundle.digest",
   "knowledge-bundle.content-mismatch",
+  "receipt-chain.digest",
+  "receipt-chain.check-id",
+  "receipt-chain.approval-id",
+  "receipt-chain.publish-id",
+  "receipt-chain.binding",
 ]);
 
 /** A refusal that proves the fixture speaks another version. */
-const VERSION_CODES = new Set(["change-envelope.version", "knowledge-bundle.version"]);
+const VERSION_CODES = new Set(["change-envelope.version", "knowledge-bundle.version", "receipt-chain.version"]);
 
 /** What one public check observed. */
 interface Checked {
@@ -123,6 +129,12 @@ function problemFromAjv(error: ErrorObject): ChangeConformanceProblem {
 /** Runs one envelope fixture through the public parser. */
 function checkEnvelope(value: unknown): Checked {
   const result = parseChangeEnvelope(value);
+  return { problems: result.problems.map((problem) => at(problem.path, problem.code, problem.message)) };
+}
+
+/** Runs one receipt-chain fixture through the public verifier. */
+function checkChain(value: unknown): Checked {
+  const result = parseReceiptChain(value);
   return { problems: result.problems.map((problem) => at(problem.path, problem.code, problem.message)) };
 }
 
@@ -210,7 +222,7 @@ function resultOf(entry: ChangeConformanceCase, text: string | undefined): Chang
       problems: [at("", "change-conformance.invalid-fixture", `Fixture "${entry.fixture}" is not valid JSON.`)],
     };
   }
-  const checked = entry.kind === "envelope" ? checkEnvelope(value) : checkBundle(value);
+  const checked = entry.kind === "envelope" ? checkEnvelope(value) : entry.kind === "chain" ? checkChain(value) : checkBundle(value);
   const codes = [...new Set(checked.problems.map((problem) => problem.code))].sort(byCode);
   const holds = meetsExpectation(entry, entry.kind, checked);
   const wanted = entry.codes ?? [];
