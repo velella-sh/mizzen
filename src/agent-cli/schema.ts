@@ -498,14 +498,14 @@ const COMMANDS: readonly AgentCommandSchema[] = [
   {
     name: "trace.replay",
     summary: "Check a recorded trace's order, input hashes, and results; writes nothing.",
-    cli: "mizzen trace replay <trace.json> [--snapshot <id>] [--expect <trace.json>] [--json]",
+    cli: "mizzen trace replay <trace.json> [--snapshot <id>] [--expect <trace.json>] [--chain <chain.json>] [--json]",
     input: {
       type: "object",
       required: ["trace"],
-      properties: { trace: { type: "string" }, snapshot: { type: "string" }, expect: { type: "string" }, json: { type: "boolean" } },
+      properties: { trace: { type: "string" }, snapshot: { type: "string" }, expect: { type: "string" }, chain: { type: "string" }, json: { type: "boolean" } },
       additionalProperties: false,
     },
-    output: { type: "object", description: "The replay result, with each mismatch and its event." },
+    output: { type: "object", description: "The replay result, with each mismatch and its event; with --chain, the verified chain and its problems." },
   },
 ];
 

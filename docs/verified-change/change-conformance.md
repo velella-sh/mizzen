@@ -46,7 +46,7 @@ interface ChangeConformanceManifest {
 
 interface ChangeConformanceCase {
   readonly id: string;              // lowercase words joined by dashes, unique
-  readonly kind: string;            // `envelope` or `bundle` in version 1
+  readonly kind: string;            // `envelope`, `bundle`, or `chain` in version 1
   readonly expectation: string;     // see the expectations below
   readonly fixture: string;         // path relative to the manifest
   readonly codes?: readonly string[]; // stable codes the fixture must report
@@ -56,9 +56,10 @@ interface ChangeConformanceCase {
 A manifest with no case, a duplicate id, an unknown key, or an escaping fixture path is refused whole with
 `change-conformance.*` problems and no report.
 
-An `envelope` fixture is one ChangeEnvelope document, parsed by `parseChangeEnvelope`. A `bundle` fixture is an
-object with `document`, one PortableKnowledgeBundle manifest, and `files`, a map from entry path to UTF-8 text,
-verified by `verifyPortableKnowledgeBundle`.
+An `envelope` fixture is one ChangeEnvelope document, parsed by `parseChangeEnvelope`. A `chain` fixture is one
+ReceiptChain document, parsed by `parseReceiptChain` (see [Verifiable Change-to-Publish Receipt Chain](receipt-chain.md)).
+A `bundle` fixture is an object with `document`, one PortableKnowledgeBundle manifest, and `files`, a map from entry
+path to UTF-8 text, verified by `verifyPortableKnowledgeBundle`.
 
 ## Expectations
 
@@ -66,9 +67,9 @@ verified by `verifyPortableKnowledgeBundle`.
 |---|---|
 | `valid` | the public check accepts the fixture and reports no problem |
 | `invalid` | the public check refuses the fixture with at least one problem |
-| `tampered` | a refusal names a tamper code: `change-envelope.id`, `change-envelope.snapshot-id`, `knowledge-bundle.digest`, or `knowledge-bundle.content-mismatch` |
+| `tampered` | a refusal names a tamper code: `change-envelope.id`, `change-envelope.snapshot-id`, `knowledge-bundle.digest`, `knowledge-bundle.content-mismatch`, `receipt-chain.digest`, `receipt-chain.check-id`, `receipt-chain.approval-id`, `receipt-chain.publish-id`, or `receipt-chain.binding` |
 | `visibility-restricted` | a bundle verifies, its policy is not public, and every entry is `restricted`; no entry content is copied into the report |
-| `version-mismatch` | a refusal names a version code: `change-envelope.version` or `knowledge-bundle.version` |
+| `version-mismatch` | a refusal names a version code: `change-envelope.version`, `knowledge-bundle.version`, or `receipt-chain.version` |
 
 When a case names `codes`, every named code must appear in the observed codes. A case that meets its expectation
 but misses a named code fails, so a refusal for the wrong reason is not a pass.

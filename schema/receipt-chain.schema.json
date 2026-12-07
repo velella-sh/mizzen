@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://velella.sh/mizzen/schema/receipt-chain.schema.json",
+  "title": "Mizzen Verifiable Change-to-Publish Receipt Chain",
+  "description": "One portable chain that links a verified change to the checks that ran against it, the approval a person gave, and the publish proposal that follows. Every id is derived, so editing any link breaks the id that covers it. A consumer verifies the chain offline.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "id", "change", "checks", "approval", "publish"],
+  "$defs": {
+    "text": { "type": "string", "minLength": 1, "pattern": "\\S" },
+    "hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!/)(?!.*\\\\)(?!.*(?:^|/)\\.\\.(?:/|$)).*\\S.*$"
+    },
+    "status": { "enum": ["passed", "failed", "skipped", "unrun"] },
+    "decision": { "enum": ["approved", "rejected"] },
+    "change": {
+      "description": "The verified change, a ChangeEnvelope. Its own contract validates it; here it must merely be an object with a version and a derived id.",
+      "type": "object",
+      "required": ["version", "id"],
+      "properties": {
+        "version": { "const": 1 },
+        "id": { "$ref": "#/$defs/hash" }
+      }
+    },
+    "check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "change", "snapshot", "capability", "status", "output"],
+      "properties": {
+        "id": { "$ref": "#/$defs/hash" },
+        "change": { "$ref": "#/$defs/hash" },
+        "snapshot": { "$ref": "#/$defs/hash" },
+        "capability": { "$ref": "#/$defs/text" },
+        "status": { "$ref": "#/$defs/status" },
+        "output": { "$ref": "#/$defs/hash" }
+      }
+    },
+    "approval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "change", "snapshot", "decision", "principal", "policy", "covers"],
+      "properties": {
+        "id": { "$ref": "#/$defs/hash" },
+        "change": { "$ref": "#/$defs/hash" },
+        "snapshot": { "$ref": "#/$defs/hash" },
+        "decision": { "$ref": "#/$defs/decision" },
+        "principal": { "$ref": "#/$defs/text" },
+        "policy": { "$ref": "#/$defs/text" },
+        "covers": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/hash" }
+        }
+      }
+    },
+    "publish": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "change", "snapshot", "approval", "paths"],
+      "properties": {
+        "id": { "$ref": "#/$defs/hash" },
+        "change": { "$ref": "#/$defs/hash" },
+        "snapshot": { "$ref": "#/$defs/hash" },
+        "approval": { "$ref": "#/$defs/hash" },
+        "paths": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/path" }
+        }
+      }
+    }
+  },
+  "properties": {
+    "version": { "const": 1, "description": "The contract version." },
+    "id": { "$ref": "#/$defs/hash" },
+    "change": { "$ref": "#/$defs/change" },
+    "checks": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/check" }
+    },
+    "approval": { "$ref": "#/$defs/approval" },
+    "publish": { "$ref": "#/$defs/publish" }
+  }
+}
