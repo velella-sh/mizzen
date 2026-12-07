@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "theme-contract-valid",
+      "table": "theme-contract",
+      "file": "theme-contract-valid.md",
+      "rows": 2,
+      "codes": [],
+      "lines": []
+    },
+    {
+      "id": "theme-contract-invalid-column",
+      "table": "theme-contract",
+      "file": "theme-contract-invalid-column.md",
+      "rows": 0,
+      "codes": ["docs-truth.unknown-column"],
+      "lines": [1]
+    },
+    {
+      "id": "theme-contract-invalid-row",
+      "table": "theme-contract",
+      "file": "theme-contract-invalid-row.md",
+      "rows": 0,
+      "codes": ["docs-truth.invalid-value", "docs-truth.invalid-table"],
+      "lines": [4, 5]
+    },
+    {
+      "id": "version-valid",
+      "table": "version",
+      "file": "version-valid.md",
+      "rows": 2,
+      "codes": [],
+      "lines": []
+    },
+    {
+      "id": "version-invalid",
+      "table": "version",
+      "file": "version-invalid.md",
+      "rows": 0,
+      "codes": ["docs-truth.invalid-value"],
+      "lines": [3]
+    }
+  ]
+}

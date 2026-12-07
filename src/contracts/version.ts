@@ -1,7 +1,7 @@
 /** The theme contract major version: bumped when a theme-facing contract type changes incompatibly. 1 describes the 0.2.7 through 0.2.9 theme surface. */
 export const THEME_CONTRACT_MAJOR = 1;
 
-/** The theme contract minor version: bumped when a theme-facing contract type gains something additive. 0 is the 0.2.7 surface; 1 is 0.2.8, which added the tool island, the table-of-contents range, and the social image template; 2 added page visibility and the site access state; 3 added the ask render props; 4 added the API playground and example data; 5 added the deploy manifest, adapter, receipt, and preview comment types; 6 adds the interactive example payload; 7 adds the editorial state, queue, and withheld page; 8 adds the offline export documents and receipt. */
+/** The theme contract minor version: bumped when a theme-facing contract type gains something additive. 0 is the 0.2.7 surface; 1 is 0.2.8, which added the tool island, the table-of-contents range, and the social image template; 2 added page visibility and the site access state; 3 added the ask render props; 4 added the API playground and example data; 5 added the deploy manifest, adapter, receipt, and preview comment types; 6 added the interactive example payload; 7 added the editorial state, queue, and withheld page; 8 added the offline export documents and receipt; 9 added translation review metadata; 10 through 12 added the rustdoc, javadoc, and typedoc API reference formats. The generated table in `site/theme-contract.md` is rendered from `src/docs-truth/history.ts`, so a new minor adds its row there. */
 export const THEME_CONTRACT_MINOR = 12;
 
 /** The tool contract version: bumped when `ToolModule`, `ToolInput`, `ToolContext`, or `ToolResult` changes incompatibly. */
@@ -121,8 +121,14 @@ export const VERSION_ARCHIVE_MIGRATION_VERSION = 1;
 /** The Incremental Outputs plan: what one warm build rebuilt, the causal chain to each changed input, and why a full build was the only safe answer. */
 export const INVALIDATION_PLAN_VERSION = 1;
 
+/** The theme starter contract: the `starter.json` a theme ships in `starters/<name>/` and the files `mizzen init --starter` copies. */
+export const STARTER_CONTRACT_VERSION = 1;
+
 /** The data benchmark report and budget: the document `scripts/bench-data.ts` prints and the limits it is checked against. */
 export const DATA_BENCHMARK_VERSION = 1;
 
 /** The real-world corpus baseline: how the shipped importers carry a set of pinned public sites, and what `mizzen import --corpus` compares against. */
 export const REAL_WORLD_CORPUS_VERSION = 1;
+
+/** The Documentation and Release Consistency contract: the generated version and theme-contract tables, their reader, and their findings. */
+export const DOCS_TRUTH_VERSION = 1;

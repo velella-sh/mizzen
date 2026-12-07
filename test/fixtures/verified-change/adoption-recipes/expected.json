@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "valid",
+      "input": "starter.valid.json",
+      "valid": true,
+      "title": "Documentation",
+      "optionalLanguages": ["fa", "ar"]
+    },
+    {
+      "id": "invalid",
+      "input": "starter.invalid.json",
+      "valid": false,
+      "codes": ["starter.unknown-key", "starter.version", "starter.required", "starter.language", "starter.language"],
+      "positions": {
+        "starter.version": { "line": 2, "column": 3 },
+        "starter.unknown-key": { "line": 4, "column": 3 }
+      }
+    }
+  ]
+}

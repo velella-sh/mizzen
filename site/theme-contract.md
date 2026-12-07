@@ -16,15 +16,25 @@ A theme never imports the engine. It reads frozen types from `@velella/mizzen/co
 
 The numbers are plain integers. Read them as numbers; do not build them from, or compare them with, a version string.
 
+<!-- docs-truth:theme-contract:start -->
 | Contract version | Mizzen release | What it adds |
 | --- | --- | --- |
 | 1.0 | 0.2.7 | The first numbered theme surface. |
-| 1.1 | 0.2.8 | The tool island description for layouts, the page table-of-contents range, and the social image template. All additive. |
-| 1.2 | 0.2.9 | Page visibility and the site access state. All additive. |
-| 1.6 | 0.2.9 | The interactive example payload on a page, after the deploy and playground additions. Additive. |
+| 1.1 | 0.2.8 | The tool island description for layouts, the page table-of-contents range, and the social image template. Additive. |
+| 1.2 | 0.2.9 | Page visibility and the site access state. Additive. |
+| 1.3 | 0.2.9 | The ask render props. Additive. |
+| 1.4 | 0.2.9 | The API playground and example data. Additive. |
+| 1.5 | 0.2.9 | The deploy manifest, adapter, receipt, and preview comment types. Additive. |
+| 1.6 | 0.2.9 | The interactive example payload on a page. Additive. |
 | 1.7 | 0.2.9 | The editorial state on a page, the editorial queue entry, and the withheld page on the site. Additive. |
 | 1.8 | 0.2.9 | The offline export document, PDF, and receipt records. Additive. |
-| 1.9 | 0.3.0 | Optional source hash and translation review metadata on pages. Additive. |
+| 1.9 | 0.2.9 | Optional source hash and translation review metadata on pages. Additive. |
+| 1.10 | 0.2.9 | The `rustdoc` API reference format and the reference baseline on the site config. Additive. |
+| 1.11 | 0.2.9 | The `javadoc` API reference format on the site config. Additive. |
+| 1.12 | 0.2.9 | The `asyncapi` and `typedoc` API reference formats on the site config. Additive. |
+<!-- docs-truth:theme-contract:end -->
+
+This table is generated from the theme contract history in code. `mizzen check site` reports `docs-truth.stale-table` when the page and the constants disagree; `node scripts/docs-truth.ts --write` rewrites it.
 
 ## The deprecation rule
 
@@ -53,7 +63,18 @@ export const theme = {
 
 The message names both versions and tells you to upgrade Mizzen (or, for an older major, the theme).
 
-## Other versioned contracts
+## Current version numbers
+
+<!-- docs-truth:version:start -->
+| Contract | Constant | Version |
+| --- | --- | --- |
+| Theme contract | `THEME_CONTRACT_MAJOR`, `THEME_CONTRACT_MINOR` | 1.12 |
+| Tool module | `TOOL_CONTRACT_VERSION` | 1 |
+| Client adapter | `CLIENT_CONTRACT_VERSION` | 1 |
+| Package | `version` | 0.2.9 |
+<!-- docs-truth:version:end -->
+
+The version table is generated from the constants this build publishes. It covers the theme contract, the tool contract, the client adapter, and the package, so a release note can cite the exact numbers without reading the source.
 
 The theme contract is not the only versioned surface. Each of these has its own number, owner, and schedule, and none of them moves the theme numbers.
 

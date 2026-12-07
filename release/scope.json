@@ -3062,6 +3062,16 @@
       "release": "0.2.10"
     },
     {
+      "id": "adoption-recipes",
+      "title": "Three Getting-Started Workflows",
+      "status": "shipped",
+      "case": "acc-0210-adoption-recipes",
+      "test": "test/verified-change/adoption-recipes.test.ts",
+      "epic": 2071,
+      "issue": 2096,
+      "release": "0.2.10"
+    },
+    {
       "id": "real-world-corpus",
       "title": "Validation on Real-World Sites and Data",
       "status": "shipped",
