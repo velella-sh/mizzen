@@ -1,0 +1,11 @@
+site_name: MkDocs
+site_url: https://www.mkdocs.org/
+docs_dir: docs
+theme:
+  name: material
+nav:
+  - Home: index.md
+  - User Guide:
+      - Getting Started: user-guide/getting-started.md
+      - Configuration: user-guide/configuration.md
+  - MkDocs on GitHub: https://github.com/mkdocs/mkdocs

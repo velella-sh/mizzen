@@ -130,5 +130,8 @@ export const STARTER_CONTRACT_VERSION = 1;
 /** The data benchmark report and budget: the document `scripts/bench-data.ts` prints and the limits it is checked against. */
 export const DATA_BENCHMARK_VERSION = 1;
 
+/** The real-world corpus baseline: how the shipped importers carry a set of pinned public sites, and what `mizzen import --corpus` compares against. */
+export const REAL_WORLD_CORPUS_VERSION = 1;
+
 /** The Documentation and Release Consistency contract: the generated version and theme-contract tables, their reader, and their findings. */
 export const DOCS_TRUTH_VERSION = 1;

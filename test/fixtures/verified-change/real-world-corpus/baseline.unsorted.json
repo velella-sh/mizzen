@@ -1,0 +1,213 @@
+{
+  "cases": [
+    {
+      "accuracy": {
+        "blocks": {
+          "approximate": 0,
+          "full": 5,
+          "manual": 0
+        },
+        "files": {
+          "approximate": 0,
+          "full": 5,
+          "manual": 0
+        }
+      },
+      "coverage": {
+        "after": {
+          "assets": 1,
+          "blocks": 3,
+          "links": 2,
+          "unsupported": 0
+        },
+        "before": {
+          "assets": 1,
+          "blocks": 3,
+          "links": 2,
+          "unsupported": 0
+        }
+      },
+      "findings": [],
+      "importer": "mkdocs",
+      "source": "mkdocs/source"
+    },
+    {
+      "accuracy": {
+        "blocks": {
+          "approximate": 1,
+          "full": 3,
+          "manual": 1
+        },
+        "files": {
+          "approximate": 1,
+          "full": 3,
+          "manual": 1
+        }
+      },
+      "coverage": {
+        "after": {
+          "assets": 1,
+          "blocks": 2,
+          "links": 0,
+          "unsupported": 0
+        },
+        "before": {
+          "assets": 1,
+          "blocks": 2,
+          "links": 1,
+          "unsupported": 1
+        }
+      },
+      "findings": [
+        {
+          "file": "docs/intro.md",
+          "id": "import.unresolved-link",
+          "line": 14,
+          "severity": "warning"
+        }
+      ],
+      "importer": "docusaurus",
+      "source": "docusaurus/source"
+    },
+    {
+      "accuracy": {
+        "blocks": {
+          "approximate": 5,
+          "full": 2,
+          "manual": 3
+        },
+        "files": {
+          "approximate": 2,
+          "full": 2,
+          "manual": 3
+        }
+      },
+      "coverage": {
+        "after": {
+          "assets": 1,
+          "blocks": 3,
+          "links": 2,
+          "unsupported": 0
+        },
+        "before": {
+          "assets": 1,
+          "blocks": 3,
+          "links": 2,
+          "unsupported": 3
+        }
+      },
+      "findings": [
+        {
+          "file": "pages/docs/advanced.mdx",
+          "id": "nextra.component",
+          "line": 12,
+          "severity": "warning"
+        },
+        {
+          "file": "pages/docs/getting-started.mdx",
+          "id": "nextra.component",
+          "line": 9,
+          "severity": "warning"
+        },
+        {
+          "file": "pages/docs/getting-started.mdx",
+          "id": "nextra.component",
+          "line": 10,
+          "severity": "warning"
+        },
+        {
+          "file": "pages/docs/getting-started.mdx",
+          "id": "nextra.component",
+          "line": 11,
+          "severity": "warning"
+        },
+        {
+          "file": "pages/docs/getting-started.mdx",
+          "id": "nextra.component",
+          "line": 12,
+          "severity": "warning"
+        }
+      ],
+      "importer": "nextra",
+      "source": "nextra/source"
+    },
+    {
+      "accuracy": {
+        "blocks": {
+          "approximate": 1,
+          "full": 9,
+          "manual": 0
+        },
+        "files": {
+          "approximate": 1,
+          "full": 4,
+          "manual": 0
+        }
+      },
+      "coverage": {
+        "after": {
+          "assets": 1,
+          "blocks": 7,
+          "links": 0,
+          "unsupported": 0
+        },
+        "before": {
+          "assets": 1,
+          "blocks": 7,
+          "links": 0,
+          "unsupported": 0
+        }
+      },
+      "findings": [
+        {
+          "file": "index.rst",
+          "id": "import.directive-unsupported",
+          "line": 20,
+          "severity": "warning"
+        }
+      ],
+      "importer": "sphinx",
+      "source": "sphinx/source"
+    },
+    {
+      "accuracy": {
+        "blocks": {
+          "approximate": 1,
+          "full": 4,
+          "manual": 0
+        },
+        "files": {
+          "approximate": 1,
+          "full": 4,
+          "manual": 0
+        }
+      },
+      "coverage": {
+        "after": {
+          "assets": 1,
+          "blocks": 3,
+          "links": 2,
+          "unsupported": 0
+        },
+        "before": {
+          "assets": 1,
+          "blocks": 3,
+          "links": 2,
+          "unsupported": 0
+        }
+      },
+      "findings": [
+        {
+          "file": "docs/index.md",
+          "id": "import.front-matter",
+          "line": 3,
+          "severity": "warning"
+        }
+      ],
+      "importer": "vitepress",
+      "source": "vitepress/source"
+    }
+  ],
+  "format": "mizzen-real-world-corpus",
+  "version": 1
+}

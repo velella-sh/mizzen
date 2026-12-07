@@ -40,6 +40,7 @@ import { runFederation } from "./federation.ts";
 import { runPropagation } from "./propagation.ts";
 import { runAuthor } from "./author.ts";
 import { runImport } from "./import.ts";
+import { runCorpusImport } from "./import-corpus.ts";
 import { runHostingConfigImport } from "./import-hosting.ts";
 import { runRedirectImport } from "./import-redirects.ts";
 import { runVersionArchiveImport } from "./import-version-archive.ts";
@@ -521,12 +522,17 @@ type McpOpts = {
 
 type ImportOpts = {
   readonly command: "import";
-  readonly name: string;
+  /** Absent only for `--corpus`, which names no importer and reads the manifest instead. */
+  readonly name?: string;
   readonly root: string;
   readonly out?: string;
   readonly failOnManual?: boolean;
   readonly allow?: readonly string[];
   readonly previous?: string;
+  /** `--corpus <manifest>`: evaluate the pinned public sites and compare with the recorded baseline. */
+  readonly corpus?: string;
+  /** `--proof-card <file>`: also write the public migration proof card for this import. */
+  readonly proofCard?: string;
 };
 
 type ConformanceOpts = ChangeConformanceOptions & { readonly command: "conformance" };
@@ -1397,22 +1403,29 @@ function parseMcp(args: readonly string[]): Parsed {
   };
 }
 
-/** Parses `import <name> [dir] [--out <dir>] [--previous <file>] [--fail-on-manual] [--allow <ids>]`. */
+/**
+ * Parses `import <name> [dir] [--out <dir>] [--previous <file>] [--fail-on-manual] [--allow <ids>]`,
+ * `import <name> [dir] --proof-card <file>`, and `import --corpus <manifest> [--out <file>]`.
+ */
 function parseImport(args: readonly string[]): Parsed {
   let name: string | undefined;
   let root: string | undefined;
   let out: string | undefined;
   let previous: string | undefined;
+  let corpus: string | undefined;
+  let proofCard: string | undefined;
   let failOnManual = false;
   const allow: string[] = [];
   for (let i = 0; i < args.length; i++) {
     const arg = args[i]!;
     if (arg === "-h" || arg === "--help") return { help: true };
-    if (arg === "--out" || arg === "--previous") {
+    if (arg === "--out" || arg === "--previous" || arg === "--corpus" || arg === "--proof-card") {
       const next = args[++i];
       if (next === undefined || next.startsWith("-")) return { error: `${arg} needs a value` };
       if (arg === "--out") out = next;
-      else previous = next;
+      else if (arg === "--previous") previous = next;
+      else if (arg === "--corpus") corpus = next;
+      else proofCard = next;
     } else if (arg === "--fail-on-manual") {
       failOnManual = true;
     } else if (arg === "--allow") {
@@ -1427,6 +1440,13 @@ function parseImport(args: readonly string[]): Parsed {
     else if (root === undefined) root = arg;
     else return { error: `unexpected argument: ${arg}` };
   }
+  if (corpus !== undefined) {
+    if (name !== undefined) return { error: "import --corpus takes no importer name; the manifest names every importer" };
+    if (previous !== undefined) return { error: "--previous is only supported by the algolia importer" };
+    if (failOnManual || allow.length > 0) return { error: "--fail-on-manual and --allow are not valid with --corpus" };
+    if (proofCard !== undefined) return { error: "--proof-card is not valid with --corpus" };
+    return { options: { command: "import", root: root ?? ".", corpus, ...(out === undefined ? {} : { out }) } };
+  }
   if (name === undefined) return { error: "import needs an importer name: mizzen import <name> [dir]" };
   return {
     options: {
@@ -1437,6 +1457,7 @@ function parseImport(args: readonly string[]): Parsed {
       ...(failOnManual ? { failOnManual: true } : {}),
       ...(allow.length === 0 ? {} : { allow }),
       ...(previous === undefined ? {} : { previous }),
+      ...(proofCard === undefined ? {} : { proofCard }),
     },
   };
 }
@@ -2313,10 +2334,11 @@ export async function main(args: readonly string[], io: Io = {}): Promise<number
 
   if (options.command === "import") {
     try {
-      return await runImport(options.name, options.root, { log, error }, options.out, {
+      if (options.corpus !== undefined) return await runCorpusImport(options.corpus, { log, error }, options.out);
+      return await runImport(options.name!, options.root, { log, error }, options.out, {
         ...(options.failOnManual === undefined ? {} : { failOnManual: options.failOnManual }),
         ...(options.allow === undefined ? {} : { allow: options.allow }),
-      }, options.previous);
+      }, options.previous, options.proofCard);
     } catch (err) {
       error(`${NAME}: ${err instanceof Error ? err.message : String(err)}`);
       return 2;

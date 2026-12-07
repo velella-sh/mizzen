@@ -1,0 +1,20 @@
+# Advanced
+
+Configure the theme in `theme.config.jsx`:
+
+```jsx
+export default {
+  logo: <span>My Docs</span>,
+  project: { link: "https://github.com/velella-sh/mizzen" },
+};
+```
+
+<Steps>
+1. Create `theme.config.jsx`.
+2. Export a configuration object.
+3. Restart the dev server.
+</Steps>
+
+<Callout type="warning">
+  The theme configuration is read at build time. A syntax error fails the build.
+</Callout>
