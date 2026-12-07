@@ -3070,6 +3070,15 @@
       "epic": 2071,
       "issue": 2096,
       "release": "0.2.10"
+    },
+    {
+      "id": "receipt-chain",
+      "title": "Verifiable Change-to-Publish Receipt Chain",
+      "status": "shipped",
+      "case": "acc-0210-receipt-chain",
+      "test": "test/verified-change/receipt-chain.test.ts",
+      "epic": 2069,
+      "release": "0.2.10"
     }
   ]
 }

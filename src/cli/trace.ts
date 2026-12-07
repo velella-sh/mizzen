@@ -24,6 +24,8 @@ import { handoffOf } from "../trace/handoff.ts";
 import { parseTrace } from "../trace/parse.ts";
 import { compactSummary, searchTrace, summaryOf, TRACE_STAGES, TRACE_STATUSES } from "../trace/query.ts";
 import { replayTrace } from "../trace/replay.ts";
+import { parseReceiptChain } from "../verified-change/receipt-chain.ts";
+import { verifyReceiptChainAgainstTrace, type ReceiptChainTraceVerification } from "../verified-change/receipt-chain-trace.ts";
 
 /** Where the command prints. */
 export interface TraceIo {
@@ -47,6 +49,7 @@ Options:
   --status <status>      For search: ok, failed, refused, or skipped
   --snapshot <id>        For replay: the snapshot the replay must run against
   --expect <trace.json>  For replay: a second trace to compare, event by event
+  --chain <chain.json>   For replay: verify a change-to-publish receipt chain against this trace
   --out <dir>            For export: write <dir>/<trace-id>.json instead of stdout
 `;
 
@@ -216,6 +219,7 @@ interface TraceArgs {
   readonly status?: TraceEventStatus;
   readonly snapshot?: string;
   readonly expect?: string;
+  readonly chain?: string;
   readonly out?: string;
 }
 
@@ -242,6 +246,7 @@ function parseTraceArgs(args: readonly string[]): TraceArgs | { readonly error: 
   let status: TraceEventStatus | undefined;
   let snapshot: string | undefined;
   let expect: string | undefined;
+  let chain: string | undefined;
   let out: string | undefined;
 
   for (let index = 0; index < rest.length; index += 1) {
@@ -277,6 +282,8 @@ function parseTraceArgs(args: readonly string[]): TraceArgs | { readonly error: 
         snapshot = given;
       } else if (arg === "--expect") {
         expect = given;
+      } else if (arg === "--chain") {
+        chain = given;
       } else if (arg === "--out") {
         out = given;
       } else {
@@ -292,8 +299,8 @@ function parseTraceArgs(args: readonly string[]): TraceArgs | { readonly error: 
   if (subcommand !== "search" && (stage !== undefined || eventFile !== undefined || task !== undefined || status !== undefined)) {
     return { error: `--stage, --file, --task, and --status are only valid for trace search` };
   }
-  if (subcommand !== "replay" && (snapshot !== undefined || expect !== undefined)) {
-    return { error: `--snapshot and --expect are only valid for trace replay` };
+  if (subcommand !== "replay" && (snapshot !== undefined || expect !== undefined || chain !== undefined)) {
+    return { error: `--snapshot, --expect, and --chain are only valid for trace replay` };
   }
   if (subcommand !== "export" && out !== undefined) return { error: "--out is only valid for trace export" };
   return {
@@ -306,6 +313,7 @@ function parseTraceArgs(args: readonly string[]): TraceArgs | { readonly error: 
     ...(status === undefined ? {} : { status }),
     ...(snapshot === undefined ? {} : { snapshot }),
     ...(expect === undefined ? {} : { expect }),
+    ...(chain === undefined ? {} : { chain }),
     ...(out === undefined ? {} : { out }),
   };
 }
@@ -334,6 +342,49 @@ async function readTrace(file: string, io: TraceIo): Promise<TraceDocument | und
     return undefined;
   }
   return parsed.trace;
+}
+
+/**
+ * `trace replay --chain <chain.json>`: verify the receipt chain against the trace and print both results. A replay
+ * difference and a chain mismatch each fail the run; the chain's own problems are reported with their code and
+ * pointer, and a chain that does not describe this trace names the phase or path that disagrees.
+ */
+async function replayWithChain(
+  trace: TraceDocument,
+  replay: ReturnType<typeof replayTrace>,
+  parsed: TraceArgs,
+  io: TraceIo,
+): Promise<number> {
+  let chainValue: unknown;
+  try {
+    chainValue = JSON.parse(await readFile(resolve(parsed.chain!), "utf8")) as unknown;
+  } catch (err) {
+    io.error(`mizzen: trace: cannot read ${parsed.chain}: ${err instanceof Error ? err.message : String(err)}`);
+    return 2;
+  }
+  const parsedChain = parseReceiptChain(chainValue);
+  const paired: ReceiptChainTraceVerification = verifyReceiptChainAgainstTrace(
+    parsedChain.chain,
+    parsedChain.problems,
+    trace,
+  );
+  const ok = replay.ok && paired.ok;
+  if (parsed.json) {
+    io.write(`${JSON.stringify({ replay, chain: parsedChain.chain ?? null, verification: paired }, null, 2)}\n`);
+    return ok ? 0 : 1;
+  }
+  if (!ok) {
+    for (const problem of replay.problems) io.error(`mizzen: trace: ${problem.message} (${problem.code})`);
+    for (const difference of replay.differences) {
+      io.error(`mizzen: trace: ${difference.path}: expected ${difference.expected}, got ${difference.actual} (${difference.kind})`);
+    }
+    for (const problem of paired.problems) io.error(`mizzen: trace: ${problem.path || "/"}: ${problem.message} (${problem.code})`);
+    return 1;
+  }
+  io.write(
+    `mizzen trace: replay ok: ${replay.events} events at snapshot ${replay.snapshot}; receipt chain ${paired.chain} verifies against trace ${paired.trace}; nothing was written\n`,
+  );
+  return 0;
 }
 
 /** Runs `mizzen trace`; returns the exit code. */
@@ -400,6 +451,9 @@ export async function runTrace(args: readonly string[], io: TraceIo): Promise<nu
       ...(parsed.snapshot === undefined ? {} : { snapshot: parsed.snapshot }),
       ...(expect === undefined ? {} : { expect }),
     });
+    if (parsed.chain !== undefined) {
+      return replayWithChain(trace, result, parsed, io);
+    }
     if (parsed.json) {
       io.write(`${JSON.stringify(result, null, 2)}\n`);
       return result.ok ? 0 : 1;

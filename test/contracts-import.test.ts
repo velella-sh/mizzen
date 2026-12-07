@@ -80,6 +80,7 @@ test("the packed entry points export version and the contracts, and nothing else
     "PRODUCER_SDK_VERSION",
     "PROOF_EXPLAINER_VERSION",
     "READTHEDOCS_CONFIG_VERSION",
+    "RECEIPT_CHAIN_VERSION",
     "RELEASE_EVIDENCE_PACK_VERSION",
     "REPRODUCIBILITY_COMPARISON_VERSION",
     "SANDBOX_ENFORCEMENT_VERSION",

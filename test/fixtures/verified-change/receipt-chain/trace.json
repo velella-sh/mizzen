@@ -1,0 +1,101 @@
+{
+  "version": 1,
+  "id": "d8b3367a9ba681d6a438f20b6ad3271496c9c8814d6d30d77462923238688a3e",
+  "task": {
+    "id": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "goal": "Update the install guide"
+  },
+  "snapshot": {
+    "content": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "data": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "config": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "tooling": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "id": "b57c9a8375ec215bec29b2ea7e96c0b7b5dffc36812812d8ccce77794a49d1ea"
+  },
+  "events": [
+    {
+      "sequence": 0,
+      "parent": null,
+      "stage": "edit",
+      "kind": "edit",
+      "capability": "edit.apply",
+      "status": "ok",
+      "inputHash": "add20f6f31426d465201fddebdd03871abb82ab9b4672434d1d7bc032333a6dd",
+      "result": "install.proof.json",
+      "file": "docs/guide/install.md",
+      "links": {
+        "patch": "2222222222222222222222222222222222222222222222222222222222222222",
+        "transaction": "3333333333333333333333333333333333333333333333333333333333333333",
+        "diff": "4444444444444444444444444444444444444444444444444444444444444444"
+      }
+    },
+    {
+      "sequence": 1,
+      "parent": 0,
+      "stage": "verify",
+      "kind": "verify",
+      "capability": "check.site",
+      "status": "ok",
+      "inputHash": "70474e2499280b8ddc47fe20b3e7076670a92c6e3c23eaafb17426c1e7866c57",
+      "result": "check.site.txt",
+      "file": "docs/guide/install.md"
+    },
+    {
+      "sequence": 2,
+      "parent": 1,
+      "stage": "verify",
+      "kind": "verify",
+      "capability": "test.install",
+      "status": "ok",
+      "inputHash": "379d533bb6d72b392695ca5a278bdb13b7ef26b089e4d2d726aafaa2d46e795f",
+      "result": "test.install.txt",
+      "file": "docs/guide/install.md"
+    },
+    {
+      "sequence": 3,
+      "parent": 2,
+      "stage": "decision",
+      "kind": "approval",
+      "capability": "publish.approve",
+      "status": "ok",
+      "inputHash": "a776466e9bdf025d33352d3a6d0f4e59f1cc122214141f058560323b46a1fe58",
+      "result": null,
+      "reason": "The install page builds and its tests pass.",
+      "policy": "policy.proof-required"
+    },
+    {
+      "sequence": 4,
+      "parent": 3,
+      "stage": "handoff",
+      "kind": "tool",
+      "capability": "publish.propose",
+      "status": "ok",
+      "inputHash": "569b7fe9672111dc70125d75a4c4ad9ba2d95f6a3f6d7d5467b1d11122d289b1",
+      "result": "publish.proposal.json",
+      "file": "docs/guide/install.md"
+    }
+  ],
+  "receipts": [
+    {
+      "id": "9ee166821ff58629bc90cef20b00140122ac3e3cd9254d9f83d51f6ea2c22009",
+      "kind": "proof",
+      "reference": "install.proof.json"
+    },
+    {
+      "id": "469271dd4d29979ebbe901734b13b0bff1aa288d964f1368950d83e05fa43233",
+      "kind": "verification",
+      "reference": "check.site.txt"
+    },
+    {
+      "id": "e06dee5c8d8dcf6e8a0dd0520b7964b194fa9e57ad8ab0c3ce9dffe59c52741d",
+      "kind": "verification",
+      "reference": "test.install.txt"
+    },
+    {
+      "id": "18964a3e010a965bbe3eac0ba5d510c948b5c9e1c1282eec49380f976d6dde9e",
+      "kind": "verification",
+      "reference": "publish.proposal.json"
+    }
+  ],
+  "nondeterministic": []
+}

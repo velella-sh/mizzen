@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "invalid-chain",
+      "kind": "chain",
+      "expectation": "invalid",
+      "fixture": "invalid-chain.json",
+      "codes": ["receipt-chain.missing"]
+    },
+    {
+      "id": "tampered-chain",
+      "kind": "chain",
+      "expectation": "tampered",
+      "fixture": "tampered-chain.json",
+      "codes": ["receipt-chain.check-id"]
+    },
+    {
+      "id": "valid-chain",
+      "kind": "chain",
+      "expectation": "valid",
+      "fixture": "chain.json"
+    },
+    {
+      "id": "version-mismatch",
+      "kind": "chain",
+      "expectation": "version-mismatch",
+      "fixture": "version-mismatch.json",
+      "codes": ["receipt-chain.version"]
+    }
+  ]
+}
