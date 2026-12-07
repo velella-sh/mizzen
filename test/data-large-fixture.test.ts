@@ -27,6 +27,21 @@ test("a different seed changes the data, and too few records is refused", () => 
   assert.throws(() => generate(2), /at least 3/);
 });
 
+// A fixture up to 10,000 records is under the default per-collection limits and writes no `limits` key, so those two
+// sizes stay byte-identical to what the benchmark has always measured. The 50,000-record fixture the streaming-scale
+// benchmark adds is over both defaults and names the two limits it raises, exactly as a real site that size would.
+test("the fixture raises a collection's limits only past the default record and byte limits", () => {
+  const configOf = (records: number): string => generate(records).find(([path]) => path === "mizzen.yml")![1];
+  assert.doesNotMatch(configOf(1000), /limits:/);
+  assert.doesNotMatch(configOf(10000), /limits:/);
+  const large = configOf(50000);
+  assert.equal([...large.matchAll(/^\s+limits:$/gm)].length, 2, "both record collections raise their limits");
+  for (const records of ["27473"]) assert.match(large, new RegExp(`records: ${records}`));
+  const bytes = [...large.matchAll(/bytes: (\d+)/g)].map((match) => Number(match[1]));
+  assert.equal(bytes.length, 2);
+  assert.ok(bytes.every((value) => value > 2 * 1024 * 1024), "each byte limit is over the 2 MB default");
+});
+
 test("written files are identical between two runs", () => {
   const parent = mkdtempSync(join(tmpdir(), "mizzen-data-large-"));
   try {

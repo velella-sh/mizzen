@@ -4,7 +4,7 @@ import type { FenceExampleResult } from "../contracts/code.ts";
 import type { SurfaceCoverage } from "../contracts/surface.ts";
 import { publicEvidenceOf } from "../data/evidence/public.ts";
 import type { EvidenceClaims } from "../data/evidence/validate.ts";
-import { localizeFields } from "../data/record-context.ts";
+import { localizeFields, recordById } from "../data/record-context.ts";
 import { publicFields } from "../data/public.ts";
 import { customToc } from "../model/toc.ts";
 
@@ -58,7 +58,7 @@ function isoDate(value: unknown): string | null {
 function recordOf(site: Site, page: Page): PageJsonRecord | undefined {
   const identity = page.record;
   if (identity === undefined) return undefined;
-  const record = site.collections[identity.collection]?.records.find((candidate) => candidate.id === identity.id);
+  const record = recordById(site.collections[identity.collection], identity.id);
   if (record === undefined) return undefined;
   const config = site.config.collections[identity.collection];
   const hidden = config?.evidence;

@@ -10,7 +10,7 @@ import type {
   Page,
   Site,
 } from "../contracts/index.ts";
-import { localizeFields } from "../data/record-context.ts";
+import { localizeFields, recordById } from "../data/record-context.ts";
 import { isPublicReference, publicFieldsOf } from "../data/public.ts";
 
 /** A filter with more distinct values than this is free text, not a facet. */
@@ -90,7 +90,7 @@ function recordOf(site: Site, page: Page): SearchableRecord | undefined {
   if (identity === undefined || identity.view !== undefined) return undefined;
   const collection = site.collections[identity.collection];
   if (collection === undefined) return undefined;
-  const record = collection.records.find((candidate) => candidate.id === identity.id);
+  const record = recordById(collection, identity.id);
   if (record === undefined) return undefined;
   return {
     page,

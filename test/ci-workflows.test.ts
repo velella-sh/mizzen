@@ -15,6 +15,7 @@ interface Job {
   readonly needs?: string[];
   readonly uses?: string;
   readonly with?: Record<string, unknown>;
+  readonly "timeout-minutes"?: number;
   readonly strategy?: { readonly matrix: { readonly shard: number[] } };
   readonly steps?: Step[];
 }
@@ -71,6 +72,13 @@ test("full benchmarks are scheduled, manual, and gate publishing at the exact re
   assert.deepEqual(Object.keys(bench.on).sort(), ["schedule", "workflow_call", "workflow_dispatch"]);
   assert.ok(bench.jobs.bench!.steps!.some((step) => step.run === "node scripts/bench-data.ts --check bench/budget.json > bench-data.json"));
   assert.equal(bench.jobs.bench!.steps![0]!.with!.ref, "${{ inputs.ref || github.sha }}");
+  // The 50,000-record case runs once, as its own longer job, and is skipped when a release calls the workflow.
+  const large = bench.jobs["bench-large"]!;
+  assert.ok(large.steps!.some((step) => step.run === "node scripts/bench-data.ts --records 50000 --cases cold --runs 1 --check bench/budget-large.json > bench-data-large.json"));
+  assert.match(large.if!, /schedule/);
+  assert.match(large.if!, /workflow_dispatch/);
+  assert.doesNotMatch(large.if!, /workflow_call/);
+  assert.ok(large["timeout-minutes"]! > bench.jobs.bench!["timeout-minutes"]!, "the 50,000 case gets a longer timeout");
   const release = workflow("release");
   assert.deepEqual(release.jobs.publish!.needs, ["verify", "performance"]);
   assert.equal(release.jobs.performance!.uses, "./.github/workflows/benchmark.yml");

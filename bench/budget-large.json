@@ -1,0 +1,17 @@
+{
+  "note": "The 50,000-record case `0210-streaming-scale` adds. It runs as its own scheduled job (`bench-large` in `.github/workflows/benchmark.yml`), one cold build at one run, because a full 50,000-page build does not fit beside the 1,000 and 10,000 runs of the nightly within its timeout. Memory is what this file gates and what the epic promises: `related.json` no longer keeps one entry per pair of pages, so peak memory grows with the record count by a bounded amount, not with the square of it. Five times the records of the 10,000 case peaks at about 2.9 GB locally against 10,000's 3.8-4.3 GB, so the 5,000-record build is well under the square. The budget is 4 GB, a margin over that for the slower shared runner. Raising it needs a note in the pull request that names the output whose memory grew.",
+  "method": "`node scripts/bench-data.ts --records 50000 --cases cold --runs 1 --check bench/budget-large.json` builds the generated 50,000-record site once in its own process and records that process's peak resident memory (maxRSS) and CPU time. A measurement equal to its budget passes, and any measurement over it makes the job exit 1. One run, not three: the case is about a ceiling in the gigabytes and a hidden superlinear cost, not about a median a shared runner could move.",
+  "margin": {
+    "cpuMs": 1.25,
+    "peakMb": 1.4
+  },
+  "budgets": {
+    "50000": {
+      "cold": {
+        "ms": 4200000,
+        "cpuMs": 3600000,
+        "peakMb": 4096
+      }
+    }
+  }
+}

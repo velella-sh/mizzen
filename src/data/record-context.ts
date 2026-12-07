@@ -244,6 +244,28 @@ interface CachedUrls {
  */
 const urlSets = new WeakMap<Readonly<Record<string, Collection>>, Map<string, CachedUrls>>();
 
+/**
+ * One id index per collection, kept for the lifetime of the collection object. A record page looks its source record up
+ * by id; a linear scan of a 25,000-record collection for every one of its pages is quadratic, so every page of a large
+ * collection pays for it. The index is built once per collection and keyed by the collection object, which the build
+ * rebuilds each run, so a result never outlives the data it describes. A later record with a duplicate id (already an
+ * error the loader reports) keeps the first, so a lookup returns the same record a `find` would.
+ */
+const idIndexes = new WeakMap<Collection, ReadonlyMap<string, DataRecord>>();
+
+/** The record of `collection` with `id`, found through a cached index rather than a scan of every record. */
+export function recordById(collection: Collection | undefined, id: string): DataRecord | undefined {
+  if (collection === undefined) return undefined;
+  let index = idIndexes.get(collection);
+  if (index === undefined) {
+    const built = new Map<string, DataRecord>();
+    for (const record of collection.records) if (!built.has(record.id)) built.set(record.id, record);
+    idIndexes.set(collection, built);
+    index = built;
+  }
+  return index.get(id);
+}
+
 function urlsOfCollection(
   collections: Readonly<Record<string, Collection>>,
   entry: CollectionConfig,
@@ -285,7 +307,7 @@ export function recordPropsOf(site: Site, page: { readonly record?: PageRecord; 
   const record = page.record;
   if (record === undefined) return undefined;
   const entry = site.collections[record.collection];
-  const source = entry?.records.find((candidate) => candidate.id === record.id);
+  const source = recordById(entry, record.id);
   if (entry === undefined || source === undefined) return undefined;
   const config = site.config.collections[record.collection];
   const localized = localizeFields(source.fields, page.lang, site.config.lang);

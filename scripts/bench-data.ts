@@ -19,6 +19,7 @@ import { fileURLToPath } from "node:url";
 import { write } from "../fixtures/data-large/generate.ts";
 import type { BuildTimings } from "../src/pipeline/build.ts";
 import { checkCorpus, corpusTable, type CorpusMeasurement } from "../src/runtime/corpus.ts";
+import { readDataBenchmarkBudget, readDataBenchmarkReport } from "../src/runtime/benchmark.ts";
 
 export const CASES = ["cold", "warm", "one-record", "search"] as const;
 export type CaseName = (typeof CASES)[number];
@@ -141,6 +142,34 @@ export function missingSummary(missing: readonly MissingMeasurement[]): string {
   if (missing.length === 0) return "";
   return `Missing measurements: ${missing.map((entry) => `${entry.records}/${entry.case}`).join(", ")}.\n`;
 }
+
+/**
+ * Reads a saved report through the public contract, so a document with a field the contract does not name, or a value
+ * of the wrong kind, is refused with its path instead of being scored. A refused report stops the run with exit 2, the
+ * same code an unreadable argument uses, because there is nothing to check.
+ */
+export function checkedReport(value: unknown, source: string): BenchReport {
+  const read = readDataBenchmarkReport(value);
+  if (read.report === undefined) {
+    for (const problem of read.problems) console.error(`${source}${problem.path}: ${problem.message}`);
+    throw new ReportRefused(`${source} is not a version-1 benchmark report (${read.problems.length} problem${read.problems.length === 1 ? "" : "s"}).`);
+  }
+  return read.report as BenchReport;
+}
+
+/** Reads a budget file through the public contract, refusing an unknown key or a value of the wrong kind. */
+export function checkedBudget(value: unknown, source: string): BudgetFile {
+  const read = readDataBenchmarkBudget(value);
+  if (read.budget === undefined) {
+    for (const problem of read.problems) console.error(`${source}${problem.path}: ${problem.message}`);
+    throw new ReportRefused(`${source} is not a version-1 benchmark budget (${read.problems.length} problem${read.problems.length === 1 ? "" : "s"}).`);
+  }
+  return read.budget as BudgetFile;
+}
+
+/** A saved document the contract refused; the CLI prints its problems and exits 2. */
+export class ReportRefused extends Error {}
+
 /** The rows as a Markdown table, for the CI job summary. */
 export function budgetTable(rows: readonly BudgetRow[]): string {
   const lines = ["| Records | Case | Metric | Measured | Budget | |", "| ---: | --- | --- | ---: | ---: | --- |"];
@@ -333,7 +362,8 @@ export function profile(options: { records: number; theme: string; dir: string }
   }
 }
 
-export function bench(options: { records: readonly number[]; runs: number; theme: string }): BenchReport {
+export function bench(options: { records: readonly number[]; runs: number; theme: string; cases?: readonly CaseName[] }): BenchReport {
+  const cases = options.cases ?? [...CASES];
   const measurements: Measurement[] = [];
   const parent = mkdtempSync(join(tmpdir(), "mizzen-bench-data-"));
   try {
@@ -369,17 +399,22 @@ export function bench(options: { records: readonly number[]; runs: number; theme
               }),
         });
       };
-      const cold = Array.from({ length: options.runs }, () => runChild({ ...base, cache: false }));
-      summarize("cold", cold);
-      runChild({ ...base, cache: true }); // fills the cache; not measured
-      const warm = Array.from({ length: options.runs }, () => runChild({ ...base, cache: true }));
-      summarize("warm", warm);
-      const one = Array.from({ length: options.runs }, (_, i) => {
-        editOneRecord(root, records, i + 1);
-        return runChild({ ...base, cache: true });
-      });
-      summarize("one-record", one);
-      summarize("search", Array.from({ length: options.runs }, () => runChild({ ...base, cache: false, search: true })));
+      const cold = cases.includes("cold") || cases.includes("warm") || cases.includes("one-record")
+        ? Array.from({ length: options.runs }, () => runChild({ ...base, cache: false }))
+        : [];
+      if (cases.includes("cold")) summarize("cold", cold);
+      if (cases.includes("warm") || cases.includes("one-record")) {
+        runChild({ ...base, cache: true }); // fills the cache; not measured
+        if (cases.includes("warm")) summarize("warm", Array.from({ length: options.runs }, () => runChild({ ...base, cache: true })));
+      }
+      if (cases.includes("one-record")) {
+        const one = Array.from({ length: options.runs }, (_, i) => {
+          editOneRecord(root, records, i + 1);
+          return runChild({ ...base, cache: true });
+        });
+        summarize("one-record", one);
+      }
+      if (cases.includes("search")) summarize("search", Array.from({ length: options.runs }, () => runChild({ ...base, cache: false, search: true })));
       rmSync(join(parent, `site-${records}`), { recursive: true, force: true });
     }
   } finally {
@@ -400,6 +435,16 @@ if (process.argv[1] && fileURLToPath(new URL(`file://${process.argv[1]}`)) === S
   } else {
     const records = (named.get("records") ?? "1000,10000").split(",").map(Number);
     const runs = Number(named.get("runs") ?? "3");
+    const casesFlag = named.get("cases");
+    const cases = casesFlag === undefined ? undefined : (casesFlag.split(",").map((name) => name.trim()) as CaseName[]);
+    if (cases !== undefined) {
+      for (const name of cases) {
+        if (!CASES.includes(name)) {
+          console.error(`--cases: "${name}" is not one of ${CASES.join(", ")}.`);
+          process.exit(2);
+        }
+      }
+    }
     const theme = fileURLToPath(new URL(named.get("theme") ?? "../../lateen", import.meta.url));
     mkdirSync(tmpdir(), { recursive: true });
     const profileDir = named.get("profile");
@@ -410,11 +455,24 @@ if (process.argv[1] && fileURLToPath(new URL(`file://${process.argv[1]}`)) === S
       process.exit(0);
     }
     const saved = named.get("report");
-    const report = saved === undefined ? bench({ records, runs, theme }) : (JSON.parse(readFileSync(saved, "utf8")) as BenchReport);
+    const report = (() => {
+      try {
+        return saved === undefined ? bench({ records, runs, theme, ...(cases === undefined ? {} : { cases }) }) : checkedReport(JSON.parse(readFileSync(saved, "utf8")), saved);
+      } catch (error) {
+        if (error instanceof ReportRefused) process.exit(2);
+        throw error;
+      }
+    })();
     console.log(JSON.stringify(report, null, 2));
     const budgetPath = named.get("check");
     if (budgetPath !== undefined) {
-      const budgets = JSON.parse(readFileSync(budgetPath, "utf8")) as BudgetFile;
+      let budgets: BudgetFile;
+      try {
+        budgets = checkedBudget(JSON.parse(readFileSync(budgetPath, "utf8")), budgetPath);
+      } catch (error) {
+        if (error instanceof ReportRefused) process.exit(2);
+        throw error;
+      }
       const rows = checkBudget(report, budgets);
       const missing = missingMeasurements(report, budgets);
       const table = `${missingSummary(missing)}${budgetTable(rows)}`;

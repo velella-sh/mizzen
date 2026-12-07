@@ -1,0 +1,18 @@
+{
+  "node": "v24.22.3",
+  "platform": "linux",
+  "arch": "x64",
+  "runs": 3,
+  "measurements": [
+    {
+      "records": 10000,
+      "case": "cold",
+      "ms": 44054,
+      "peakMb": 3825,
+      "renderedPages": 10101,
+      "cachedPages": 0,
+      "indexKb": 0,
+      "wallclock": 1
+    }
+  ]
+}

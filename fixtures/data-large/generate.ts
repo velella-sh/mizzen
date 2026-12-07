@@ -47,6 +47,29 @@ export function sizes(records: number): Sizes {
   return { regions, components, releases: rest - components };
 }
 
+/** The default per-collection record limit (`src/data/limits.ts`), repeated so the fixture can scale past it. */
+const DEFAULT_RECORD_LIMIT = 10_000;
+/** The default per-collection source-size limit in bytes (`src/data/limits.ts`), repeated the same way. */
+const DEFAULT_BYTE_LIMIT = 2 * 1024 * 1024;
+
+/**
+ * The `limits` block a collection needs so a fixture larger than the defaults still reads: the record count and source
+ * size with a small margin, or an empty string while the defaults already cover it. A 10,000-record fixture is under
+ * both defaults and so writes no `limits` key; the 50,000-record fixture the benchmark adds is over them and names the
+ * two limits it raises, which is exactly how a real site at that size would.
+ */
+function limitsFor(count: number, bytes: number): string {
+  if (count <= DEFAULT_RECORD_LIMIT && bytes <= DEFAULT_BYTE_LIMIT) return "";
+  const recordLimit = Math.max(DEFAULT_RECORD_LIMIT, Math.ceil(count * 1.1));
+  const byteLimit = Math.max(DEFAULT_BYTE_LIMIT, bytes);
+  return `\n    limits:\n      records: ${recordLimit}\n      bytes: ${byteLimit}`;
+}
+
+/** UTF-8 byte length of a generated text, so a limit is the bytes the file will have on disk. */
+function byteLength(text: string): number {
+  return Buffer.byteLength(text);
+}
+
 /** Every generated file as `[relative path, contents]`, sorted by path. */
 export function generate(records: number, seed: number = SEED): Array<[string, string]> {
   if (!Number.isInteger(records) || records < 3) throw new Error(`records must be an integer of at least 3, got ${records}`);
@@ -68,7 +91,8 @@ export function generate(records: number, seed: number = SEED): Array<[string, s
       `- slug: ${slug}\n  name: ${word} ${i + 1}\n  summary: |\n    A **${word}** ${pick(VERBS)} one thing. Variant ${Math.floor(random() * 1000)}.\n\n    - Use it ${pick(VERBS)}.\n  status: ${pick(STATUSES)}\n  released: ${day(Math.floor(random() * 700))}\n  region: ${pick(regionIds)}`,
     );
   }
-  files.push(["_data/components.yml", `${components.join("\n")}\n`]);
+  const componentText = `${components.join("\n")}\n`;
+  files.push(["_data/components.yml", componentText]);
 
   const releases: Record<string, unknown> = {};
   for (let i = 0; i < n.releases; i++) {
@@ -80,7 +104,8 @@ export function generate(records: number, seed: number = SEED): Array<[string, s
       component: pick(componentIds),
     };
   }
-  files.push(["_data/releases.json", `${JSON.stringify(releases, null, 2)}\n`]);
+  const releaseText = `${JSON.stringify(releases, null, 2)}\n`;
+  files.push(["_data/releases.json", releaseText]);
 
   files.push([
     "mizzen.yml",
@@ -99,14 +124,14 @@ collections:
     template: _templates/components.md
     permalink: /components/{slug}/
     markdown: [summary]
-    dates: [released]
+    dates: [released]${limitsFor(n.components, byteLength(componentText))}
     references:
       region: regions
   releases:
     source: _data/releases.json
     template: _templates/releases.md
     permalink: /releases/{id}/
-    dates: [date]
+    dates: [date]${limitsFor(n.releases, byteLength(releaseText))}
     references:
       component: components
 feeds:

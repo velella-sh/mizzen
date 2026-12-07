@@ -217,6 +217,55 @@ test("only the five highest scores are kept, ordered by score then URL", async (
   );
 });
 
+// The previous implementation kept every pair's score and sorted each page's whole list before slicing the top five.
+// The current one keeps only a bounded, ordered list per page, inserting each qualifying pair and dropping the rest.
+// These cases exercise the paths that change: a capped list, a pair that ranks below it, and ties at the cap.
+test("a page related to more than five others keeps the five highest by score, then URL", async () => {
+  // `/hub/` links nine shared pages. `/n{index}/` links the first `index` of them, so it shares `index` links with
+  // `/hub/` and scores `2 × index`: the later the target, the higher the score, and the top five are `/n5/`…`/n9/`.
+  const shared = Array.from({ length: 9 }, (_, index) => `/shared/${index}/`);
+  const hub = page("/hub/", { markdown: shared.map((url) => `[x](${url})`).join("\n") });
+  const candidates = shared.map((_, index) =>
+    page(`/n${index + 1}/`, { markdown: shared.slice(0, index).map((url) => `[x](${url})`).join("\n") }),
+  );
+
+  const relatedToHub = await relatedOf(site([hub, ...candidates]), "/hub/");
+  assert.deepEqual(
+    relatedToHub.map((entry) => entry.url),
+    ["/n9/", "/n8/", "/n7/", "/n6/", "/n5/"],
+    "the five highest scores are kept",
+  );
+  assert.deepEqual(
+    relatedToHub.map((entry) => entry.score),
+    [16, 14, 12, 10, 8],
+  );
+});
+
+test("a later pair that only ties the cap is dropped, and one that beats it enters", async () => {
+  // `/p/` links `/s1/`…`/s4/`, so every `/t/` that links all four scores 4. Six such ties fill and overrun the cap.
+  // `/t7/` links five of them and scores 10, so it enters and the sixth tie is dropped; `/t8/` scores 2 and does not.
+  const sharedLinks = ["/s1/", "/s2/", "/s3/", "/s4/", "/s5/"];
+  const p = page("/p/", { markdown: sharedLinks.map((url) => `[x](${url})`).join("\n") });
+  const tied = Array.from({ length: 6 }, (_, index) =>
+    page(`/t${index + 1}/`, { markdown: sharedLinks.slice(0, 4).map((url) => `[x](${url})`).join("\n") }),
+  );
+  const strong = page("/t7/", { markdown: sharedLinks.map((url) => `[x](${url})`).join("\n") });
+  const weak = page("/t8/", { markdown: "[x](/s1/)" });
+
+  const relatedToP = await relatedOf(site([p, ...tied, strong, weak]), "/p/");
+  assert.deepEqual(
+    relatedToP.map((entry) => [entry.url, entry.score]),
+    [
+      ["/t7/", 10],
+      ["/t1/", 8],
+      ["/t2/", 8],
+      ["/t3/", 8],
+      ["/t4/", 8],
+    ],
+    "the strong pair enters, the sixth tie and the weak pair stay out",
+  );
+});
+
 test("ties break by URL, pages come out by URL, and input order changes nothing", async () => {
   const pages = [
     page("/c/", { markdown: "[shared](/shared/)" }),

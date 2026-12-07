@@ -7,6 +7,7 @@
  * field of one record.
  */
 import type { Collection, CollectionConfig, Diagnostic, SourcePos } from "../contracts/index.ts";
+import { recordById } from "./record-context.ts";
 
 /** What a data directive reads. */
 export interface DataDirectiveContext {
@@ -86,7 +87,7 @@ export function resolveDataPath(
 
   const [collectionName, id, ...rest] = segments;
   const collection = collectionName === undefined ? undefined : ctx.collections[collectionName];
-  const record = collection?.records.find((entry) => entry.id === id);
+  const record = id === undefined ? undefined : recordById(collection, id);
   if (record === undefined || rest.length === 0) return { found: false };
   let value: unknown = record.fields;
   for (const segment of rest) {

@@ -50,3 +50,4 @@ Every exported type has a doc comment. Types are `readonly` throughout: a stage 
 | `readthedocs.ts` | `ReadTheDocsConfiguration`, `ReadTheDocsSetting`, `ReadTheDocsTool` (the parsed host configuration and its positioned report) |
 | `hugo.ts` | `HugoConfiguration`, `HugoSetting`, `HugoTaxonomy`, `HugoPage`, `HugoShortcode` (the parsed site configuration and one converted page) |
 | `docsify.ts` | `DocsifyConfiguration`, `DocsifySetting`, `DocsifyPlugin`, `DocsifyAlias` (the parsed shell configuration and its positioned report) |
+| `benchmark.ts` | `DataBenchmarkReport`, `DataBenchmarkMeasurement`, `DataBenchmarkBudget`, `DataBenchmarkProblem` (the data benchmark's report and budget and their readers) |
