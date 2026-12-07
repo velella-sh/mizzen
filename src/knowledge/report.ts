@@ -18,6 +18,7 @@ import type {
   KnowledgeSubject,
 } from "../contracts/knowledge.ts";
 import { sha256, canonicalJson } from "../data/lock.ts";
+import { recordById } from "../data/record-context.ts";
 import { publicDeclarationOf } from "./public.ts";
 import { reviewOf } from "./parse.ts";
 import { formatSpan } from "../source/spans.ts";
@@ -52,7 +53,7 @@ export function evidenceOfSubject(site: Site, subject: KnowledgeSubject): string
   const at = subject.id.indexOf("/");
   if (at < 0) return undefined;
   const collection = site.collections[subject.id.slice(0, at)];
-  const record = collection?.records.find((candidate) => candidate.id === subject.id.slice(at + 1));
+  const record = recordById(collection, subject.id.slice(at + 1));
   return record === undefined ? undefined : sha256(canonicalJson(record.fields));
 }
 

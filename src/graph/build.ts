@@ -31,6 +31,7 @@ import type {
 import type { TransformStepConfig } from "../contracts/config.ts";
 import { sha256 } from "../data/lock.ts";
 import { publicEvidenceOf } from "../data/evidence/public.ts";
+import { recordById } from "../data/record-context.ts";
 
 /** The contract version this builder writes. */
 export const GRAPH_FORMAT = 1 as const;
@@ -369,7 +370,7 @@ function pageUnit(input: GraphInput, page: Page, index: { links: number; codeRef
 
   if (page.record !== undefined) {
     const collection = input.site.collections[page.record.collection];
-    const record = collection?.records.find((candidate) => candidate.id === page.record!.id);
+    const record = recordById(collection, page.record.id);
     if (record !== undefined) {
       const recordId = recordNodeId(page.record.collection, page.record.id);
       addEdge(edges, { from: pageId, to: recordId, kind: "renders", pos: page.source, unit });

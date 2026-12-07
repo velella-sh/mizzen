@@ -16,7 +16,7 @@ import { buildChangelogPages } from "../data/changes/preset.ts";
 import { applyDataDirectives } from "../data/directives.ts";
 import { buildRecordPages, aliasUrlsOf } from "../data/pages.ts";
 import { buildListPages, keyPositionOf } from "../data/lists.ts";
-import { localizeFields, prefixOfLang } from "../data/record-context.ts";
+import { localizeFields, prefixOfLang, recordById } from "../data/record-context.ts";
 import { publicFields } from "../data/public.ts";
 import { planUrls, readUrlsLock, urlKey, type PublishedUrl, type UrlsPlan } from "../data/urls-lock.ts";
 import { loadTemplates } from "../data/template.ts";
@@ -867,7 +867,7 @@ export async function buildModel(root: string, options: BuildModelOptions = {}):
   const aliasDiagnostics: Diagnostic[] = [];
   for (const [key, page] of preferred) {
     const record = page.record!;
-    const source = allCollections[record.collection]?.records.find((candidate) => candidate.id === record.id);
+    const source = recordById(allCollections[record.collection], record.id);
     const entry = config.collections[record.collection];
     if (source === undefined || entry === undefined) continue;
     published.push({ collection: record.collection, id: record.id, url: page.url, position: source.position });
@@ -966,9 +966,7 @@ export async function buildModel(root: string, options: BuildModelOptions = {}):
   for (const page of visiblePages) {
     // A view is another rendering of a record, not another entry in a collection's navigation list.
     if (page.record === undefined || page.record.view !== undefined) continue;
-    const record = allCollections[page.record.collection]?.records.find(
-      (candidate) => candidate.id === page.record?.id,
-    );
+    const record = recordById(allCollections[page.record.collection], page.record.id);
     const byCollection = collections[page.lang] ?? {};
     const list = byCollection[page.record.collection] ?? [];
     list.push({

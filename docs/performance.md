@@ -170,8 +170,11 @@ The budgets are what the `data benchmark` CI job enforces; the measurements are 
 
 Read the one-record rows for work, not for time: a one-record edit renders one page and reuses the rest, but it still
 builds the site model and every output that reads all pages, and writes the whole output into the cache, so at these
-sizes it is not faster than a cold build. Memory grows with the record count (about 0.4 MB per record at 10,000), which
-is the cost still to bring down.
+sizes it is not faster than a cold build. Memory used to grow with the square of the page count, because the `related`
+output kept a score for every pair of pages; it now keeps only each page's five highest relations, so peak memory grows
+with the record count by a bounded amount per record and a 50,000-record build stays within a few gigabytes. The
+`bench-large` job builds that 50,000-record fixture once and gates its peak memory; see
+[streaming-scale](verified-change/streaming-scale.md).
 
 ## Limits
 

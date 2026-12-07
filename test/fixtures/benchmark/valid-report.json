@@ -1,0 +1,73 @@
+{
+  "node": "v24.22.3",
+  "platform": "linux",
+  "arch": "x64",
+  "cpu": "AMD EPYC 9V74 80-Core Processor",
+  "theme": "0.2.6",
+  "runs": 3,
+  "measurements": [
+    {
+      "records": 1000,
+      "case": "cold",
+      "ms": 3305,
+      "cpuMs": 11800,
+      "userMs": 10900,
+      "systemMs": 900,
+      "peakMb": 442,
+      "renderedPages": 1011,
+      "cachedPages": 0,
+      "indexKb": 0,
+      "timings": { "dataMs": 2400, "renderMs": 700, "outputsMs": 150, "writeMs": 55 }
+    },
+    {
+      "records": 1000,
+      "case": "warm",
+      "ms": 777,
+      "cpuMs": 2900,
+      "userMs": 2500,
+      "systemMs": 400,
+      "peakMb": 303,
+      "renderedPages": 0,
+      "cachedPages": 0,
+      "indexKb": 0
+    },
+    {
+      "records": 1000,
+      "case": "one-record",
+      "ms": 4234,
+      "cpuMs": 15000,
+      "userMs": 14000,
+      "systemMs": 1000,
+      "peakMb": 570,
+      "renderedPages": 1,
+      "cachedPages": 0,
+      "indexKb": 0,
+      "timings": { "dataMs": 3000, "renderMs": 900, "outputsMs": 250, "writeMs": 84 }
+    },
+    {
+      "records": 1000,
+      "case": "search",
+      "ms": 130,
+      "cpuMs": 600,
+      "userMs": 500,
+      "systemMs": 100,
+      "peakMb": 196,
+      "renderedPages": 0,
+      "cachedPages": 0,
+      "indexKb": 1200
+    },
+    {
+      "records": 10000,
+      "case": "cold",
+      "ms": 44054,
+      "cpuMs": 240000,
+      "userMs": 220000,
+      "systemMs": 20000,
+      "peakMb": 3825,
+      "renderedPages": 10101,
+      "cachedPages": 0,
+      "indexKb": 0,
+      "timings": { "dataMs": 20000, "renderMs": 18000, "outputsMs": 5000, "writeMs": 1054 }
+    }
+  ]
+}

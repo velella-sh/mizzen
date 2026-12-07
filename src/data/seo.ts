@@ -6,7 +6,7 @@
  */
 import type { CollectionSeoConfig } from "../contracts/config.ts";
 import type { Page, RecordProps, Site } from "../contracts/index.ts";
-import { isLocalized, recordPropsOf } from "./record-context.ts";
+import { isLocalized, recordById, recordPropsOf } from "./record-context.ts";
 
 /** The `seo` settings of the collection a record or list page belongs to; `undefined` for any other page. */
 export function seoConfigOf(site: Site, page: Page): CollectionSeoConfig | undefined {
@@ -52,7 +52,7 @@ export function isNoindex(site: Site, page: Page): boolean {
 export function isFallbackCopy(site: Site, page: Pick<Page, "record" | "lang">): boolean {
   const record = page.record;
   if (record === undefined || page.lang === site.config.lang) return false;
-  const source = site.collections[record.collection]?.records.find((candidate) => candidate.id === record.id);
+  const source = recordById(site.collections[record.collection], record.id);
   if (source === undefined) return false;
   const localized = Object.values(source.fields).filter((value) => isLocalized(value, page.lang, site.config.lang));
   return localized.length > 0 && record.fallbacks.length >= localized.length;

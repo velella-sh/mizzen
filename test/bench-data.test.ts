@@ -95,6 +95,42 @@ test("the committed budget file covers every case of 1,000 and 10,000 records", 
       assert.ok(file.budgets[records][name].ms > 0 && file.budgets[records][name].peakMb > 0, `${records}/${name}`);
     }
   }
+
+  // The 50,000-record case has its own budget: one cold build at one run, gated on memory.
+  const large = JSON.parse(readFileSync(fileURLToPath(new URL("../bench/budget-large.json", import.meta.url)), "utf8"));
+  assert.deepEqual(Object.keys(large.budgets), ["50000"]);
+  assert.deepEqual(Object.keys(large.budgets["50000"]), ["cold"]);
+  assert.ok(large.budgets["50000"].cold.peakMb > 0 && large.budgets["50000"].cold.cpuMs > 0);
+});
+
+test("--cases runs only the named cases, so the 50,000-record job can run a cold build alone", () => {
+  const run = spawnSync(process.execPath, ["--no-warnings", script, "--records", "30", "--runs", "1", "--cases", "cold"], { encoding: "utf8", timeout: 240_000 });
+  assert.equal(run.status, 0, run.stderr);
+  const report = JSON.parse(run.stdout);
+  assert.deepEqual(report.measurements.map((m: { case: string }) => m.case), ["cold"]);
+  assert.equal(report.measurements[0].records, 30);
+});
+
+test("an unknown --cases name is refused with exit 2 instead of measuring nothing", () => {
+  const run = spawnSync(process.execPath, ["--no-warnings", script, "--records", "30", "--runs", "1", "--cases", "lukewarm"], { encoding: "utf8" });
+  assert.equal(run.status, 2, run.stderr);
+  assert.match(run.stderr, /lukewarm/);
+});
+
+test("a saved report with a key the contract does not name is refused with exit 2", async () => {
+  const { mkdtempSync, readFileSync, rmSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const folder = mkdtempSync(join(tmpdir(), "bench-refuse-"));
+  try {
+    const report = JSON.parse(readFileSync(fileURLToPath(new URL("./fixtures/benchmark/unknown-key-report.json", import.meta.url)), "utf8"));
+    const file = join(folder, "report.json");
+    writeFileSync(file, JSON.stringify(report));
+    const run = spawnSync(process.execPath, ["--no-warnings", script, "--report", file], { encoding: "utf8" });
+    assert.equal(run.status, 2, run.stderr);
+    assert.match(run.stderr, /wallclock/);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
 });
 
 const slow = (report: BenchReport, factor: number): BenchReport => ({

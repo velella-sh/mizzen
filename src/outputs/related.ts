@@ -34,6 +34,14 @@ const HEADING_WEIGHT = 1;
 /** Most related pages kept per page. */
 const MAX_RELATED = 5;
 
+/**
+ * How many page profiles {@link relatedPages} parses at once. A profile parses the page's Markdown to read its links;
+ * parsing in chunks lets one chunk's parse trees be dropped before the next is read, so the parsed trees of the whole
+ * site are never alive together. The chunk bounds that parse scratch, and each page's bounded relation list bounds the
+ * result, so peak memory does not grow with the square of the page count.
+ */
+const PAGE_CHUNK = 256;
+
 /** The file the map lands at, relative to the output folder. */
 const FILE = "related.json";
 
@@ -205,39 +213,70 @@ function shared(a: ReadonlySet<string>, b: ReadonlySet<string>): number {
   return count;
 }
 
+/** True when a relation with `score` to `url` ranks after the one `kept` holds at `index`. */
+function rankedAfter(kept: readonly RelatedEntry[], index: number, url: string, score: number): boolean {
+  const other = kept[index]!;
+  return score !== other.score ? score < other.score : url > other.url;
+}
+
+/**
+ * Keeps the best {@link MAX_RELATED} relations of a page among `kept`, a list already in rank order. The list never
+ * grows past the cap, so a page's relations cost a bounded amount however many pages it shares a key with: a pair that
+ * cannot enter the list allocates nothing. Ties order by URL, so the same model always keeps the same five.
+ */
+function keepBest(kept: RelatedEntry[], url: string, score: number, sharedLinks: number, sharedHeadings: number): void {
+  if (kept.length === MAX_RELATED && rankedAfter(kept, kept.length - 1, url, score)) return;
+  let low = 0;
+  let high = kept.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    // An entry the new relation ranks before (kept[middle] is after it) moves the window left; one it ranks after
+    // moves it right. The first position where the new relation does not rank after the entry is its place.
+    if (rankedAfter(kept, middle, url, score)) low = middle + 1;
+    else high = middle;
+  }
+  kept.splice(low, 0, { url, score, sharedLinks, sharedHeadings });
+  if (kept.length > MAX_RELATED) kept.pop();
+}
+
 /**
  * The related pages of every doc page: up to {@link MAX_RELATED}, highest score first, ties by URL. The score is
  * `2 × shared internal links + 1 × shared headings`; a page with no shared link or heading with another is related to
  * nothing. App and asset pages are left out, since they are programs and files rather than documents.
  *
- * Every page's link and heading sets are built once and reused for every pair, so the work is one parse per page and
- * one set intersection per pair rather than a parse per comparison. Pages come back sorted by URL, so the same model
- * gives the same result whatever order it held.
+ * A page's link and heading sets are built once, in chunks of {@link PAGE_CHUNK} pages, and reused for every pair, so
+ * the work is one parse per page and one set intersection per pair rather than a parse per comparison. Each page keeps
+ * only its best {@link MAX_RELATED} relations as it goes ({@link keepBest}), so the map of found relations stays linear
+ * in the page count however many pairs score: the retained entries are what the file holds, and no pair is stored just
+ * to be dropped. Pages come back sorted by URL, so the same model gives the same result whatever order it held.
  */
 export async function relatedPages(site: Site): Promise<readonly RelatedPage[]> {
   const base = site.config.base;
   const pages = site.pages.filter((page) => page.kind === "doc").sort((a, b) => byCodePoint(a.url, b.url));
-  const profiles: Profile[] = [];
-  for (const page of pages) profiles.push(await profileOf(page, base));
+
+  // One chunk of profiles is parsed at a time and dropped before the next, so the parsed trees of the whole site are
+  // never alive together: the chunk bounds the parse scratch, and the retained entries bound the result.
+  const profiles: Profile[] = new Array<Profile>(pages.length);
+  for (let start = 0; start < pages.length; start += PAGE_CHUNK) {
+    const chunk = await Promise.all(pages.slice(start, start + PAGE_CHUNK).map((page) => profileOf(page, base)));
+    for (const [offset, profile] of chunk.entries()) profiles[start + offset] = profile;
+  }
 
   const found = pages.map(() => [] as RelatedEntry[]);
   for (let i = 0; i < pages.length; i += 1) {
+    const left = profiles[i]!;
     for (let j = i + 1; j < pages.length; j += 1) {
-      const left = profiles[i]!;
       const right = profiles[j]!;
       const sharedLinks = shared(left.links, right.links);
       const sharedHeadings = shared(left.headings, right.headings);
       const score = sharedLinks * LINK_WEIGHT + sharedHeadings * HEADING_WEIGHT;
       if (score === 0) continue;
-      found[i]!.push({ url: pages[j]!.url, score, sharedLinks, sharedHeadings });
-      found[j]!.push({ url: pages[i]!.url, score, sharedLinks, sharedHeadings });
+      keepBest(found[i]!, pages[j]!.url, score, sharedLinks, sharedHeadings);
+      keepBest(found[j]!, pages[i]!.url, score, sharedLinks, sharedHeadings);
     }
   }
 
-  return pages.map((page, index) => ({
-    url: page.url,
-    related: found[index]!.sort((a, b) => b.score - a.score || byCodePoint(a.url, b.url)).slice(0, MAX_RELATED),
-  }));
+  return pages.map((page, index) => ({ url: page.url, related: found[index]! }));
 }
 
 /**
