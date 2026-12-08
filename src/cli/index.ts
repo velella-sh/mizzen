@@ -10,6 +10,7 @@ import { version } from "../index.ts";
 import { build } from "../pipeline/build.ts";
 import { INVALIDATION_PLAN_PATH, serializeInvalidationPlan } from "../pipeline/invalidation.ts";
 import { BUILD_STAGES_PATH, serializeBuildStageReport } from "../pipeline/stages.ts";
+import { CONTENT_MANIFEST_PATH, serializeContentManifest } from "../pipeline/contents.ts";
 import { formatJson, formatSarif, formatText } from "../pipeline/diagnostics.ts";
 import { DEFAULT_DEV_HOST, DEFAULT_DEV_OUT, DEFAULT_DEV_PORT, dev } from "./dev.ts";
 import { doctor } from "./doctor.ts";
@@ -3019,6 +3020,8 @@ export async function main(args: readonly string[], io: Io = {}): Promise<number
           await mkdir(join(root, ".mizzen"), { recursive: true });
           await writeFile(join(root, BUILD_STAGES_PATH), serializeBuildStageReport(result.stages));
         }
+        await mkdir(join(root, ".mizzen"), { recursive: true });
+        await writeFile(join(root, CONTENT_MANIFEST_PATH), serializeContentManifest(result.contents));
       }
       if (result.diagnostics.length > 0) printDiagnostics(result.diagnostics, "text", log);
       return result.diagnostics.some((d) => d.severity === "error") ? 1 : 0;

@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "files": [
+    {
+      "path": ".mizzen/manifest.json",
+      "sha256": "0aa8c1f7e5f7c6b4f34b1cbb1e2f9d2a0e2c3b3f63a8b8b7c6a5d4e3f2a1b0c9",
+      "bytes": 241
+    },
+    {
+      "path": "assets/app.js",
+      "sha256": "1b2c3d4e5f60718293a4b5c6d7e8f90112233445566778899aabbccddeeff001",
+      "bytes": 16
+    },
+    {
+      "path": "guide/index.html",
+      "sha256": "2c3d4e5f60718293a4b5c6d7e8f90112233445566778899aabbccddeeff00112",
+      "bytes": 148
+    },
+    {
+      "path": "index.html",
+      "sha256": "3d4e5f60718293a4b5c6d7e8f90112233445566778899aabbccddeeff0011223",
+      "bytes": 132
+    }
+  ],
+  "store": {
+    "blobs": 4,
+    "stored": 0,
+    "reused": 4,
+    "linked": 4,
+    "copied": 0
+  }
+}

@@ -26,7 +26,7 @@ import { loadRegistry } from "../render/registry.ts";
 import { resolveThemeSocial } from "../render/theme-social.ts";
 import { copyAssets } from "./assets.ts";
 import { buildIslandModules, islandUrl } from "../render/islands.ts";
-import { cacheKey, cacheRootOf, includedSnippets, renderSettingsKey, restoreCache, writeCache } from "./cache.ts";
+import { cacheKey, cacheRootOf, includedSnippets, renderSettingsKey, restoreCache, writeCache, type CacheEntryFile } from "./cache.ts";
 import { createDiagnostics, diagnosticsReport, sortDiagnostics, type Diagnostics } from "./diagnostics.ts";
 import { stalePageStates } from "../stale/diagnostics.ts";
 import { applyVersionRouting } from "../versions/apply.ts";
@@ -40,6 +40,9 @@ import { createRenderPool, renderOnePage, type RenderPool } from "./parallel.ts"
 import { buildPageTools, TOOL_ISLANDS_KEY } from "../tools/props.ts";
 import { placeholderDiagnostics } from "./placeholder-diagnostic.ts";
 import { buildStageReport, themeDigest, type BuildStageFacts } from "./stages.ts";
+import { contentManifestOf } from "./contents.ts";
+import type { ContentManifest } from "../contracts/content-manifest.ts";
+import { CONTENT_MANIFEST_VERSION } from "../contracts/version.ts";
 
 /** Options of {@link build}. */
 export interface BuildOptions {
@@ -135,6 +138,12 @@ export interface BuildResult {
   readonly out: string;
   /** Every file written, relative to `out`, sorted by path. */
   readonly files: readonly string[];
+  /**
+   * The content manifest of the files this build wrote: each file's path, the SHA-256 of its bytes, and its size, plus
+   * what the run did with the content-addressed store. `files` is content only, so two builds of the same input agree on
+   * `contents.files`; `contents.store` counts what one run wrote, reused, linked, and copied.
+   */
+  readonly contents: ContentManifest;
   /** Every finding of the build, sorted. The site is written even when there are errors; the caller decides whether to fail. */
   readonly diagnostics: readonly Diagnostic[];
   /** Doc pages the build rendered, rather than read from the per-page render cache. */
@@ -475,7 +484,13 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
                 }),
               }
             : {};
-          return { out, files: hit.files, diagnostics: [...hit.diagnostics], renderedPages: 0, cachedPages: 0, ...empty };
+          // The entry recorded each file's blob and size, so a hit needs no second read to describe its content.
+          const contents: ContentManifest = {
+            version: CONTENT_MANIFEST_VERSION,
+            files: hit.contents.map((file) => ({ path: file.path, sha256: file.sha256, bytes: file.bytes })).sort((a, b) => byCodePoint(a.path, b.path)),
+            store: hit.store,
+          };
+          return { out, files: hit.files, contents, diagnostics: [...hit.diagnostics], renderedPages: 0, cachedPages: 0, ...empty };
         } catch {
           // A cache entry that cannot be put in place is no better than no entry: build cold below.
         } finally {
@@ -1013,7 +1028,20 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
     }
 
     const fileList = [...written].sort(byCodePoint);
-    if (cacheRoot !== undefined && key !== undefined) await writeCache(cacheRoot, key, staging, fileList, findings);
+    // The write to the store already read and hashed every file, so it hands back the entry's file records and the blob
+    // counts; a build with the cache off hashes the files once here, from the same staging folder.
+    const cached =
+      cacheRoot !== undefined && key !== undefined
+        ? await writeCache(cacheRoot, key, staging, fileList, findings)
+        : undefined;
+    const contents: ContentManifest =
+      cached !== undefined
+        ? {
+            version: CONTENT_MANIFEST_VERSION,
+            files: cached.contents.map((file: CacheEntryFile) => ({ path: file.path, sha256: file.sha256, bytes: file.bytes })),
+            store: cached.store,
+          }
+        : await contentManifestOf({ root: staging, files: fileList });
 
     await commit(staging, out);
     // The lock is a promise about what this build published, so only a clean build writes it.
@@ -1064,6 +1092,7 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
     return {
       out,
       files: fileList,
+      contents,
       diagnostics: findings,
       renderedPages,
       cachedPages,

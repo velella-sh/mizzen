@@ -256,11 +256,12 @@ test("a corrupt or missing cache falls back to a cold build", async () => {
     const first = await build({ root, out, themeRoot: theme, defaultLayout: "doc", cache: true, cacheDir });
     const cold = snapshot(out);
 
-    // Corrupt one file inside the entry: its hash no longer matches the manifest, so the entry is not trusted.
+    // Corrupt one blob the entry names: its hash no longer matches the manifest, so the entry is not trusted.
     const [entry] = entries(cacheDir);
     assert.ok(entry !== undefined, "the cold build wrote an entry");
-    writeFileSync(join(entry, "out/index.html"), "not the built page\n");
-
+    const manifest = JSON.parse(readFileSync(join(entry, "manifest.json"), "utf8")) as { files: { path: string; sha256: string }[] };
+    const html = manifest.files.find((file) => file.path === "index.html")!;
+    writeFileSync(join(cacheDir, "artifacts", html.sha256), "not the built page\n");
     resetRenders();
     const afterCorrupt = await build({ root, out, themeRoot: theme, defaultLayout: "doc", cache: true, cacheDir });
     // The whole-build entry is gone, but the per-page render cache is a separate, valid entry: the page may be reused
@@ -270,8 +271,8 @@ test("a corrupt or missing cache falls back to a cold build", async () => {
 
     // An entry written by an older format is never read, and the build replaces it.
     const manifestFile = join(entry, "manifest.json");
-    const manifest = JSON.parse(readFileSync(manifestFile, "utf8")) as Record<string, unknown>;
-    writeFileSync(manifestFile, JSON.stringify({ ...manifest, version: CACHE_FORMAT - 1 }));
+    const older = JSON.parse(readFileSync(manifestFile, "utf8")) as Record<string, unknown>;
+    writeFileSync(manifestFile, JSON.stringify({ ...older, version: CACHE_FORMAT - 1 }));
     resetRenders();
     const afterOld = await build({ root, out, themeRoot: theme, defaultLayout: "doc", cache: true, cacheDir });
     // Same split as above: the retired whole-build entry is not read, while a page render keyed by the current settings
@@ -467,15 +468,17 @@ test("restoreCache reports missing, corrupt, and incompatible entries and never 
     writeFileSync(join(dir, "manifest.json"), "{ not json");
     await expectMiss("corrupt");
 
+    // A manifest from an older format, and one written by another engine, are not read at all.
+    const blob = JSON.parse(manifest) as { files: { path: string; sha256: string; bytes: number }[] };
     writeFileSync(
       join(dir, "manifest.json"),
-      JSON.stringify({ version: CACHE_FORMAT - 1, key, engine: version, files, hashes: {}, diagnostics }),
+      JSON.stringify({ version: CACHE_FORMAT - 1, key, engine: version, files: blob.files, diagnostics }),
     );
     await expectMiss("incompatible");
 
     writeFileSync(
       join(dir, "manifest.json"),
-      JSON.stringify({ version: CACHE_FORMAT, key, engine: "0.0.0", files, hashes: {}, diagnostics }),
+      JSON.stringify({ version: CACHE_FORMAT, key, engine: "0.0.0", files: blob.files, diagnostics }),
     );
     await expectMiss("incompatible");
 
@@ -483,11 +486,12 @@ test("restoreCache reports missing, corrupt, and incompatible entries and never 
     writeFileSync(join(dir, "manifest.json"), manifest.replace("One.", "Changed."));
     await expectMiss("corrupt");
 
-    // A file that no longer matches its hash, and a file that is gone.
+    // A blob that is gone, and a blob that no longer matches its hash, are both a miss: the store is verified.
     writeFileSync(join(dir, "manifest.json"), manifest);
-    writeFileSync(join(dir, "out/index.html"), "tampered\n");
+    const html = blob.files.find((file) => file.path === "index.html")!;
+    rmSync(join(cacheDir, "artifacts", html.sha256));
     await expectMiss("corrupt");
-    rmSync(join(dir, "out/index.html"));
+    writeFileSync(join(cacheDir, "artifacts", html.sha256), "tampered\n");
     await expectMiss("corrupt");
 
     // A key that is not a key can name nothing.
@@ -500,7 +504,7 @@ test("restoreCache reports missing, corrupt, and incompatible entries and never 
     const again = await restoreCache(cacheDir, key, out);
     assert.deepEqual(again?.files, [...files].sort());
     if (again !== undefined) clean(again.staging);
-    assert.deepEqual(readdirSync(cacheDir), [key], "writing leaves one whole entry and no temporary folder");
+    assert.deepEqual(readdirSync(cacheDir).sort(), [key, "artifacts"], "writing leaves one whole entry, the store, and no temporary folder");
   } finally {
     if (source !== undefined) clean(source);
     clean(parent);
@@ -518,42 +522,50 @@ test("a file list that does not match the output writes no entry", async () => {
   }
 });
 
-test("a written entry holds exactly the manifest's files, each hash covering the output's bytes", async () => {
+test("a written entry names exactly the manifest's files, each blob holding the output's bytes", async () => {
   const { parent, cacheDir } = scratch();
   const source = tree({ "index.html": "<h1>Home</h1>\n", "assets/app.js": "console.log(1);\n", "assets/css/site.css": "body {}\n" });
   const key = "c".repeat(64);
   const files = ["index.html", "assets/app.js", "assets/css/site.css"];
   try {
-    // Written out of order: the entry, its manifest, and its hashes must all describe the sorted list.
+    // Written out of order: the entry and its manifest must describe the sorted list.
     await writeCache(cacheDir, key, source, [...files].reverse(), []);
     const entry = join(cacheDir, key);
     const manifest = JSON.parse(readFileSync(join(entry, "manifest.json"), "utf8")) as {
-      files: string[];
-      hashes: Record<string, string>;
+      files: { path: string; sha256: string; bytes: number }[];
     };
-    assert.deepEqual(manifest.files, [...files].sort(), "the manifest lists exactly the output files, sorted");
-    assert.deepEqual(Object.keys(manifest.hashes).sort(), manifest.files, "every listed file has a hash, and no other file does");
+    assert.deepEqual(manifest.files.map((file) => file.path), [...files].sort(), "the manifest lists exactly the output files, sorted");
 
-    const copied: string[] = [];
-    const walk = (dir: string): void => {
-      for (const item of readdirSync(dir, { withFileTypes: true })) {
-        const path = join(dir, item.name);
-        if (item.isDirectory()) walk(path);
-        else copied.push(relative(join(entry, "out"), path));
-      }
-    };
-    walk(join(entry, "out"));
-    assert.deepEqual(copied.sort(), manifest.files, "the entry's files are exactly the manifest's, with nothing extra");
+    // Every file has a blob in the store, and no other blob does.
+    const store = join(cacheDir, "artifacts");
+    assert.deepEqual(readdirSync(store).sort(), [...new Set(manifest.files.map((file) => file.sha256))].sort(), "the store holds exactly the blobs the entry needs");
 
-    for (const file of files) {
-      const output = readFileSync(join(source, file));
-      assert.deepEqual(readFileSync(join(entry, "out", file)), output, `${file} is copied byte for byte`);
-      assert.equal(
-        manifest.hashes[file],
-        createHash("sha256").update(output).digest("hex"),
-        `${file}'s hash is the bytes of its copy`,
-      );
+    for (const file of manifest.files) {
+      const output = readFileSync(join(source, file.path));
+      assert.deepEqual(readFileSync(join(store, file.sha256)), output, `${file.path} is stored byte for byte`);
+      assert.equal(file.bytes, output.length, `${file.path} records its size`);
+      assert.equal(file.sha256, createHash("sha256").update(output).digest("hex"), `${file.path}'s key is the hash of its bytes`);
     }
+  } finally {
+    clean(source, parent);
+  }
+});
+
+test("a write prunes the blobs no retained entry names, so the store keeps only live content", async () => {
+  const { parent, cacheDir } = scratch();
+  const source = tree({ "index.html": "<h1>Home</h1>\n" });
+  try {
+    await writeCache(cacheDir, "1".repeat(64), source, ["index.html"], []);
+    const live = new Set(readdirSync(join(cacheDir, "artifacts")));
+    assert.equal(live.size, 1, "one blob is stored for one file");
+
+    // An orphaned blob, as a writer that died after storing it but before publishing leaves behind.
+    writeFileSync(join(cacheDir, "artifacts", "f".repeat(64)), "orphan\n");
+    assert.equal(readdirSync(join(cacheDir, "artifacts")).length, 2, "the orphan is present before a prune");
+
+    // The next write prunes: the entry's blob stays, the orphan goes.
+    await writeCache(cacheDir, "2".repeat(64), source, ["index.html"], []);
+    assert.deepEqual(readdirSync(join(cacheDir, "artifacts")).sort(), [...live].sort(), "only the blobs a retained entry names remain");
   } finally {
     clean(source, parent);
   }

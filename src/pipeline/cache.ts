@@ -1,6 +1,6 @@
 /**
- * A whole-build cache for `mizzen build` (#1060): the output of a build is kept in `.mizzen/cache` and copied back
- * when every input that shaped it is unchanged.
+ * A whole-build cache for `mizzen build` (#1060, #2140): the files of a build are kept in a content-addressed artifact
+ * store and reused when every input that shaped them is unchanged.
  *
  * The key is one SHA-256 of the site's config file and its resolved config values, every discovered source file (pages,
  * assets, app pages, and `_data`), every file a code snippet may read (including folders discovery skips), each
@@ -10,22 +10,25 @@
  * Paths and bytes count; timestamps do not. Config and navigation are part of the same hash as the pages, so changing
  * either misses the cache for every page.
  *
- * The entry holds a copy of the finished output folder and `manifest.json` with the file list, each file's hash, a
- * checksum of the manifest itself, and the build's diagnostics. A hit is verified file by file before it is restored,
- * so a corrupt or half-written entry is a miss, never bad output. {@link restoreCache} reports whether an unusable
- * entry was missing, corrupt, or written by an incompatible version. Every failure here is swallowed by
- * {@link restoreCache} and {@link writeCache}: a cache that cannot be read or written leaves the build to run cold.
+ * Bytes live once. Every file the build wrote is stored under `<cache>/artifacts/<sha256>`, so a run that writes content
+ * the store already holds writes no bytes, and two entries that share a file share one blob. An entry under
+ * `<cache>/<key>/manifest.json` names its files, each file's hash and size, a checksum of the manifest itself, and the
+ * build's diagnostics. A hit is verified blob by blob before it is restored: each distinct artifact is hashed once, and
+ * the staging folder is built by hard-linking a stored blob, so unchanged artifacts are never copied between builds. A
+ * corrupt or half-written entry is a miss, never bad output.
+ * {@link restoreCache} reports whether an unusable entry was missing, corrupt, or written by an incompatible version.
+ * Every failure here is swallowed by {@link restoreCache} and {@link writeCache}: a cache that cannot be read or
+ * written leaves the build to run cold.
  *
  * Every cache operation takes the folder {@link LOCK_NAME} in the cache root, so readers never see an entry while a
- * writer replaces it and pruning never removes an entry being read or written. A lock is abandoned when the process it
- * recorded died, or when it never recorded an owner and is older than {@link OWNER_GRACE_MS}; age alone never breaks a
- * lock whose owner is alive, so a restore or write that legitimately takes minutes keeps its exclusivity instead of
- * being overlapped by a competitor. A waiter gives up after {@link LOCK_WAIT_MS} and builds cold, which costs one cold
- * build rather than a hung one, and an operation that lost ownership publishes and prunes nothing. After a write, at
- * most {@link CACHE_RETENTION} entries are kept: the newest,
- * including the entry just written. An entry is copied into a temporary folder, each file hashed as it is copied,
- * published with one rename, and only then does pruning run; an interrupted staging or backup folder is removed by the
- * next operation.
+ * writer replaces it and pruning never removes an entry or a blob being read or written. A lock is abandoned when the
+ * process it recorded died, or when it never recorded an owner and is older than {@link OWNER_GRACE_MS}; age alone
+ * never breaks a lock whose owner is alive, so a restore or write that legitimately takes minutes keeps its exclusivity
+ * instead of being overlapped by a competitor. A waiter gives up after {@link LOCK_WAIT_MS} and builds cold, which costs
+ * one cold build rather than a hung one, and an operation that lost ownership publishes and prunes nothing. After a
+ * write, at most {@link CACHE_RETENTION} entries are kept: the newest, including the entry just written. An entry is
+ * written as a staged folder published with one rename, and unused blobs are removed once no retained entry names them;
+ * an interrupted staging or backup folder is removed by the next operation.
  *
  */
 import { createHash, randomUUID } from "node:crypto";
@@ -50,7 +53,7 @@ import { sourcesOf } from "../data/sources.ts";
 import { historyPath } from "../data/changes/format.ts";
 
 /** Bumped when the meaning of an entry changes, so an entry written by an older engine is never trusted. */
-export const CACHE_FORMAT = 2;
+export const CACHE_FORMAT = 3;
 
 /** How many entries a cache keeps, newest first. A prune never removes the entry it just wrote. */
 export const CACHE_RETENTION = 4;
@@ -76,6 +79,9 @@ const OLD_PREFIX = ".old-";
 
 /** Folder under a site root that holds the cache, relative to the root. */
 export const CACHE_DIR = ".mizzen/cache";
+
+/** Folder under the cache root that holds every stored blob, keyed by its SHA-256. */
+export const ARTIFACTS_DIR = "artifacts";
 
 /** Folders that never affect a build, skipped while hashing a theme or outputs folder. */
 const SKIP_DIRS = new Set(["node_modules", ".git", ".mizzen", "dist", "test"]);
@@ -132,7 +138,7 @@ export interface CacheKeyOptions {
   readonly policy?: string;
 }
 
-/** The file list and diagnostics of a cache hit. */
+/** The files and diagnostics of a cache hit, and what the restore did with the store. */
 export interface CacheRestore {
   /** A new staging folder holding the restored output, ready for the caller to move into place. */
   readonly staging: string;
@@ -140,6 +146,10 @@ export interface CacheRestore {
   readonly files: readonly string[];
   /** The findings of the build that wrote the entry, sorted. */
   readonly diagnostics: readonly Diagnostic[];
+  /** What the restore did with the store: files linked or copied, and the distinct blobs it read. */
+  readonly store: CacheStoreCounts;
+  /** Every restored file's path, blob, and size, as the entry recorded them, so a caller need not re-hash. */
+  readonly contents: readonly CacheEntryFile[];
 }
 
 /** Why an entry could not be used: no entry, unreadable bytes, or an entry this engine must not read. */
@@ -151,13 +161,45 @@ export interface RestoreOptions {
   readonly onMiss?: (reason: CacheMissReason) => void;
 }
 
+/** Files and blobs one operation touched, so a build can report reuse without a second read. */
+export interface CacheStoreCounts {
+  /** Distinct blobs the entry's files need: the store space one build occupies once. */
+  readonly blobs: number;
+  /** Blobs this run wrote because the store did not hold them yet. */
+  readonly stored: number;
+  /** Blobs this run found already in the store. */
+  readonly reused: number;
+  /** Files restored by linking a stored blob instead of copying its bytes. */
+  readonly linked: number;
+  /** Files restored by copying a stored blob, because the filesystem refused a link. */
+  readonly copied: number;
+}
+
+/** One file an entry names: where it lands, the blob that holds its bytes, and its size. */
+export interface CacheEntryFile {
+  /** Path relative to the output folder, `/`-separated. */
+  readonly path: string;
+  /** SHA-256 of the bytes: the store's key. */
+  readonly sha256: string;
+  /** The file's size in bytes, checked against the blob so a truncated store is a miss. */
+  readonly bytes: number;
+}
+
+/** What one write to the store did: the blob counts, and the files its entry names with each file's blob and size. */
+export interface CacheWrite {
+  /** What the run did with the store. */
+  readonly store: CacheStoreCounts;
+  /** Every file the entry names, sorted by path, so a caller can build a content manifest without re-reading. */
+  readonly contents: readonly CacheEntryFile[];
+}
+
 /** What a cache entry records. */
 interface CacheManifest {
   readonly version: number;
   readonly key: string;
   readonly engine: string;
-  readonly files: readonly string[];
-  readonly hashes: Readonly<Record<string, string>>;
+  /** Every file the build wrote, sorted by path, each naming the blob its bytes live in. */
+  readonly files: readonly CacheEntryFile[];
   readonly diagnostics: readonly Diagnostic[];
   /** SHA-256 of every other field, so a corrupted manifest is a miss rather than stale diagnostics. */
   readonly checksum: string;
@@ -190,7 +232,7 @@ function canonicalJson(value: unknown): string {
   return JSON.stringify(value) ?? "null";
 }
 
-/** SHA-256 of the manifest's payload; the file list, hashes, and diagnostics are as much an entry as its output. */
+/** SHA-256 of the manifest's payload; the file list, its blobs and sizes, and diagnostics are as much an entry as its output. */
 function checksumOf(payload: CachePayload): string {
   return hashOf(
     JSON.stringify({
@@ -198,7 +240,6 @@ function checksumOf(payload: CachePayload): string {
       key: payload.key,
       engine: payload.engine,
       files: payload.files,
-      hashes: payload.hashes,
       diagnostics: payload.diagnostics,
     }),
   );
@@ -430,6 +471,11 @@ async function cleanAbandoned(cacheRoot: string): Promise<void> {
       if (entry.name.startsWith(TEMP_PREFIX) || entry.name.startsWith(OLD_PREFIX)) {
         await rm(join(cacheRoot, entry.name), { recursive: true, force: true }).catch(() => undefined);
       }
+    }
+    // A blob is staged as a file under the artifacts folder before it is renamed into place; a writer that died leaves
+    // one behind. Only a staged name is swept: a published blob is a key, and a prune decides which keys stay.
+    for (const name of await readdir(artifactsDir(cacheRoot)).catch((): string[] => [])) {
+      if (name.startsWith(TEMP_PREFIX)) await rm(join(artifactsDir(cacheRoot), name), { force: true }).catch(() => undefined);
     }
   } catch {
     // A cache that cannot be swept is still correct; the stale folders cost only disk.
@@ -828,8 +874,19 @@ function isManifest(value: unknown): value is CacheManifest {
   if (typeof manifest.version !== "number" || typeof manifest.key !== "string" || !KEY.test(manifest.key)) return false;
   if (typeof manifest.engine !== "string") return false;
   if (typeof manifest.checksum !== "string" || !KEY.test(manifest.checksum)) return false;
-  if (!Array.isArray(manifest.files) || !manifest.files.every((file): file is string => typeof file === "string")) return false;
-  if (typeof manifest.hashes !== "object" || manifest.hashes === null) return false;
+  if (!Array.isArray(manifest.files)) return false;
+  const filesOk = manifest.files.every(
+    (file): boolean =>
+      typeof file === "object" &&
+      file !== null &&
+      typeof (file as CacheEntryFile).path === "string" &&
+      typeof (file as CacheEntryFile).sha256 === "string" &&
+      KEY.test((file as CacheEntryFile).sha256) &&
+      typeof (file as CacheEntryFile).bytes === "number" &&
+      Number.isInteger((file as CacheEntryFile).bytes) &&
+      (file as CacheEntryFile).bytes >= 0,
+  );
+  if (!filesOk) return false;
   if (!Array.isArray(manifest.diagnostics)) return false;
   return manifest.diagnostics.every(
     (d): boolean =>
@@ -870,10 +927,11 @@ async function readEntryAt(dir: string, key: string): Promise<EntryRead> {
   if (!isManifest(parsed) || parsed.key !== key) return { reason: "corrupt" };
   if (parsed.checksum !== checksumOf(parsed)) return { reason: "corrupt" };
 
+  const seen = new Set<string>();
   for (const file of parsed.files) {
-    if (!isInside(file)) return { reason: "corrupt" };
-    const expected = parsed.hashes[file];
-    if (typeof expected !== "string" || !KEY.test(expected)) return { reason: "corrupt" };
+    if (!isInside(file.path)) return { reason: "corrupt" };
+    if (seen.has(file.path)) return { reason: "corrupt" };
+    seen.add(file.path);
   }
   return { entry: { dir, manifest: parsed } };
 }
@@ -884,11 +942,49 @@ async function readEntry(cacheRoot: string, key: string): Promise<EntryRead> {
   return readEntryAt(join(cacheRoot, key), key);
 }
 
+/** The folder the store keeps its blobs in. */
+function artifactsDir(cacheRoot: string): string {
+  return join(cacheRoot, ARTIFACTS_DIR);
+}
+
 /**
- * Copies the entry for `key` into a fresh staging folder beside `out`, checking every file against its hash as it
- * reads it, so a corrupt or half-written entry is a miss rather than bad output. Returns `undefined` when there is no
+ * Puts a blob into the store under its hash, unless it is already there. Returns `true` when this call wrote it. The
+ * blob is written to a staged folder and renamed into place, so a reader never sees a partial file, and a concurrent
+ * writer that stored the same bytes first simply wins: the content is the same either way.
+ */
+async function storeBlob(cacheRoot: string, sha256: string, bytes: Uint8Array): Promise<boolean> {
+  const target = join(artifactsDir(cacheRoot), sha256);
+  const info = await stat(target).catch(() => undefined);
+  if (info !== undefined && info.isFile() && info.size === bytes.length) return false;
+  const staged = join(artifactsDir(cacheRoot), `${TEMP_PREFIX}${sha256}-${randomUUID()}`);
+  await writeFile(staged, bytes);
+  await rename(staged, target);
+  return true;
+}
+
+/**
+ * Verifies one stored blob and puts it in `staging` at `path`, never copying its bytes: a hard link makes the restored
+ * file share the store's copy, and a filesystem that refuses a link across devices takes a copy. Returns whether the
+ * file was linked rather than copied. A blob that does not match its key is removed before the throw, so the next write
+ * stores the bytes again instead of leaving an entry that can never be restored.
+ */
+async function linkBlob(stored: string, target: string, bytes: number, sha256: string): Promise<boolean> {
+  const info = await stat(stored).catch(() => undefined);
+  if (info === undefined || !info.isFile() || info.size !== bytes || hashOf(await readFile(stored)) !== sha256) {
+    await rm(stored, { force: true }).catch(() => undefined);
+    throw new Error(`cache: blob ${sha256} is missing, truncated, or corrupt`);
+  }
+  await mkdir(dirname(target), { recursive: true });
+  if (await link(stored, target).then(() => true, () => false)) return true;
+  await writeFile(target, await readFile(stored));
+  return false;
+}
+
+/**
+ * Restores the entry for `key` into a fresh staging folder beside `out`, verifying each distinct blob once and linking
+ * it in place of a copy, so unchanged artifacts are never copied between builds. Returns `undefined` when there is no
  * usable entry, reporting why; the caller then builds cold. The cache lock is held while the entry is read, so a
- * concurrent writer cannot replace it between the manifest and its files.
+ * concurrent writer cannot replace it or collect a blob between the manifest and its files.
  */
 export async function restoreCache(
   cacheRoot: string,
@@ -918,14 +1014,27 @@ export async function restoreCache(
     await mkdir(parent, { recursive: true });
     const staging = await mkdtemp(join(parent, `.${basename(out)}-build-`));
     try {
-      const source = join(read.entry.dir, "out");
       const files = read.entry.manifest.files;
-      const directories = new Set(files.map((file) => dirname(join(staging, file))));
-      await Promise.all([...directories].map((dir) => mkdir(dir, { recursive: true })));
+      const blobs = new Set(files.map((file) => file.sha256));
+      /** Blobs already verified this restore, so a shared blob is hashed once rather than once per file. */
+      const verified = new Set<string>();
+      let linked = 0;
+      let copied = 0;
       await inBatches(files, 32, async (file) => {
-        const bytes = await readFile(join(source, file));
-        if (hashOf(bytes) !== read.entry.manifest.hashes[file]) throw new Error(`cache: "${file}" does not match its hash`);
-        await writeFile(join(staging, file), bytes);
+        const stored = join(artifactsDir(cacheRoot), file.sha256);
+        // The first file of a blob verifies it; every later file shares the same already-verified bytes.
+        if (!verified.has(file.sha256)) {
+          verified.add(file.sha256);
+          if (await linkBlob(stored, join(staging, file.path), file.bytes, file.sha256)) linked += 1;
+          else copied += 1;
+          return;
+        }
+        await mkdir(dirname(join(staging, file.path)), { recursive: true });
+        if (await link(stored, join(staging, file.path)).then(() => true, () => false)) linked += 1;
+        else {
+          await writeFile(join(staging, file.path), await readFile(stored));
+          copied += 1;
+        }
       });
       // A lock broken while the entry was being read means another operation may prune it; report a miss.
       if (!(await ownsLock(cacheRoot, held.token))) {
@@ -933,7 +1042,13 @@ export async function restoreCache(
         options.onMiss?.("corrupt");
         return undefined;
       }
-      return { staging, files: [...files].sort(byCodePoint), diagnostics: read.entry.manifest.diagnostics };
+      return {
+        staging,
+        files: files.map((file) => file.path).sort(byCodePoint),
+        diagnostics: read.entry.manifest.diagnostics,
+        store: { blobs: blobs.size, stored: 0, reused: blobs.size, linked, copied },
+        contents: [...files].sort((a, b) => byCodePoint(a.path, b.path)),
+      };
     } catch {
       await rm(staging, { recursive: true, force: true });
       options.onMiss?.("corrupt");
@@ -945,10 +1060,11 @@ export async function restoreCache(
 }
 
 /**
- * Writes an entry whole: a staged folder beside the target, each file hashed while it is copied, then one rename. The
- * manifest describes exactly the bytes written to the staged folder, so a published entry never needs a second read.
- * An existing entry is moved aside first and put back if the rename fails, so a failed write never loses the entry it
- * replaced. The caller holds the cache lock, so no reader observes the target between the two renames.
+ * Writes an entry whole: every file is stored as a blob under its SHA-256 unless the store already holds it, and the
+ * entry's manifest names the file list, its blobs and sizes, and its diagnostics. The manifest is staged beside the
+ * target and published with one rename; an existing entry is moved aside first and put back if the rename fails, so a
+ * failed write never loses the entry it replaced. The caller holds the cache lock, so no reader observes the target
+ * between the two renames and no prune collects a blob this entry names.
  */
 async function writeEntry(
   cacheRoot: string,
@@ -957,33 +1073,28 @@ async function writeEntry(
   files: readonly string[],
   diagnostics: readonly Diagnostic[],
   owns: () => Promise<boolean>,
-): Promise<boolean> {
+): Promise<CacheWrite | undefined> {
   const temp = await mkdtemp(join(cacheRoot, TEMP_PREFIX));
   try {
-    const out = join(temp, "out");
-    const directories = new Set(files.map((file) => dirname(join(out, file))));
-    await Promise.all([...directories].map((dir) => mkdir(dir, { recursive: true })));
-    const digests: string[] = new Array(files.length);
-    let linking = true;
+    await mkdir(artifactsDir(cacheRoot), { recursive: true });
+    const entries: CacheEntryFile[] = new Array(files.length);
+    const seen = new Map<string, "stored" | "reused">();
     await inBatches(files, 32, async (file, index) => {
       const bytes = await readFile(join(source, file));
-      digests[index] = hashOf(bytes);
-      // The finished output folder is never written in place (a build replaces it whole), so the entry can share the
-      // file instead of copying its bytes; a restore checks every file against its recorded hash either way. Another
-      // filesystem, or one without hard links, takes the copy.
-      if (!linking || !(await link(join(source, file), join(out, file)).then(() => true, () => false))) {
-        linking = false;
-        await writeFile(join(out, file), bytes);
+      const sha256 = hashOf(bytes);
+      entries[index] = { path: file, sha256, bytes: bytes.length };
+      const known = seen.get(sha256);
+      if (known === undefined) {
+        // The store keeps one copy of the bytes: a blob it already holds is never written again.
+        seen.set(sha256, (await storeBlob(cacheRoot, sha256, bytes)) ? "stored" : "reused");
       }
     });
-    const hashes: Record<string, string> = {};
-    for (let index = 0; index < files.length; index++) hashes[files[index]!] = digests[index]!;
-    const payload: CachePayload = { version: CACHE_FORMAT, key, engine: version, files, hashes, diagnostics };
+    const payload: CachePayload = { version: CACHE_FORMAT, key, engine: version, files: entries, diagnostics };
     const manifest: CacheManifest = { ...payload, checksum: checksumOf(payload) };
     await writeFile(join(temp, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
 
     // Another operation may have broken and retaken a lock that outlived its lease; never publish then.
-    if (!(await owns())) return false;
+    if (!(await owns())) return undefined;
     const target = join(cacheRoot, key);
     const backup = join(cacheRoot, `${OLD_PREFIX}${key}-${randomUUID()}`);
     let replaced = false;
@@ -1000,15 +1111,24 @@ async function writeEntry(
       throw err;
     }
     if (replaced) await rm(backup, { recursive: true, force: true }).catch(() => undefined);
-    return true;
+
+    let stored = 0;
+    let reused = 0;
+    for (const state of seen.values()) {
+      if (state === "stored") stored += 1;
+      else reused += 1;
+    }
+    const store: CacheStoreCounts = { blobs: seen.size, stored, reused, linked: 0, copied: 0 };
+    return { store, contents: [...entries].sort((a, b) => byCodePoint(a.path, b.path)) };
   } finally {
     await rm(temp, { recursive: true, force: true }).catch(() => undefined);
   }
 }
 
 /**
- * Removes entries beyond the newest {@link CACHE_RETENTION}, keeping the entry just written. The caller holds the cache
- * lock, so every other entry is idle: pruning can remove neither an entry being read nor one being written.
+ * Removes entries beyond the newest {@link CACHE_RETENTION}, keeping the entry just written, and then removes every
+ * blob no retained entry names, so the store never keeps bytes a build can no longer restore. The caller holds the
+ * cache lock, so every other entry is idle: pruning can remove neither an entry being read nor one being written.
  */
 async function prune(cacheRoot: string, keep: string): Promise<void> {
   try {
@@ -1029,18 +1149,49 @@ async function prune(cacheRoot: string, keep: string): Promise<void> {
       if (oldest !== undefined) retained.delete(oldest.name);
     }
 
+    const live = new Set<string>();
     for (const entry of entries) {
-      if (!retained.has(entry.name)) await rm(entry.path, { recursive: true, force: true }).catch(() => undefined);
+      if (retained.has(entry.name)) {
+        for (const blob of await entryBlobs(entry.path)) live.add(blob);
+      } else {
+        await rm(entry.path, { recursive: true, force: true }).catch(() => undefined);
+      }
     }
+    await pruneBlobs(cacheRoot, live);
   } catch {
     // A cache that cannot be pruned is still correct; it costs only disk.
   }
 }
 
+/** The blobs one entry's manifest names; an unreadable entry names none, so a prune collects its bytes. */
+async function entryBlobs(dir: string): Promise<string[]> {
+  try {
+    const parsed = JSON.parse(await readFile(join(dir, "manifest.json"), "utf8")) as Partial<CacheManifest>;
+    return Array.isArray(parsed.files) ? parsed.files.map((file) => String(file?.sha256)) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Removes every stored blob no retained entry names, plus any staged blob an interrupted write left behind. */
+async function pruneBlobs(cacheRoot: string, live: ReadonlySet<string>): Promise<void> {
+  let names: string[];
+  try {
+    names = await readdir(artifactsDir(cacheRoot));
+  } catch {
+    return;
+  }
+  for (const name of names) {
+    if (live.has(name)) continue;
+    await rm(join(artifactsDir(cacheRoot), name), { recursive: true, force: true }).catch(() => undefined);
+  }
+}
+
 /**
- * Records a finished build under `key`, with its files and diagnostics. The write is atomic and complete or absent:
- * a file list that does not match `source` writes no entry at all. Never throws: a cache that cannot be written only
- * costs the next build its speed.
+ * Records a finished build under `key`: every file's bytes go into the content-addressed store unless it already holds
+ * them, and the entry names the file list and the build's diagnostics. Returns what the run did with the store, so the
+ * build can report reuse; `undefined` when nothing was written. A file list that does not match `source` writes no entry
+ * at all. Never throws: a cache that cannot be written only costs the next build its speed.
  */
 export async function writeCache(
   cacheRoot: string,
@@ -1048,9 +1199,9 @@ export async function writeCache(
   source: string,
   files: readonly string[],
   diagnostics: readonly Diagnostic[],
-): Promise<void> {
+): Promise<CacheWrite | undefined> {
   try {
-    if (!KEY.test(key)) return;
+    if (!KEY.test(key)) return undefined;
     const sorted = [...files].filter(isInside).sort(byCodePoint);
     // A list that does not describe the finished output is stale: write nothing, and do not even take the lock.
     await inBatches(sorted, 32, async (file) => {
@@ -1059,19 +1210,20 @@ export async function writeCache(
 
     await mkdir(cacheRoot, { recursive: true });
     const held = await lockCache(cacheRoot);
-    if (typeof held === "string") return;
+    if (typeof held === "string") return undefined;
     try {
       await cleanAbandoned(cacheRoot);
       const owns = () => ownsLock(cacheRoot, held.token);
-      if (!(await owns())) return;
-      if (await writeEntry(cacheRoot, key, source, sorted, diagnostics, owns)) {
-        if (await owns()) await prune(cacheRoot, key);
-      }
+      if (!(await owns())) return undefined;
+      const write = await writeEntry(cacheRoot, key, source, sorted, diagnostics, owns);
+      if (write !== undefined && (await owns())) await prune(cacheRoot, key);
+      return write;
     } finally {
       await unlockCache(cacheRoot, held.token);
     }
   } catch {
     // The build already succeeded; a cache failure never changes that.
+    return undefined;
   }
 }
 

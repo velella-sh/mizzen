@@ -93,21 +93,21 @@ function leftovers(cacheDir: string): string[] {
   );
 }
 
-/** An entry as its manifest describes it, with every recorded hash checked against the bytes on disk. */
+/** An entry as its manifest describes it, with every recorded blob checked against the bytes in the store. */
 function verifyEntry(dir: string): { key: string; files: string[] } {
   const manifest = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8")) as {
     version: number;
     key: string;
-    files: string[];
-    hashes: Record<string, string>;
+    files: { path: string; sha256: string; bytes: number }[];
   };
   assert.equal(manifest.version, CACHE_FORMAT, "the entry is one this engine wrote");
   assert.ok(KEY.test(manifest.key), "the entry names a key");
   for (const file of manifest.files) {
-    const bytes = readFileSync(join(dir, "out", file));
-    assert.equal(createHash("sha256").update(bytes).digest("hex"), manifest.hashes[file], `"${file}" matches its hash`);
+    const blob = readFileSync(join(dirname(dir), "artifacts", file.sha256));
+    assert.equal(blob.length, file.bytes, `"${file.path}" names a blob of its size`);
+    assert.equal(createHash("sha256").update(blob).digest("hex"), file.sha256, `"${file.path}" names a blob whose bytes hash to its key`);
   }
-  return { key: manifest.key, files: [...manifest.files].sort() };
+  return { key: manifest.key, files: manifest.files.map((file) => file.path).sort() };
 }
 
 /** True while `pid` is in the process table; a reaped process is gone, a zombie is not. */

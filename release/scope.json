@@ -3434,7 +3434,34 @@
       "case": "acc-0211-runtime-matrix",
       "test": "test/verified-change/runtime-matrix.test.ts",
       "epic": 2124,
-      "issue": 2150,
+      "issue": 2150,      "release": "0.2.11"
+    },
+    {
+      "id": "artifact-store-1",
+      "title": "Content-Addressed Artifact Storage: public contract and fixtures",
+      "status": "shipped",
+      "test": "test/content-manifest-spec.test.ts",
+      "epic": 2121,
+      "issue": 2139,
+      "release": "0.2.11"
+    },
+    {
+      "id": "artifact-store-2",
+      "title": "Content-Addressed Artifact Storage: store and reuse unchanged artifacts",
+      "status": "shipped",
+      "test": "test/content-manifest-build.test.ts",
+      "epic": 2121,
+      "issue": 2140,
+      "release": "0.2.11"
+    },
+    {
+      "id": "artifact-store-3",
+      "title": "Content-Addressed Artifact Storage verified from the installed package",
+      "status": "shipped",
+      "case": "acc-0211-artifact-store",
+      "test": "test/verified-change/artifact-store.test.ts",
+      "epic": 2121,
+      "issue": 2141,
       "release": "0.2.11"
     }
   ]
