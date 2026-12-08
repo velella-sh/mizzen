@@ -116,6 +116,7 @@ Options:
   --domain <host>      The one host published-site check may request (default: the sitemap's host)
   --redirects <file>   Redirect map for published-site check: a JSON object from a source address to its final address
   --hash <hex>         Expected build hash for verify (default: the manifest's)
+  --runtime <file>      For verify: write the Node/OS matrix here, or compare against the one already there
   --site <dir>         Site root for edit verify (default: .)
   --input <file>       Public evidence for a verification proof: files, before, checks, output, human review, and package binding
   --doctor             Rerun the doctor for edit verify

@@ -89,7 +89,7 @@ export async function studioFiles(session: Pick<StudioSession, "root" | "policy"
   };
   const files = await discover(sourceDir, options);
   return files
-    .map((file) => ({ ...file, path: sitePathOf(prefix, file.path) }))
+    .map((file) => ({ ...file, path: sitePathOf(prefix, file.path), disk: sitePathOf(prefix, file.disk) }))
     .filter((file) => studioPathAllowed(session, file.path))
     .sort((a, b) => byCodePoint(a.path, b.path));
 }
@@ -102,7 +102,7 @@ export async function studioSnapshot(
   const hashes: Record<string, string> = {};
   const baseline: Record<string, string> = {};
   for (const file of files) {
-    const text = await readFile(join(session.root, file.path), "utf8");
+    const text = await readFile(join(session.root, file.disk), "utf8");
     baseline[file.path] = text;
     hashes[file.path] = sha256(text);
   }

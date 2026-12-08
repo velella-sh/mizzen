@@ -318,7 +318,7 @@ export async function buildModel(root: string, options: BuildModelOptions = {}):
     for (const file of files) {
       if (file.kind !== "doc" || !file.path.startsWith(prefix) || !(MARKDOWN.test(file.path) || MDX.test(file.path))) continue;
       postFiles.add(file.path);
-      posts.push({ file: file.path, text: await readFile(join(sourceDir, file.path), "utf8") });
+      posts.push({ file: file.path, text: await readFile(join(sourceDir, file.disk), "utf8") });
     }
     const authors = data.data["authors"];
     const planned = buildBlogRoutes({
@@ -453,7 +453,7 @@ export async function buildModel(root: string, options: BuildModelOptions = {}):
     // A post the blog planner refused (a draft, or a bad date, author, or slug) gets no page; the planner said why.
     if (postFiles.has(file.path) && !postUrl.has(file.path)) continue;
 
-    const text = await readFile(join(sourceDir, file.path), "utf8");
+    const text = await readFile(join(sourceDir, file.disk), "utf8");
     const rel = fileOf(file.path);
     const fm = parseFrontMatter(text, rel);
     for (const d of fm.diagnostics) diagnostics.report(d);

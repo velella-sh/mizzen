@@ -215,7 +215,7 @@ export async function copyAssets(options: CopyAssetsOptions): Promise<CopyAssets
   const copied: CopiedFile[] = [];
   for (const file of files) {
     if (file.kind !== "asset" && file.kind !== "app") continue;
-    const bytes = await readFile(join(source, file.path));
+    const bytes = await readFile(join(source, file.disk));
     copied.push(await write(file.path, file.path, join(out, file.path), bytes));
   }
   for (const item of theme) {

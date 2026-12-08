@@ -269,7 +269,7 @@ export async function buildReportOf(options: BuildReportOptions): Promise<BuildR
   try {
     const files = await discover(sourceDir, { include: config.include, exclude: config.exclude });
     for (const file of files) {
-      const digest = await hashFile(join(sourceDir, file.path));
+      const digest = await hashFile(join(sourceDir, file.disk));
       if (digest !== undefined) content[file.path] = digest;
     }
   } catch {

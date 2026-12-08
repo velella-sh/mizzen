@@ -645,14 +645,14 @@ export async function cacheKey(options: CacheKeyOptions): Promise<string> {
 
 /** Every file any doc page includes, sorted; a missing include has no bytes to hash and is already a diagnostic. */
 export async function includedSnippets(
-  files: readonly { readonly kind: string; readonly path: string }[],
+  files: readonly { readonly kind: string; readonly path: string; readonly disk?: string }[],
   sourceDir: string,
 ): Promise<string[]> {
   const found = new Set<string>();
   for (const file of files) {
     if (file.kind !== "doc") continue;
     try {
-      const source = await readFile(join(sourceDir, file.path), "utf8");
+      const source = await readFile(join(sourceDir, file.disk ?? file.path), "utf8");
       const front = parseFrontMatter(source, file.path);
       const expanded = await expandIncludes({
         body: front.body,
@@ -746,12 +746,12 @@ export async function renderSettingsKey(options: RenderSettingsOptions): Promise
     if (recordKeyed.has(join(options.sourceDir, file.path))) continue;
     // A doc page's body is its own render key; its front matter is shared with every page that shows its title.
     if (file.kind === "doc") {
-      inputs.push({ label: `page/${file.path}`, path: join(options.sourceDir, file.path), frontMatterOnly: true });
+      inputs.push({ label: `page/${file.path}`, path: join(options.sourceDir, file.disk), frontMatterOnly: true });
     } else if (file.kind === "asset") {
       // An asset's bytes do not reach a page's HTML; its path already arrives through the page that names it.
-      inputs.push({ label: `asset/${file.path}`, path: join(options.sourceDir, file.path), pathOnly: true });
+      inputs.push({ label: `asset/${file.path}`, path: join(options.sourceDir, file.disk), pathOnly: true });
     } else {
-      inputs.push({ label: `source/${file.kind}/${file.path}`, path: join(options.sourceDir, file.path) });
+      inputs.push({ label: `source/${file.kind}/${file.path}`, path: join(options.sourceDir, file.disk) });
     }
   }
 

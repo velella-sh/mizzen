@@ -9,9 +9,24 @@ export type DiscoveredKind = "doc" | "app" | "asset" | "data" | "template";
 
 /** One file under the source folder. */
 export interface DiscoveredFile {
-  /** Path relative to the source folder, using `/` on every platform. */
+  /**
+   * The file's platform-independent name, relative to the source folder, using `/` on every platform, in Unicode NFC.
+   * Output names, URLs, source positions, data keys, and the build hash all use this, so a checkout that stores a name
+   * in another normalization form (one may return NFD where another keeps NFC) describes the same site and writes the
+   * same bytes. Reads use {@link DiscoveredFile.disk}.
+   */
   readonly path: string;
+  /**
+   * The name the entry actually has on disk, relative to the source folder, with `/` separators: what a file read
+   * needs. Equals {@link DiscoveredFile.path} unless the checkout stores the name in another normalization form.
+   */
+  readonly disk: string;
   readonly kind: DiscoveredKind;
+}
+
+/** The NFC form of a source path, which is the identity every output and URL uses. */
+export function canonicalPath(path: string): string {
+  return path.normalize("NFC");
 }
 
 /** The part of the site config discovery reads. */
@@ -78,7 +93,9 @@ export async function discover(source: string, options: DiscoverOptions = {}): P
     }
 
     for (const entry of entries) {
-      const path = rel === "" ? entry.name : `${rel}/${entry.name}`;
+      const disk = rel === "" ? entry.name : `${rel}/${entry.name}`;
+      // A user's `include`/`exclude` patterns are written in NFC, so matching is on the identity, not the disk name.
+      const path = canonicalPath(disk);
       if (rel === "" && SITE_METADATA.has(entry.name)) continue;
       if (path === ".mizzen/evidence") continue;
       if (covers(exclude, path)) continue;
@@ -92,7 +109,7 @@ export async function discover(source: string, options: DiscoverOptions = {}): P
       if (entry.isDirectory()) {
         await walk(
           join(dir, entry.name),
-          path,
+          disk,
           app,
           inData || (rel === "" && entry.name === "_data"),
           inTemplates || (rel === "" && entry.name === "_templates"),
@@ -100,15 +117,17 @@ export async function discover(source: string, options: DiscoverOptions = {}): P
         continue;
       }
       if (!entry.isFile()) continue;
-      if (inTemplates) found.push({ path, kind: "template" });
-      else if (inData) found.push({ path, kind: "data" });
-      else if (app) found.push({ path, kind: "app" });
-      else if (MARKDOWN.test(entry.name) || MDX.test(entry.name)) found.push({ path, kind: "doc" });
-      else if (HTML.test(entry.name) && (await hasFrontMatter(join(source, dir, entry.name)))) found.push({ path, kind: "doc" });
-      else found.push({ path, kind: "asset" });
+      if (inTemplates) found.push({ path, disk, kind: "template" });
+      else if (inData) found.push({ path, disk, kind: "data" });
+      else if (app) found.push({ path, disk, kind: "app" });
+      else if (MARKDOWN.test(entry.name) || MDX.test(entry.name)) found.push({ path, disk, kind: "doc" });
+      else if (HTML.test(entry.name) && (await hasFrontMatter(join(source, dir, entry.name)))) found.push({ path, disk, kind: "doc" });
+      else found.push({ path, disk, kind: "asset" });
     }
   }
 
   await walk("", "", false, false, false);
-  return found.sort((a, b) => byCodePoint(a.path, b.path));
+  // The identity orders the list; a checkout that holds two names with one identity (a file in each normalization
+  // form) still orders deterministically, because the disk name breaks the tie.
+  return found.sort((a, b) => byCodePoint(a.path, b.path) || byCodePoint(a.disk, b.disk));
 }

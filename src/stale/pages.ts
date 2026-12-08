@@ -59,7 +59,7 @@ export async function loadCoveredPages(root: string): Promise<LoadedCoveredPages
   const pages: CoveredPage[] = [];
   for (const file of files) {
     if (file.kind !== "doc" || !MARKDOWN.test(file.path)) continue;
-    const text = await readFile(join(sourceDir, file.path), "utf8");
+    const text = await readFile(join(sourceDir, file.disk), "utf8");
     const fm = parseFrontMatter(text, `${prefix}${file.path}`);
     if (!("covers" in fm.data)) continue;
     const page = `${prefix}${file.path}`.replace(/^\.\//, "");

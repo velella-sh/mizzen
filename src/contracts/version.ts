@@ -147,3 +147,6 @@ export const CONFIG_CONTRACT_VERSION = 1;
 
 /** The Unified Markdown Document: one page body, its blocks, and their exact source spans, read by rendering, twins, diffs, imports, and edits. */
 export const MARKDOWN_DOCUMENT_VERSION = 1;
+
+/** The Node and OS Compatibility matrix: what one `mizzen verify --runtime` run observed about a built folder. */
+export const RUNTIME_MATRIX_VERSION = 1;

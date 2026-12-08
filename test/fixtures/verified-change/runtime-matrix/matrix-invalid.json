@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "build": "not-a-hash",
+  "colour": "red",
+  "paths": [
+    { "path": "/absolute.html", "length": 14, "normalization": "nfc" },
+    { "path": "cafe\u0301/decomposed.html", "length": 20, "normalization": "nfc" },
+    { "path": "docs/long.html", "length": 3, "normalization": "half" },
+    { "path": "docs/long.html", "length": 13, "normalization": "nfc", "extra": true },
+    "not-a-record"
+  ],
+  "runtime": { "node": "", "platform": "plan9", "arch": "arm64", "host": "x" }
+}

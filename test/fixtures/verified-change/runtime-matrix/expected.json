@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "file": "matrix-complete.json",
+  "invalid": "matrix-invalid.json",
+  "codes": [
+    "runtime-matrix.build",
+    "runtime-matrix.unknown-key",
+    "runtime-matrix.path",
+    "runtime-matrix.path",
+    "runtime-matrix.length",
+    "runtime-matrix.normalization",
+    "runtime-matrix.unknown-key",
+    "runtime-matrix.length",
+    "runtime-matrix.path",
+    "runtime-matrix.unknown-key",
+    "runtime-matrix.runtime",
+    "runtime-matrix.runtime",
+    "runtime-matrix.version"
+  ],
+  "paths": [
+    "/build",
+    "/colour",
+    "/paths/0/path",
+    "/paths/1/path",
+    "/paths/2/length",
+    "/paths/2/normalization",
+    "/paths/3/extra",
+    "/paths/3/length",
+    "/paths/4",
+    "/runtime/host",
+    "/runtime/node",
+    "/runtime/platform",
+    "/version"
+  ]
+}

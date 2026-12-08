@@ -479,9 +479,12 @@ export async function buildDependencyGraph(options: DependencyGraphOptions): Pro
   const dataIds: string[] = [];
   const dataPaths: string[] = [];
   const filePaths = new Set<string>();
+  /** Identity to the name the checkout stores, so a page read uses the entry discovery actually saw. */
+  const diskOf = new Map<string, string>();
 
   for (const file of discovered) {
     const path = normalize(file.path);
+    diskOf.set(path, normalize(file.disk));
     filePaths.add(path);
     if (file.kind === "doc") {
       pagePaths.push(path);
@@ -697,7 +700,7 @@ export async function buildDependencyGraph(options: DependencyGraphOptions): Pro
   };
 
   for (const path of pagePaths) {
-    const source = await readFile(resolve(sourceDir, path), "utf8");
+    const source = await readFile(resolve(sourceDir, diskOf.get(path) ?? path), "utf8");
     const front = parseFrontMatter(source, path);
     if (typeof front.data.image === "string") addAssetEdge(path, front.data.image);
     addBodyAssetEdges(path, front.body, front.bodyLine);
