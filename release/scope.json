@@ -3546,6 +3546,34 @@
       "epic": 2120,
       "issue": 2138,
       "release": "0.2.11"
+    },
+    {
+      "id": "independent-conformance-1",
+      "title": "Independent Producer and Consumer Conformance: public contract and fixtures",
+      "status": "shipped",
+      "test": "test/independent-conformance-spec.test.ts",
+      "epic": 2161,
+      "issue": 2179,
+      "release": "0.2.12"
+    },
+    {
+      "id": "independent-conformance-2",
+      "title": "Independent Producer and Consumer Conformance: independent producer and consumer checks",
+      "status": "shipped",
+      "test": "test/independent-conformance.test.ts",
+      "epic": 2161,
+      "issue": 2180,
+      "release": "0.2.12"
+    },
+    {
+      "id": "independent-conformance-3",
+      "title": "Independent Producer and Consumer Conformance verified from the installed package",
+      "status": "shipped",
+      "case": "acc-0212-independent-conformance",
+      "test": "test/verified-change/independent-conformance.test.ts",
+      "epic": 2161,
+      "issue": 2181,
+      "release": "0.2.12"
     }
   ]
 }
