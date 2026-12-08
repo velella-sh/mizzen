@@ -323,8 +323,8 @@ export interface ReceiptVerification {
   readonly failures: readonly VerificationFailure[];
 }
 
-/** The public contract check one conformance case runs. */
-export type ChangeConformanceKind = "envelope" | "bundle";
+/** The public contract check one conformance case runs. `producer` and `consumer` are judged by an independent implementation. */
+export type ChangeConformanceKind = "envelope" | "bundle" | "producer" | "consumer";
 
 /** The outcome one fixture must produce. An unknown value runs nothing and fails as unexecuted. */
 export type ChangeConformanceExpectation =

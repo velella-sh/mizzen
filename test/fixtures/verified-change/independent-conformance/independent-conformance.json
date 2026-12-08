@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "consumer-restricted",
+      "kind": "consumer",
+      "expectation": "visibility-restricted",
+      "fixture": "consumer-restricted.json"
+    },
+    {
+      "id": "consumer-tampered",
+      "kind": "consumer",
+      "expectation": "tampered",
+      "fixture": "consumer-tampered.json"
+    },
+    {
+      "id": "consumer-valid",
+      "kind": "consumer",
+      "expectation": "valid",
+      "fixture": "consumer-valid.json"
+    },
+    {
+      "id": "consumer-version-mismatch",
+      "kind": "consumer",
+      "expectation": "version-mismatch",
+      "fixture": "consumer-version-mismatch.json"
+    },
+    {
+      "id": "producer-invalid",
+      "kind": "producer",
+      "expectation": "invalid",
+      "fixture": "producer-invalid.json",
+      "codes": ["change-envelope.evidence-unknown"]
+    },
+    {
+      "id": "producer-valid",
+      "kind": "producer",
+      "expectation": "valid",
+      "fixture": "producer-valid.json"
+    }
+  ]
+}

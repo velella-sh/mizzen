@@ -17,7 +17,9 @@ manifest and the report. Additive fixture fields keep version 1; a change to wha
 case order, or to a status bumps it.
 
 The manifest's `kind` and `expectation` are open strings in the schema. Version 1 runs the values named below; an
-unknown value is `unexecuted`, so a newer manifest cannot pass by naming a check this build does not have.
+unknown value is `unexecuted`, so a newer manifest cannot pass by naming a check this build does not have. The
+`producer` and `consumer` kinds are judged by an independent implementation and cross-checked against the engine; see
+[Independent Producer and Consumer Conformance](independent-conformance.md).
 
 The contract types live in `src/contracts/verification.ts` and are type-only. The runner lives in
 `src/verification/conformance.ts`, so the package entry stays `version` only and no engine module becomes public by

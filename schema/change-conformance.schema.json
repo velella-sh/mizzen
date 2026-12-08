@@ -33,7 +33,7 @@
         },
         "kind": {
           "$ref": "#/$defs/text",
-          "description": "The public contract check: `envelope` or `bundle` in version 1. An unknown kind runs nothing and fails as unexecuted."
+          "description": "The public contract check: `envelope`, `bundle`, `chain`, `producer`, or `consumer` in version 1. `producer` and `consumer` are judged by an independent implementation and cross-checked against the engine. An unknown kind runs nothing and fails as unexecuted."
         },
         "expectation": {
           "$ref": "#/$defs/text",

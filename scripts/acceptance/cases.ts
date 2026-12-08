@@ -33,6 +33,7 @@ import { acceptDataIterators } from "./data-iterators.ts";
 import { acceptAdoptionRecipes } from "./adoption-recipes.ts";
 import { acceptRealWorldCorpus } from "./real-world-corpus.ts";
 import { acceptReceiptChain } from "./receipt-chain.ts";
+import { acceptIndependentConformance } from "./independent-conformance.ts";
 
 /** Runs one CLI command and returns its exit status and output. */
 export interface RunResult {
@@ -2307,6 +2308,7 @@ export const CASES: readonly AcceptanceCase[] = [
   { id: "acc-0210-adoption-recipes", title: "Set up a basic site, a data-driven site, and a verified change from the installed package", run: acceptAdoptionRecipes },
   { id: "acc-0210-real-world-corpus", title: "Evaluate pinned public-site snapshots twice from the installed package and match the recorded baseline", run: acceptRealWorldCorpus },
   { id: "acc-0210-receipt-chain", title: "Verify the change-to-publish receipt chain offline through conformance and trace replay", run: acceptReceiptChain },
+  { id: "acc-0212-independent-conformance", title: "Verify the producer and consumer contracts with an independent implementation through conformance", run: acceptIndependentConformance },
   externalEvidence,
   coverageDrivenAuthoring,
   blog,
