@@ -12,7 +12,6 @@ import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import type { ErrorObject } from "ajv";
 import type { Ajv2020 as Ajv2020Class } from "ajv/dist/2020.js";
-import type { PortableKnowledgeBundle } from "../contracts/knowledge.ts";
 import type {
   ChangeConformanceCase,
   ChangeConformanceCaseResult,
@@ -22,9 +21,11 @@ import type {
 } from "../contracts/verification.ts";
 import { CHANGE_CONFORMANCE_VERSION } from "../contracts/version.ts";
 import { canonicalJson } from "../data/lock.ts";
+import { produceChangeEnvelope } from "../producer/index.ts";
 import { verifyPortableKnowledgeBundle } from "../knowledge/bundle.ts";
 import { parseChangeEnvelope } from "../verified-change/envelope.ts";
 import { parseReceiptChain } from "../verified-change/receipt-chain.ts";
+import { independentConsumeBundleWrapper, independentProduceEnvelope } from "./independent.ts";
 
 // ajv is CommonJS: its default export is the class at run time, but its types name it.
 const Ajv2020 = createRequire(import.meta.url)("ajv/dist/2020.js") as typeof Ajv2020Class;
@@ -33,8 +34,8 @@ const schema = JSON.parse(
 ) as object;
 const validateShape = new Ajv2020({ strict: true, allErrors: true }).compile(schema);
 
-/** The checks version 1 runs. */
-const KINDS = new Set(["envelope", "bundle", "chain"]);
+/** The checks version 1 runs. `producer` and `consumer` are the independent implementation's checks. */
+const KINDS = new Set(["envelope", "bundle", "chain", "producer", "consumer"]);
 
 /** The expectations version 1 judges. */
 const EXPECTATIONS = new Set(["valid", "invalid", "tampered", "visibility-restricted", "version-mismatch"]);
@@ -58,7 +59,8 @@ const VERSION_CODES = new Set(["change-envelope.version", "knowledge-bundle.vers
 /** What one public check observed. */
 interface Checked {
   readonly problems: readonly ChangeConformanceProblem[];
-  readonly bundle?: PortableKnowledgeBundle;
+  /** A verified bundle's policy and entry visibility, kept as a summary so `bundle` and `consumer` share one check. */
+  readonly bundle?: { readonly policy: { readonly public: boolean }; readonly entries: readonly { readonly visibility: string }[] };
 }
 
 /** Compares strings by code point so every platform sorts alike. */
@@ -164,8 +166,77 @@ function checkBundle(value: unknown): Checked {
   const result = verifyPortableKnowledgeBundle(value.document, files);
   return {
     problems: result.problems.map((problem) => at(problem.path, problem.code, problem.message)),
-    ...(result.bundle === undefined ? {} : { bundle: result.bundle }),
+    ...(result.bundle === undefined ? {} : { bundle: { policy: { public: result.bundle.policy.public }, entries: result.bundle.entries.map((entry) => ({ visibility: entry.visibility })) } }),
   };
+}
+
+/**
+ * Runs a producer fixture through the independent producer and cross-checks the engine, so the case proves the two
+ * implementations agree rather than that one agrees with itself. A disagreement is a positioned
+ * `change-conformance.disagreement`.
+ */
+function checkProducer(value: unknown): Checked {
+  const independent = independentProduceEnvelope(value);
+  const engine = produceChangeEnvelopeInput(value);
+  const problems: ChangeConformanceProblem[] = independent.problems.map((problem) => at(problem.path, problem.code, problem.message));
+  const disagreement = disagreementOf("producer", independent, engine);
+  if (disagreement !== undefined) problems.push(disagreement);
+  return { problems };
+}
+
+/** Runs a consumer fixture through the independent consumer and cross-checks the engine. */
+function checkConsumer(value: unknown): Checked {
+  const independent = independentConsumeBundleWrapper(value);
+  const engine = consumerEngineResult(value);
+  const problems: ChangeConformanceProblem[] = independent.problems.map((problem) => at(problem.path, problem.code, problem.message));
+  const disagreement = disagreementOf("consumer", independent, engine);
+  if (disagreement !== undefined) problems.push(disagreement);
+  return { problems, ...(independent.bundle === undefined ? {} : { bundle: independent.bundle }) };
+}
+
+/** The engine's answer for the same producer input, as a comparable id and code list. */
+function produceChangeEnvelopeInput(value: unknown): { readonly id?: string; readonly codes: readonly string[] } {
+  const result = produceChangeEnvelope(value as Parameters<typeof produceChangeEnvelope>[0]);
+  return { ...(result.envelope === undefined ? {} : { id: result.envelope.id }), codes: result.problems.map((problem) => problem.code) };
+}
+
+/** The engine's answer for the same consumer wrapper, as a comparable id and code list. */
+function consumerEngineResult(value: unknown): { readonly id?: string; readonly codes: readonly string[] } {
+  if (!isObject(value) || !("document" in value) || !isObject(value.document)) return { codes: [] };
+  const files = new Map<string, string>();
+  if (isObject(value.files)) {
+    for (const [path, text] of Object.entries(value.files)) {
+      if (typeof text === "string") files.set(path, text);
+    }
+  }
+  const result = verifyPortableKnowledgeBundle(value.document, files);
+  return { ...(result.bundle === undefined ? {} : { id: result.bundle.id }), codes: result.problems.map((problem) => problem.code) };
+}
+
+/**
+ * The positioned `change-conformance.disagreement` when the independent result and the engine result carry a different
+ * id or code set, or `undefined` when they agree. Exported so a test can prove a real disagreement fails rather than
+ * trusting the cross-check never to fire.
+ */
+export function disagreementOf(
+  kind: "producer" | "consumer",
+  independent: { readonly id?: string; readonly problems: readonly ChangeConformanceProblem[] },
+  engine: { readonly id?: string; readonly codes: readonly string[] },
+): ChangeConformanceProblem | undefined {
+  const independentCodes = [...new Set(independent.problems.map((problem) => problem.code))].sort(byCode);
+  const engineCodes = [...new Set(engine.codes)].sort(byCode);
+  if (independent.id === engine.id && canonicalJson(independentCodes) === canonicalJson(engineCodes)) return undefined;
+  return at(
+    "",
+    "change-conformance.disagreement",
+    `The independent ${kind} and the engine disagree: the independent check reports ${describe(independent.id, independentCodes)} and the engine reports ${describe(engine.id, engineCodes)}.`,
+  );
+}
+
+/** A short id-and-codes summary for a disagreement sentence. */
+function describe(id: string | undefined, codes: readonly string[]): string {
+  const derived = id === undefined ? "no id" : `id ${id}`;
+  return codes.length === 0 ? `${derived} and no code` : `${derived} with ${codes.join(", ")}`;
 }
 
 /** True when a check's observation meets the expectation the manifest declared. */
@@ -184,7 +255,7 @@ function meetsExpectation(
     case "version-mismatch":
       return checked.problems.some((problem) => VERSION_CODES.has(problem.code));
     case "visibility-restricted":
-      return kind === "bundle" && checked.problems.length === 0 && checked.bundle !== undefined
+      return (kind === "bundle" || kind === "consumer") && checked.problems.length === 0 && checked.bundle !== undefined
         && !checked.bundle.policy.public
         && checked.bundle.entries.every((item) => item.visibility === "restricted");
     default:
@@ -222,7 +293,15 @@ function resultOf(entry: ChangeConformanceCase, text: string | undefined): Chang
       problems: [at("", "change-conformance.invalid-fixture", `Fixture "${entry.fixture}" is not valid JSON.`)],
     };
   }
-  const checked = entry.kind === "envelope" ? checkEnvelope(value) : entry.kind === "chain" ? checkChain(value) : checkBundle(value);
+  const checked = entry.kind === "envelope"
+    ? checkEnvelope(value)
+    : entry.kind === "chain"
+      ? checkChain(value)
+      : entry.kind === "producer"
+        ? checkProducer(value)
+        : entry.kind === "consumer"
+          ? checkConsumer(value)
+          : checkBundle(value);
   const codes = [...new Set(checked.problems.map((problem) => problem.code))].sort(byCode);
   const holds = meetsExpectation(entry, entry.kind, checked);
   const wanted = entry.codes ?? [];

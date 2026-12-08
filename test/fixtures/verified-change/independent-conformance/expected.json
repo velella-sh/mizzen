@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "passed": true,
+  "cases": [
+    {
+      "id": "consumer-restricted",
+      "status": "passed",
+      "codes": []
+    },
+    {
+      "id": "consumer-tampered",
+      "status": "passed",
+      "codes": ["knowledge-bundle.content-mismatch"]
+    },
+    {
+      "id": "consumer-valid",
+      "status": "passed",
+      "codes": []
+    },
+    {
+      "id": "consumer-version-mismatch",
+      "status": "passed",
+      "codes": ["knowledge-bundle.version"]
+    },
+    {
+      "id": "producer-invalid",
+      "status": "passed",
+      "codes": ["change-envelope.evidence-unknown"]
+    },
+    {
+      "id": "producer-valid",
+      "status": "passed",
+      "codes": []
+    }
+  ]
+}
