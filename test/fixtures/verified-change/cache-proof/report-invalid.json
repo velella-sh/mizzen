@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "digest": "not-a-digest",
+  "scenarios": [
+    { "id": "cosmic-rays", "status": "maybe" },
+    { "id": "clean-hit", "status": "restored" },
+    { "id": "missing-entry", "status": "missed", "reason": "because" },
+    { "id": "corrupt-manifest", "status": "missed" },
+    { "id": "corrupt-file", "status": "restored", "digest": "nope", "files": -1 },
+    { "id": "incompatible-format", "status": "missed", "reason": "incompatible", "surprise": true },
+    { "id": "interrupted-write", "status": "failed", "pos": { "file": "", "line": 0, "column": 1, "endLine": 1, "endColumn": 1 } }
+  ]
+}

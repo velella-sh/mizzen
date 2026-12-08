@@ -1,0 +1,113 @@
+{
+  "version": 1,
+  "hazards": [
+    "clean-hit",
+    "missing-entry",
+    "corrupt-manifest",
+    "corrupt-file",
+    "incompatible-format",
+    "symlink-entry",
+    "interrupted-write",
+    "concurrent-readers",
+    "fuzz-tamper"
+  ],
+  "cases": [
+    {
+      "id": "ok",
+      "input": "report-ok.json",
+      "report": true,
+      "passes": true,
+      "restored": [
+        "clean-hit",
+        "symlink-entry",
+        "interrupted-write",
+        "concurrent-readers",
+        "fuzz-tamper"
+      ],
+      "missed": [
+        "missing-entry",
+        "corrupt-manifest",
+        "corrupt-file",
+        "incompatible-format"
+      ],
+      "codes": [],
+      "paths": [],
+      "skipped": []
+    },
+    {
+      "id": "skipped",
+      "input": "report-skipped.json",
+      "report": true,
+      "passes": true,
+      "restored": [
+        "clean-hit",
+        "interrupted-write",
+        "concurrent-readers",
+        "fuzz-tamper"
+      ],
+      "missed": [
+        "missing-entry",
+        "corrupt-manifest",
+        "corrupt-file",
+        "incompatible-format"
+      ],
+      "skipped": [
+        "symlink-entry"
+      ],
+      "codes": [],
+      "paths": []
+    },
+    {
+      "id": "failed",
+      "input": "report-failed.json",
+      "report": true,
+      "passes": false,
+      "restored": [
+        "clean-hit",
+        "corrupt-file",
+        "symlink-entry",
+        "interrupted-write"
+      ],
+      "missed": [
+        "missing-entry",
+        "corrupt-manifest",
+        "incompatible-format",
+        "concurrent-readers"
+      ],
+      "codes": [],
+      "paths": [],
+      "skipped": []
+    },
+    {
+      "id": "invalid",
+      "input": "report-invalid.json",
+      "report": false,
+      "codes": [
+        "cache-proof.digest",
+        "cache-proof.scenario",
+        "cache-proof.scenario",
+        "cache-proof.scenario",
+        "cache-proof.scenario",
+        "cache-proof.scenario",
+        "cache-proof.scenario",
+        "cache-proof.scenario",
+        "cache-proof.scenario",
+        "cache-proof.pos",
+        "cache-proof.version"
+      ],
+      "paths": [
+        "/digest",
+        "/scenarios/0/id",
+        "/scenarios/0/status",
+        "/scenarios/1/digest",
+        "/scenarios/2/reason",
+        "/scenarios/3/reason",
+        "/scenarios/4/digest",
+        "/scenarios/4/files",
+        "/scenarios/5",
+        "/scenarios/6/pos",
+        "/version"
+      ]
+    }
+  ]
+}

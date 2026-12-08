@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "digest": "b7f3a6b8cdaa8069d7686e7f01f2de41eeb5fd403f420709b64ab9b5c2d458f3",
+  "scenarios": [
+    {
+      "id": "clean-hit",
+      "status": "restored",
+      "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+      "files": 2
+    },
+    {
+      "id": "missing-entry",
+      "status": "missed",
+      "reason": "missing"
+    },
+    {
+      "id": "corrupt-manifest",
+      "status": "missed",
+      "reason": "corrupt"
+    },
+    {
+      "id": "corrupt-file",
+      "status": "restored",
+      "digest": "b7f3a6b8cdaa8069d7686e7f01f2de41eeb5fd403f420709b64ab9b5c2d458f3",
+      "files": 2
+    },
+    {
+      "id": "incompatible-format",
+      "status": "missed",
+      "reason": "incompatible"
+    },
+    {
+      "id": "symlink-entry",
+      "status": "restored",
+      "digest": "b7f3a6b8cdaa8069d7686e7f01f2de41eeb5fd403f420709b64ab9b5c2d458f3",
+      "files": 2
+    },
+    {
+      "id": "interrupted-write",
+      "status": "restored",
+      "digest": "b7f3a6b8cdaa8069d7686e7f01f2de41eeb5fd403f420709b64ab9b5c2d458f3",
+      "files": 2
+    },
+    {
+      "id": "concurrent-readers",
+      "status": "missed",
+      "reason": "corrupt"
+    },
+    {
+      "id": "fuzz-tamper",
+      "status": "failed",
+      "pos": {
+        "file": "out/index.html",
+        "line": 1,
+        "column": 1,
+        "endLine": 1,
+        "endColumn": 1
+      }
+    }
+  ]
+}

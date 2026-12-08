@@ -153,3 +153,6 @@ export const RUNTIME_MATRIX_VERSION = 1;
 
 /** The content manifest contract: `schema/content-manifest.schema.json`, the `BuildResult.contents` document, and its diagnostic codes. */
 export const CONTENT_MANIFEST_VERSION = 1;
+
+/** The Cache Correctness proof: the reference output's digest and the outcome of every hazard a cache restore faces. */
+export const CACHE_PROOF_VERSION = 1;

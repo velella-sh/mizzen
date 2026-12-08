@@ -147,9 +147,21 @@ test("parseArgs: reproduce reads its flags and refuses bad input", () => {
     root: "site",
     out: "o",
     check: true,
+    cacheProof: false,
     format: "json",
     theme: "t",
   });
+  // `--cache-proof` builds the site itself, so it reads no report and its one positional is the site root.
+  assert.deepEqual(options(["reproduce", "site", "--cache-proof"]), {
+    command: "reproduce",
+    manifest: "",
+    root: "site",
+    out: "dist",
+    check: false,
+    cacheProof: true,
+    format: "text",
+  });
+  assert.match(error(["reproduce", "a", "b", "--cache-proof"]), /unexpected argument: b/);
 });
 
 test("parseArgs: compare needs two reports and validates --format", () => {

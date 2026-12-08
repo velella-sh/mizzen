@@ -527,8 +527,8 @@ export const CLI_COMMANDS: readonly CliCommandDefinition[] = [
     phrase: "reproduce",
     command: "reproduce",
     args: ["<report>", "[dir]"],
-    summary: "Preflight a recorded build, rebuild it, and compare the reports (--check: preflight only)",
-    help: "  reproduce <report> [dir]  Preflight a recorded build, rebuild it, and compare the reports (--check: preflight only)",
+    summary: "Preflight a recorded build, rebuild it, and compare the reports (--check: preflight only, --cache-proof: prove the cache)",
+    help: "  reproduce <report> [dir]  Preflight a recorded build, rebuild it, and compare the reports (--check: preflight only, --cache-proof: prove the cache)",
   },
   {
     phrase: "stale",
@@ -738,6 +738,10 @@ export const CLI_OPTIONS: readonly CliOptionDefinition[] = [
   {
     flags: "--check",
     help: "  --check              For data fetch: compare with mizzen.lock.json without writing; for data transform-diff: exit 1 on a change, 2 on a failure; for reproduce: preflight only",
+  },
+  {
+    flags: "--cache-proof",
+    help: "  --cache-proof        For reproduce: build the site and prove its cache output under every hazard; writes .mizzen/cache-proof.json",
   },
   {
     flags: "--allow-dirty",

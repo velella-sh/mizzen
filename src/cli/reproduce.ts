@@ -1,5 +1,6 @@
 /** `mizzen reproduce` and `mizzen compare`: preflight a recorded build, rebuild it, and attribute the differences. */
 import { join } from "node:path";
+import { cacheProofCommand } from "./cache-proof.ts";
 import { build } from "../pipeline/build.ts";
 import {
   BUILD_REPORT_PATH,
@@ -25,6 +26,8 @@ export interface ReproduceOptions {
   /** Theme root, already resolved. */
   readonly themeRoot: string;
   readonly check: boolean;
+  /** Run a cache proof over the output folder instead of reproducing the report. */
+  readonly cacheProof?: boolean;
   readonly format: "text" | "json";
   readonly asOf?: string;
   readonly base?: string;
@@ -44,8 +47,23 @@ function preflightJson(preflight: Preflight): unknown {
 /**
  * Reads `options.manifest`, names every missing input or incompatible version, then builds without the cache and
  * compares the fresh report with the recorded one. A fatal preflight problem stops before the build.
+ *
+ * With `cacheProof`, the build runs and the cache proof restores its finished output under every hazard instead of
+ * comparing reports. The proof writes `.mizzen/cache-proof.json` and exits `1` when any hazard published bytes that
+ * differ from the build, so a cache that would hand a build wrong output fails the run.
  */
 export async function reproduce(options: ReproduceOptions): Promise<ReproduceResult> {
+  if (options.cacheProof === true) {
+    return cacheProofCommand({
+      root: options.root,
+      out: options.out,
+      themeRoot: options.themeRoot,
+      format: options.format,
+      ...(options.asOf === undefined ? {} : { asOf: options.asOf }),
+      ...(options.base === undefined ? {} : { base: options.base }),
+    });
+  }
+
   const read = await readBuildReport(options.manifest);
   if ("error" in read) return { code: 2, output: "", problems: [read.error] };
 
