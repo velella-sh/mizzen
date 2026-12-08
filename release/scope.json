@@ -3163,6 +3163,34 @@
       "release": "0.2.11"
     },
     {
+      "id": "cache-proof-1",
+      "title": "Cache Correctness: public contract and fixtures",
+      "status": "shipped",
+      "test": "test/cache-proof-spec.test.ts",
+      "epic": 2122,
+      "issue": 2142,
+      "release": "0.2.11"
+    },
+    {
+      "id": "cache-proof-2",
+      "title": "Cache Correctness: preserve outputs under fuzz, crashes, concurrency, symlinks, and corruption",
+      "status": "shipped",
+      "test": "test/cache-proof-diagnose.test.ts",
+      "epic": 2122,
+      "issue": 2143,
+      "release": "0.2.11"
+    },
+    {
+      "id": "cache-proof-3",
+      "title": "Cache Correctness verified from the installed package",
+      "status": "shipped",
+      "case": "acc-0211-cache-proof",
+      "test": "test/verified-change/cache-proof.test.ts",
+      "epic": 2122,
+      "issue": 2144,
+      "release": "0.2.11"
+    },
+    {
       "id": "streaming-scale-1",
       "title": "Memory-Efficient Processing at Scale: public contract and fixtures",
       "status": "shipped",

@@ -28,6 +28,7 @@ import { acceptPipelineBoundaries } from "./pipeline-boundaries.ts";
 import { acceptMarkdownDocument } from "./markdown-document.ts";
 import { acceptRuntimeMatrix } from "./runtime-matrix.ts";
 import { acceptArtifactStore } from "./artifact-store.ts";
+import { acceptCacheProof } from "./cache-proof.ts";
 import { acceptAdoptionRecipes } from "./adoption-recipes.ts";
 import { acceptRealWorldCorpus } from "./real-world-corpus.ts";
 import { acceptReceiptChain } from "./receipt-chain.ts";
@@ -2300,6 +2301,7 @@ export const CASES: readonly AcceptanceCase[] = [
   { id: "acc-0211-markdown-document", title: "Read one Markdown document for the twin and the HTML and write the same blocks from the installed package", run: acceptMarkdownDocument },
   { id: "acc-0211-runtime-matrix", title: "Record the Node and OS compatibility matrix twice from the installed package and compare a run against it", run: acceptRuntimeMatrix },
   { id: "acc-0211-artifact-store", title: "Reuse unchanged artifacts between builds from the installed package", run: acceptArtifactStore },
+  { id: "acc-0211-cache-proof", title: "Prove the whole-build cache restores the reference bytes under every hazard from the installed package", run: acceptCacheProof },
   { id: "acc-0210-adoption-recipes", title: "Set up a basic site, a data-driven site, and a verified change from the installed package", run: acceptAdoptionRecipes },
   { id: "acc-0210-real-world-corpus", title: "Evaluate pinned public-site snapshots twice from the installed package and match the recorded baseline", run: acceptRealWorldCorpus },
   { id: "acc-0210-receipt-chain", title: "Verify the change-to-publish receipt chain offline through conformance and trace replay", run: acceptReceiptChain },

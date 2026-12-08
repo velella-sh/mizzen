@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Mizzen cache proof report",
+  "description": "`.mizzen/cache-proof.json`: the versioned `CacheProofReport` that `mizzen reproduce --cache-proof` writes. It names the reference output's digest and the outcome of every hazard a whole-build cache restore faces — an absent entry, a corrupt manifest, a corrupt file, a foreign format, a symbolic link, an interrupted write, concurrent readers, and fuzzed bytes. Every hazard either restores the reference bytes exactly or is a clean miss; a scenario whose status is `failed` is a cache that would have handed a build wrong output.",
+  "type": "object",
+  "required": ["version", "digest", "scenarios"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "description": "The report format. Only 1 exists; Mizzen 0.2.11 reads it."
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "SHA-256 of the reference output: `path\\0sha256` of every file, sorted by path, hashed once more."
+    },
+    "scenarios": {
+      "type": "array",
+      "description": "Every hazard, one per scenario id, in canonical order.",
+      "items": { "$ref": "#/$defs/scenario" }
+    }
+  },
+  "$defs": {
+    "scenarioId": {
+      "enum": ["clean-hit", "missing-entry", "corrupt-manifest", "corrupt-file", "incompatible-format", "symlink-entry", "interrupted-write", "concurrent-readers", "fuzz-tamper"],
+      "description": "One of the nine hazards a cache proof exercises, in the order a report lists them."
+    },
+    "pos": {
+      "type": "object",
+      "description": "Where a failed hazard points: one cache file, 1-based, with the end not before the start.",
+      "required": ["file", "line", "column", "endLine", "endColumn"],
+      "additionalProperties": false,
+      "properties": {
+        "file": { "type": "string", "minLength": 1, "description": "The cache file, relative to the cache root." },
+        "line": { "type": "integer", "minimum": 1 },
+        "column": { "type": "integer", "minimum": 1 },
+        "endLine": { "type": "integer", "minimum": 1 },
+        "endColumn": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "scenario": {
+      "type": "object",
+      "description": "One hazard and what it produced: the reference bytes, a clean miss, or output that must never have been published.",
+      "required": ["id", "status"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/scenarioId" },
+        "status": {
+          "enum": ["restored", "missed", "skipped", "failed"],
+          "description": "`restored` when the reference bytes came back, `missed` when the entry was refused, `skipped` when the platform cannot exercise the hazard, `failed` otherwise."
+        },
+        "reason": {
+          "enum": ["missing", "corrupt", "incompatible"],
+          "description": "Why the entry was refused; required when status is `missed`."
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Why the hazard could not be exercised; required when status is `skipped`."
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "SHA-256 of the bytes this scenario restored; required when status is `restored`."
+        },
+        "files": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "How many files this scenario restored; present only when status is `restored`."
+        },
+        "pos": { "$ref": "#/$defs/pos", "description": "Where the cache file that produced a `failed` outcome sits." }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "status": { "const": "restored" } }, "required": ["status"] },
+          "then": { "properties": { "digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" } }, "required": ["digest"] }
+        },
+        {
+          "if": { "properties": { "status": { "const": "missed" } }, "required": ["status"] },
+          "then": { "properties": { "reason": { "enum": ["missing", "corrupt", "incompatible"] } }, "required": ["reason"] }
+        },
+        {
+          "if": { "properties": { "status": { "const": "skipped" } }, "required": ["status"] },
+          "then": { "properties": { "note": { "type": "string", "minLength": 1 } }, "required": ["note"] }
+        }
+      ]
+    }
+  }
+}

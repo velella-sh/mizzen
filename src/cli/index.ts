@@ -504,6 +504,7 @@ type ReproduceOpts = {
   readonly out: string;
   readonly theme?: string;
   readonly check: boolean;
+  readonly cacheProof: boolean;
   readonly format: "text" | "json";
 };
 
@@ -1295,13 +1296,14 @@ function parseDiff(args: readonly string[]): Parsed {
   };
 }
 
-/** Parses `reproduce <report> [dir] [--out <dir>] [--theme <dir>] [--check] [--format text|json]`. */
+/** Parses `reproduce <report> [dir] [--out <dir>] [--theme <dir>] [--check] [--cache-proof] [--format text|json]`. */
 function parseReproduce(args: readonly string[]): Parsed {
   let manifest: string | undefined;
   let root: string | undefined;
   let out = "dist";
   let theme: string | undefined;
   let check = false;
+  let cacheProof = false;
   let format: "text" | "json" = "text";
   for (let i = 0; i < args.length; i++) {
     const arg = args[i]!;
@@ -1315,6 +1317,7 @@ function parseReproduce(args: readonly string[]): Parsed {
       if (arg === "--out") out = value();
       else if (arg === "--theme") theme = value();
       else if (arg === "--check") check = true;
+      else if (arg === "--cache-proof") cacheProof = true;
       else if (arg === "--format") {
         const raw = value();
         if (raw !== "text" && raw !== "json") return { error: `--format for reproduce must be text or json, not ${raw}` };
@@ -1327,6 +1330,23 @@ function parseReproduce(args: readonly string[]): Parsed {
       return { error: err instanceof Error ? err.message : String(err) };
     }
   }
+  // A cache proof builds the site itself and proves its output, so it reads no recorded report and its first positional
+  // is the site root; every other reproduction reads a report and then an optional root.
+  if (cacheProof) {
+    if (root !== undefined) return { error: `unexpected argument: ${root}` };
+    return {
+      options: {
+        command: "reproduce",
+        manifest: "",
+        root: manifest ?? ".",
+        out,
+        check,
+        cacheProof,
+        format,
+        ...(theme === undefined ? {} : { theme }),
+      },
+    };
+  }
   if (manifest === undefined) return { error: "reproduce needs a report: mizzen reproduce <report> [dir]" };
   return {
     options: {
@@ -1335,6 +1355,7 @@ function parseReproduce(args: readonly string[]): Parsed {
       root: root ?? ".",
       out,
       check,
+      cacheProof,
       format,
       ...(theme === undefined ? {} : { theme }),
     },
@@ -2900,6 +2921,7 @@ export async function main(args: readonly string[], io: Io = {}): Promise<number
         out: resolve(options.out),
         themeRoot,
         check: options.check,
+        cacheProof: options.cacheProof,
         format: options.format,
       });
       if (result.output !== "") write(result.output);
