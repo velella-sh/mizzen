@@ -15,7 +15,7 @@
     "cases/conflict.json"
   ],
   "pins": {
-    "mizzen": "0.2.10",
+    "mizzen": "0.2.11",
     "package": "source",
     "tools": [
       {

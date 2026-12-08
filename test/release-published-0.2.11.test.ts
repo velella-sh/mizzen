@@ -1,5 +1,5 @@
 /**
- * The 0.2.10 published-release verification: the release epic closes only when the tag, npm publication with
+ * The 0.2.11 published-release verification: the release epic closes only when the tag, npm publication with
  * provenance, the GitHub release, and a post-publish acceptance run on the exact installed version all exist and are
  * wired into the release workflow. This record ties those pieces together so a claim in the release epic points at a
  * committed, checked control rather than a manual note.
@@ -16,7 +16,7 @@ const workflow = parse(read(".github/workflows/release.yml")) as {
 };
 
 test("the release version is one number across the package, the scope, and the changelog", () => {
-  assert.equal(version, "0.2.10");
+  assert.equal(version, "0.2.11");
   const scope = JSON.parse(read("release/scope.json")) as { version: string };
   assert.equal(scope.version, version);
   const changelog = read("CHANGELOG.md");
