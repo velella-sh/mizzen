@@ -3491,6 +3491,34 @@
       "epic": 2121,
       "issue": 2141,
       "release": "0.2.11"
+    },
+    {
+      "id": "data-iterators-1",
+      "title": "Lazy Data Processing: public contract and fixtures",
+      "status": "shipped",
+      "test": "test/data-iterators-spec.test.ts",
+      "epic": 2120,
+      "issue": 2136,
+      "release": "0.2.11"
+    },
+    {
+      "id": "data-iterators-2",
+      "title": "Lazy Data Processing: records processed one at a time",
+      "status": "shipped",
+      "test": "test/data-iterators.test.ts",
+      "epic": 2120,
+      "issue": 2137,
+      "release": "0.2.11"
+    },
+    {
+      "id": "data-iterators-3",
+      "title": "Lazy Data Processing verified from the installed package",
+      "status": "shipped",
+      "case": "acc-0211-data-iterators",
+      "test": "test/verified-change/data-iterators.test.ts",
+      "epic": 2120,
+      "issue": 2138,
+      "release": "0.2.11"
     }
   ]
 }

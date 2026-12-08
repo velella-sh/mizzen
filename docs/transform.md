@@ -92,6 +92,12 @@ Changing a rule therefore refreshes the affected output, and an incremental buil
 records each collection's rules produce, plus every finding. It writes nothing: no cache, no lock, no output folder.
 Without `name`, it previews every collection that declares rules. The command exits `1` when a finding is an error.
 
+With `--json`, the document also carries `iterators`, the version 1 [lazy data processing](data-iterators.md) report:
+each collection's `read` kind, its read and kept counts, and for every step whether it `streaming` or `blocking` and
+how many records it holds. A transformation step holds one record at a time, a `filter` and a `dedupe` keep only a
+working array and a key set, and an aggregation keeps one accumulator per group instead of the records it summarized.
+The text output names the same facts on one line per collection.
+
 ## Comparing two rule versions
 
 `mizzen data transform-diff <baseline> <proposed> [dir] [--collection <name>] [--format text|json] [--check]`

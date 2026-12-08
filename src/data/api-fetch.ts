@@ -362,7 +362,8 @@ export async function fetchApiSource(options: ApiFetchOptions): Promise<ApiFetch
       }
       seen.set(id, pageNumber);
     }
-    records.push(...pageRecords);
+    // Append one at a time: a large page has more records than the spread operator's argument limit allows.
+    for (const record of pageRecords) records.push(record);
 
     if (totalBytes > options.limits.bytes) {
       return failure("data.api-source-too-large", `Collection "${options.collection}" reads ${totalBytes} bytes; the limit is ${options.limits.bytes}.`, `Raise collections.${options.collection}.limits.bytes, or split the API.`);

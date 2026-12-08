@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "collections": [
+    {
+      "name": "catalog",
+      "source": "data/catalog.yml",
+      "read": "whole",
+      "records": { "read": 3, "kept": 3 },
+      "held": { "records": 3 },
+      "materialized": true,
+      "operators": [
+        { "name": "transform:price-cents", "kind": "transform", "mode": "streaming", "buffered": 1 }
+      ]
+    },
+    {
+      "name": "events",
+      "source": "data/events.ndjson",
+      "read": "lines",
+      "records": { "read": 120, "kept": 118 },
+      "held": { "records": 118 },
+      "materialized": true,
+      "operators": [
+        { "name": "transform:only-published", "kind": "filter", "mode": "streaming", "buffered": 1 },
+        { "name": "transform:first-per-id", "kind": "dedupe", "mode": "streaming", "buffered": 1 }
+      ]
+    }
+  ]
+}

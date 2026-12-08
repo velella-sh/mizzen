@@ -65,6 +65,7 @@ test("the packed entry points export version and the contracts, and nothing else
     "CONSUMER_SDK_VERSION",
     "CONTENT_MANIFEST_VERSION",
     "DATA_BENCHMARK_VERSION",
+    "DATA_ITERATOR_VERSION",
     "DECISION_PROVENANCE_VERSION",
     "DEPENDENCY_FOOTPRINT_VERSION",
     "DOCSIFY_IMPORT_VERSION",

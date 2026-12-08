@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "collections": [
+    {
+      "name": "sales",
+      "source": "data/sales.yml",
+      "read": "whole",
+      "records": { "read": 5, "kept": 5 },
+      "held": { "records": 5 },
+      "materialized": true,
+      "operators": []
+    },
+    {
+      "name": "summary",
+      "source": "sales",
+      "read": "whole",
+      "records": { "read": 5, "kept": 2 },
+      "held": { "records": 2 },
+      "materialized": true,
+      "operators": [
+        { "name": "aggregate", "kind": "aggregate", "mode": "blocking", "buffered": 2 }
+      ]
+    },
+    {
+      "name": "orders",
+      "source": "data/orders.yml",
+      "read": "whole",
+      "records": { "read": 4, "kept": 4 },
+      "held": { "records": 4 },
+      "materialized": true,
+      "operators": [
+        { "name": "join", "kind": "join", "mode": "blocking", "buffered": 5 }
+      ]
+    }
+  ]
+}

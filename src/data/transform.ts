@@ -529,41 +529,37 @@ const RECORD_STEPS: Readonly<Record<string, RecordStep>> = {
   rename: applyRename,
 };
 
-/** `select`: keep only the listed paths, reporting each top-level field that was left out. */
-function selectRecords(
-  records: readonly DataRecord[],
+/** `select`: keep only the listed paths of one record, reporting each top-level field that was left out. */
+function selectRecord(
+  record: DataRecord,
   step: Extract<TransformStep, { readonly op: "select" }>,
   event: (record: DataRecord, path: string, target: string, from: unknown, to: unknown) => void,
-): readonly DataRecord[] {
-  return records.map((record) => {
-    let fields: Fields = {};
-    for (const path of step.fields) {
-      const read = readPath(record.fields, path);
-      if (read.found) fields = writePath(fields, path, read.value);
-    }
-    for (const key of Object.keys(record.fields)) {
-      if (!Object.hasOwn(fields, key)) event(record, key, key, record.fields[key], undefined);
-    }
-    return withFields(record, fields);
-  });
+): DataRecord {
+  let fields: Fields = {};
+  for (const path of step.fields) {
+    const read = readPath(record.fields, path);
+    if (read.found) fields = writePath(fields, path, read.value);
+  }
+  for (const key of Object.keys(record.fields)) {
+    if (!Object.hasOwn(fields, key)) event(record, key, key, record.fields[key], undefined);
+  }
+  return withFields(record, fields);
 }
 
-/** `remove`: drop the listed paths, reporting each value that was there. */
-function removeRecords(
-  records: readonly DataRecord[],
+/** `remove`: drop the listed paths of one record, reporting each value that was there. */
+function removeRecord(
+  record: DataRecord,
   step: Extract<TransformStep, { readonly op: "remove" }>,
   event: (record: DataRecord, path: string, target: string, from: unknown, to: unknown) => void,
-): readonly DataRecord[] {
-  return records.map((record) => {
-    let fields = record.fields;
-    for (const path of step.fields) {
-      const read = readPath(fields, path);
-      if (!read.found) continue;
-      fields = removePath(fields, path).fields;
-      event(record, path, path, read.value, undefined);
-    }
-    return withFields(record, fields);
-  });
+): DataRecord {
+  let fields = record.fields;
+  for (const path of step.fields) {
+    const read = readPath(fields, path);
+    if (!read.found) continue;
+    fields = removePath(fields, path).fields;
+    event(record, path, path, read.value, undefined);
+  }
+  return withFields(record, fields);
 }
 
 /** True when a record value matches a configured condition; a list means any of its items. */
@@ -572,18 +568,12 @@ function matches(actual: unknown, expected: unknown): boolean {
   return actual === expected;
 }
 
-/** `filter`: keep records that match every condition. */
-function filterRecords(
-  records: readonly DataRecord[],
-  step: Extract<TransformStep, { readonly op: "filter" }>,
-): readonly DataRecord[] {
-  const conditions = Object.entries(step.where);
-  return records.filter((record) =>
-    conditions.every(([path, expected]) => {
-      const read = readPath(record.fields, path);
-      return read.found && matches(read.value, expected);
-    }),
-  );
+/** `filter`: true when one record matches every condition. */
+function matchesAll(record: DataRecord, step: Extract<TransformStep, { readonly op: "filter" }>): boolean {
+  return Object.entries(step.where).every(([path, expected]) => {
+    const read = readPath(record.fields, path);
+    return read.found && matches(read.value, expected);
+  });
 }
 
 /** The composite key of one record, with an absent path kept distinct from null. */
@@ -596,22 +586,66 @@ function keyOf(record: DataRecord, paths: readonly string[]): string {
   );
 }
 
-/** `dedupe`: keep the first or the last record of each composite key, in source order. */
-function dedupeRecords(
+/**
+ * `dedupe`: the indexes to keep, one per composite key, in source order. The first `length` entries of `records` are
+ * the live records, so the caller compacts them in place without copying the list.
+ */
+function dedupeIndexes(
   records: readonly DataRecord[],
+  length: number,
   step: Extract<TransformStep, { readonly op: "dedupe" }>,
-): readonly DataRecord[] {
+): ReadonlySet<number> {
   const chosen = new Map<string, number>();
-  records.forEach((record, index) => {
-    const key = keyOf(record, step.by);
+  for (let index = 0; index < length; index++) {
+    const key = keyOf(records[index]!, step.by);
     const held = chosen.get(key);
     if (held === undefined || step.keep === "last") chosen.set(key, index);
-  });
-  const kept = new Set(chosen.values());
-  return records.filter((_record, index) => kept.has(index));
+  }
+  return new Set(chosen.values());
 }
 
-/** Applies every step in order, each to the output of the one before. */
+/** Applies one record-level step to a record, or leaves it as it was. */
+function mapRecord(
+  record: DataRecord,
+  step: TransformStep,
+  rule: string,
+  options: TransformOptions,
+  diagnostics: Diagnostic[],
+  dateFormat: DateFormat | undefined,
+  emit: (record: DataRecord, rule: string, op: TransformStep["op"], path: string, target: string, from: unknown, to: unknown) => void,
+): DataRecord {
+  if (step.op === "date") {
+    // The format and zone compiled once for the whole step; a step that failed to compile was reported and skipped.
+    if (dateFormat === undefined) return record;
+    const finding: ValueFinding = (path, message, help) =>
+      diagnostics.push({
+        id: "data.transform-date",
+        severity: "error",
+        message: `Step "${rule}" of "${options.collection}" ${message}`,
+        pos: positionOf(record, path),
+        ...(help === undefined ? {} : { help }),
+      });
+    return applyDatesToRecord(record, step, dateFormat, finding, (path, target, from, to) => emit(record, rule, step.op, path, target, from, to)) ?? record;
+  }
+  const apply = RECORD_STEPS[step.op];
+  if (apply === undefined) return record;
+  const finding: ValueFinding = (path, message, help) =>
+    diagnostics.push({
+      id: step.op === "cast" ? "data.transform-cast" : step.op === "normalize" ? "data.transform-normalize" : step.op === "unit" ? "data.transform-unit" : step.op === "map" ? "data.transform-map" : "data.transform-rename-conflict",
+      severity: "error",
+      message: `Step "${rule}" of "${options.collection}" ${message}`,
+      pos: positionOf(record, path),
+      ...(help === undefined ? {} : { help }),
+    });
+  return apply(record, step, rule, finding, (path, target, from, to) => emit(record, rule, step.op, path, target, from, to)) ?? record;
+}
+
+/**
+ * Applies every step in order, each to the output of the one before. One working array carries the records through
+ * every step and is compacted in place by a filter or a dedupe, so a collection of any size costs two records, not one
+ * copy of every record per step. Steps still run in order, so the events, the findings, and the records come out in
+ * the same order the step-by-step pass produced.
+ */
 export function transformRecords(
   records: readonly DataRecord[],
   config: CollectionTransformConfig | undefined,
@@ -622,7 +656,9 @@ export function transformRecords(
   const diagnostics: Diagnostic[] = [];
   const events: TransformEvent[] = [];
   const lastRuleByField: Record<string, string> = {};
-  let current = records;
+  // The one array that carries the records; a compaction rewrites its first `length` entries.
+  const working: DataRecord[] = [...records];
+  let length = working.length;
 
   const emit = (record: DataRecord, rule: string, op: TransformStep["op"], path: string, target: string, from: unknown, to: unknown): void => {
     const event: TransformEvent = { collection: options.collection, rule, record: record.id, op, path, target, from, to };
@@ -635,17 +671,37 @@ export function transformRecords(
   for (let index = 0; index < steps.length; index++) {
     const step = steps[index]!;
     const rule = step.id === undefined || step.id === "" ? `step-${index + 1}` : step.id;
-    if (step.op === "select" || step.op === "remove" || step.op === "filter" || step.op === "dedupe") {
-      if (step.op === "select") current = selectRecords(current, step, (record, path, target, from, to) => emit(record, rule, step.op, path, target, from, to));
-      else if (step.op === "remove") current = removeRecords(current, step, (record, path, target, from, to) => emit(record, rule, step.op, path, target, from, to));
-      else if (step.op === "filter") current = filterRecords(current, step);
-      else current = dedupeRecords(current, step);
+
+    if (step.op === "select" || step.op === "remove") {
+      for (let position = 0; position < length; position++) {
+        const record = working[position]!;
+        const event = (one: DataRecord, path: string, target: string, from: unknown, to: unknown) => emit(one, rule, step.op as "select" | "remove", path, target, from, to);
+        working[position] = step.op === "select" ? selectRecord(record, step, event) : removeRecord(record, step, event);
+      }
+      continue;
+    }
+    if (step.op === "filter") {
+      // Keep the matching records in place, in source order, so the working array never grows.
+      let kept = 0;
+      for (let position = 0; position < length; position++) {
+        const record = working[position]!;
+        if (matchesAll(record, step)) working[kept++] = record;
+      }
+      length = kept;
+      continue;
+    }
+    if (step.op === "dedupe") {
+      const chosen = dedupeIndexes(working, length, step);
+      let kept = 0;
+      for (let position = 0; position < length; position++) if (chosen.has(position)) working[kept++] = working[position]!;
+      length = kept;
       continue;
     }
 
+    let dateFormat: DateFormat | undefined;
     if (step.op === "date") {
-      const format = compileDateFormat(step.format);
-      if (format === undefined) {
+      dateFormat = compileDateFormat(step.format);
+      if (dateFormat === undefined) {
         diagnostics.push(
           ruleFinding(options, options.collection, rule, `has no usable date format "${step.format}"; use YYYY, MM, DD, HH, mm, and ss with literal separators.`),
         );
@@ -655,37 +711,16 @@ export function transformRecords(
         diagnostics.push(ruleFinding(options, options.collection, rule, `names an unknown time zone "${step.timezone}".`));
         continue;
       }
-      current = current.map((record) => {
-        const finding: ValueFinding = (path, message, help) =>
-          diagnostics.push({
-            id: "data.transform-date",
-            severity: "error",
-            message: `Step "${rule}" of "${options.collection}" ${message}`,
-            pos: positionOf(record, path),
-            ...(help === undefined ? {} : { help }),
-          });
-        return applyDatesToRecord(record, step, format, finding, (path, target, from, to) => emit(record, rule, step.op, path, target, from, to)) ?? record;
-      });
-      continue;
-    }
-
-    const apply = RECORD_STEPS[step.op];
-    if (apply === undefined) {
+    } else if (RECORD_STEPS[step.op] === undefined) {
       diagnostics.push(ruleFinding(options, options.collection, rule, `names an unknown operator "${step.op}".`));
       continue;
     }
-    current = current.map((record) => {
-      const finding: ValueFinding = (path, message, help) =>
-        diagnostics.push({
-          id: step.op === "cast" ? "data.transform-cast" : step.op === "normalize" ? "data.transform-normalize" : step.op === "unit" ? "data.transform-unit" : step.op === "map" ? "data.transform-map" : "data.transform-rename-conflict",
-          severity: "error",
-          message: `Step "${rule}" of "${options.collection}" ${message}`,
-          pos: positionOf(record, path),
-          ...(help === undefined ? {} : { help }),
-        });
-      return apply(record, step, rule, finding, (path, target, from, to) => emit(record, rule, step.op, path, target, from, to)) ?? record;
-    });
+
+    for (let position = 0; position < length; position++) {
+      working[position] = mapRecord(working[position]!, step, rule, options, diagnostics, dateFormat, emit);
+    }
   }
 
-  return { records: current, diagnostics, events, lastRuleByField };
+  working.length = length;
+  return { records: working, diagnostics, events, lastRuleByField };
 }

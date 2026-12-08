@@ -156,3 +156,6 @@ export const CONTENT_MANIFEST_VERSION = 1;
 
 /** The Cache Correctness proof: the reference output's digest and the outcome of every hazard a cache restore faces. */
 export const CACHE_PROOF_VERSION = 1;
+
+/** The lazy data processing contract: the record-memory cost of one collection, as `mizzen data transform --json` prints it. */
+export const DATA_ITERATOR_VERSION = 1;

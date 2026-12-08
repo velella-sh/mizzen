@@ -18,7 +18,9 @@ import { LOCK_FILE, canonicalJson, readLock, sha256, storedPath, writeLock, type
 import { resolveNpmSource } from "../data/package-source.ts";
 import { compileSchemas, schemaSnapshotOf, type CompiledSchemas } from "../data/schema.ts";
 import { gitSnapshot, instantOfHttpDate, orderedSnapshot, snapshotOfPinned } from "../data/snapshot.ts";
+import { dataIteratorReportOf } from "../data/iterators.ts";
 import type { TransformEvent } from "../data/transform.ts";
+import { DATA_ITERATOR_VERSION } from "../contracts/version.ts";
 import type { CollectionSnapshot } from "../contracts/index.ts";
 
 /** How long one request may take. */
@@ -649,7 +651,8 @@ function previewLine(diagnostic: { readonly severity: string; readonly id: strin
 /**
  * Previews the records a collection's transformation rules produce, and every finding they make, without writing
  * anything. It loads the config and the collections exactly as a build does, so the sample and the errors are the
- * ones a build would meet; no cache, lock, or output is written.
+ * ones a build would meet; no cache, lock, or output is written. The report also names how each collection's records
+ * were read and processed, so `--json` carries the lazy processing contract beside the sample.
  */
 export async function dataTransform(options: DataTransformOptions): Promise<DataTransformResult> {
   const limit = options.limit ?? 5;
@@ -674,11 +677,14 @@ export async function dataTransform(options: DataTransformOptions): Promise<Data
   });
   const diagnostics = [...configDiagnostics, ...result.diagnostics];
   const errors = diagnostics.filter((diagnostic) => diagnostic.severity === "error").map(previewLine);
+  // The report names every collection the config declares, in config order, so a collection with no rules still shows
+  // how its source was read and how many records it holds.
+  const iteratorReport = dataIteratorReportOf(result.iterators);
 
   if (options.json === true) {
     return {
       code: errors.length === 0 ? 0 : 1,
-      output: `${JSON.stringify({ collections: previews, diagnostics, events }, null, 2)}\n`,
+      output: `${JSON.stringify({ collections: previews, diagnostics, events, iterators: { version: DATA_ITERATOR_VERSION, collections: iteratorReport.collections } }, null, 2)}\n`,
       errors,
     };
   }
@@ -688,6 +694,12 @@ export async function dataTransform(options: DataTransformOptions): Promise<Data
   for (const preview of previews) {
     lines.push(`${preview.name}: ${preview.records.length} of ${preview.total} records, ${preview.steps} steps`);
     for (const record of preview.records) lines.push(`- ${record.id}: ${JSON.stringify(record.fields)}`);
+  }
+  for (const collection of iteratorReport.collections) {
+    const blocking = collection.operators.filter((operator) => operator.mode === "blocking").length;
+    lines.push(
+      `${collection.name}: read ${collection.read} (${collection.records.read} records, ${collection.records.kept} kept), ${collection.operators.length} steps, ${blocking} blocking`,
+    );
   }
   for (const diagnostic of diagnostics) lines.push(previewLine(diagnostic));
   return { code: errors.length === 0 ? 0 : 1, output: `${lines.join("\n")}\n`, errors };

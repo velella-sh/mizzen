@@ -14,6 +14,7 @@ import { isAbsolute, relative, resolve, sep } from "node:path";
 import { isMap, isSeq, parseDocument, LineCounter, type Document, type Node } from "yaml";
 import type {
   Collection,
+  DataIteratorOperator,
   DataRecord,
   RecordPos,
   DataStats,
@@ -29,6 +30,7 @@ import { parseCsv } from "./csv.ts";
 import { deriveRecords } from "./derived.ts";
 import { applyJoins } from "./join.ts";
 import { checkFieldSizes, checkRecordCount, checkSourceBytes, dataLimitsOf } from "./limits.ts";
+import { operatorKindOf, operatorModeOf, operatorOf, readKindOf, type DataIteratorFacts } from "./iterators.ts";
 import { emptyLock, readLock, type DataLock } from "./lock.ts";
 import { isExtractedSource, readLockedExtraction } from "./extract.ts";
 import { resolveNpmSource } from "./package-source.ts";
@@ -50,6 +52,8 @@ export interface CollectionsResult {
   readonly diagnostics: readonly Diagnostic[];
   /** What the build read and left out, for `doctor` and the build summary. */
   readonly stats: DataStats;
+  /** How each collection's records were processed, in config order, for the lazy processing report. */
+  readonly iterators: readonly DataIteratorFacts[];
 }
 
 /** Options of {@link loadCollections}. */
@@ -65,6 +69,18 @@ export interface LoadCollectionsOptions {
 /** True when a source is a URL or a package address rather than a path in the site. */
 function isAddress(source: string): boolean {
   return /^[a-z][a-z\d+.-]*:/i.test(source);
+}
+
+/**
+ * How a source's bytes are read, as the loader reads them: an NDJSON source line by line, a database row by row, and
+ * every other local file, URL, or package whole. An API source is stored as one JSON document, so it is read whole.
+ */
+function readFormatOf(entry: { readonly source: string; readonly records?: string }, source: string): "csv" | "json" | "yaml" | "lines" | "rows" {
+  if (isApiSource(entry)) return "json";
+  const path = source.split(/[?#]/, 1)[0] ?? source;
+  if (/\.(?:ndjson|jsonl)$/i.test(path)) return "lines";
+  if (/\.(?:sqlite|sqlite3|db)$/i.test(path)) return "rows";
+  return kindOf(source) ?? "json";
 }
 
 /** What one source of a collection gave: its text or locked records, and where it came from. */
@@ -574,6 +590,39 @@ export async function loadCollections(options: LoadCollectionsOptions): Promise<
   const joined = new Set<string>();
   const lastRuleByName: Record<string, Readonly<Record<string, string>>> = {};
   const transformed = new Set<string>();
+  /**
+   * One entry per collection as the pipeline processed it: the source read kind, the record counts, and the steps
+   * that touched the records. Built as each collection finishes and read back in config order, so `data transform
+   * --json` can report the cost of processing each one without a second read of the site.
+   */
+  const iterators = new Map<string, DataIteratorFacts>();
+  /** The transformation steps of a collection as iterator operators, holding only a dedupe's key set. */
+  const transformOperatorsOf = (name: string): DataIteratorOperator[] => {
+    const steps = config.collections[name]?.transform?.steps ?? [];
+    return steps.map((step, index) => {
+      const rule = step.id === undefined || step.id === "" ? `step-${index + 1}` : step.id;
+      const kind = operatorKindOf(step.op);
+      return operatorOf(`transform:${rule}`, kind, operatorModeOf(kind));
+    });
+  };
+  /**
+   * The report entry for one finished collection: how its source was read, how many records it read and kept, and
+   * every step that touched it. A joined collection reads its own source and then blocks on the join; an aggregate
+   * keeps one accumulator per group.
+   */
+  const finishedIterator = (
+    name: string,
+    source: string,
+    readCount: number,
+    kept: number,
+    extra: readonly DataIteratorOperator[],
+  ): DataIteratorFacts => ({
+    name,
+    source,
+    read: readKindOf(readFormatOf(config.collections[name]!, source)),
+    records: { read: readCount, kept },
+    operators: [...transformOperatorsOf(name), ...extra],
+  });
 
   /** Schema, uniqueness, dates, and derived values for a collection's final records, joined or not. */
   const finishCollection = (
@@ -785,7 +834,8 @@ export async function loadCollections(options: LoadCollectionsOptions): Promise<
         added.push(record);
       }
       for (const record of added) if (!firstSeen.has(record.id)) firstSeen.set(record.id, record);
-      readRecords.push(...added);
+      // Append one at a time: a large source has more records than the spread operator's argument limit allows.
+      for (const record of added) readRecords.push(record);
     }
     if (unreadable) continue;
     const display = displays.join(", ");
@@ -828,6 +878,9 @@ export async function loadCollections(options: LoadCollectionsOptions): Promise<
       ...(packageInfo === undefined ? {} : { package: packageInfo }),
       ...(lock?.snapshots?.[name] === undefined ? {} : { snapshot: lock.snapshots[name]! }),
     };
+    if (!joining) {
+      iterators.set(name, finishedIterator(name, source, records.length, kept.length, []));
+    }
   }
 
   diagnostics.push(
@@ -837,7 +890,7 @@ export async function loadCollections(options: LoadCollectionsOptions): Promise<
       positions: configPositions,
       finish: (name, records) => {
         const entry = config.collections[name]!;
-        return finishCollection(
+        const finished = finishCollection(
           name,
           entry,
           entry.source,
@@ -846,6 +899,14 @@ export async function loadCollections(options: LoadCollectionsOptions): Promise<
           lastRuleByName[name] ?? {},
           transformed.has(name),
         );
+        // A joined collection reads its own source, then indexes every secondary source before it emits a record.
+        const join = entry.join;
+        const indexed = join === undefined ? 0 : join.sources.reduce((total, source) => total + (collections[source.collection]?.records.length ?? 0), 0);
+        iterators.set(
+          name,
+          finishedIterator(name, entry.source, records.length, finished.length, [operatorOf("join", "join", operatorModeOf("join"), indexed)]),
+        );
+        return finished;
       },
     }),
   );
@@ -886,6 +947,14 @@ export async function loadCollections(options: LoadCollectionsOptions): Promise<
     kept = derived.records;
     diagnostics.push(...derived.diagnostics);
     collections[name] = { ...built.collection, records: kept };
+    // An aggregate reads every record of its source collection and keeps one group summary, with one accumulator per
+    // group; it never holds the records it summarized, so its `read` count is the source's and its `kept` is the groups.
+    iterators.set(
+      name,
+      finishedIterator(name, entry.source, collections[entry.source]?.records.length ?? 0, kept.length, [
+        operatorOf("aggregate", "aggregate", operatorModeOf("aggregate"), built.collection.records.length),
+      ]),
+    );
   }
   checkReferences(collections, config, diagnostics);
   const summary = skippedSummary(skipped);
@@ -908,6 +977,10 @@ export async function loadCollections(options: LoadCollectionsOptions): Promise<
       schemas: Object.keys(schemas.schemas).length,
       unchecked: schemas.unchecked,
     },
+    iterators: names.flatMap((name) => {
+      const facts = iterators.get(name);
+      return facts === undefined ? [] : [facts];
+    }),
   };
 }
 
