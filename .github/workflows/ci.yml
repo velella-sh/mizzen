@@ -70,7 +70,9 @@ jobs:
 
   acceptance:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # The 0.2.12 epics added cases that push the whole suite past ten minutes; a canceled job reports a false failure
+    # after every case has already printed `pass`. Give it room to finish and print its summary.
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "digest": "2222222222222222222222222222222222222222222222222222222222222222",
+  "scenarios": [
+    {
+      "id": "repeated-builds",
+      "status": "passed",
+      "cycles": 3,
+      "digest": "2222222222222222222222222222222222222222222222222222222222222222",
+      "files": 95
+    },
+    {
+      "id": "watch-session",
+      "status": "skipped",
+      "cycles": 3,
+      "note": "This host cannot open a recursive watcher, so the watch session did not run."
+    },
+    {
+      "id": "concurrent-gateway",
+      "status": "passed",
+      "cycles": 24,
+      "digest": "2222222222222222222222222222222222222222222222222222222222222222",
+      "files": 95
+    },
+    {
+      "id": "crash-recovery",
+      "status": "passed",
+      "cycles": 3,
+      "digest": "2222222222222222222222222222222222222222222222222222222222222222",
+      "files": 95
+    }
+  ]
+}
