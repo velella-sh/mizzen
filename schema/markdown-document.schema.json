@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Mizzen Markdown document",
+  "description": "One page body and its blocks, versioned by `MARKDOWN_DOCUMENT_VERSION`: the model rendering, Markdown twins, diffs, imports, and edits read. Each block names the id the site gives it, the exact source span it occupies, its own Markdown, and a fingerprint of its normalized source, so a consumer never re-parses a twin or guesses a span. The document carries no timestamp and every list is in document order, so two runs over the same body serialize the same bytes.",
+  "type": "object",
+  "required": ["version", "file", "markdown", "blocks"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "description": "The document format. Only 1 exists; Mizzen 0.2.11 reads it."
+    },
+    "file": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!/)(?!.*\\\\).*$",
+      "description": "The page's source path, relative to the repository root, using `/` on every platform; never absolute."
+    },
+    "markdown": {
+      "type": "string",
+      "description": "The page body exactly as parsed, with front matter removed."
+    },
+    "blocks": {
+      "type": "array",
+      "description": "The top-level blocks in document order, numbered from 1 without a gap.",
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/block" }
+    }
+  },
+  "$defs": {
+    "block": {
+      "type": "object",
+      "description": "One top-level block, with the id, span, source, and fingerprint every workflow shares.",
+      "required": ["id", "ordinal", "kind", "pos", "markdown", "fingerprint"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+          "description": "The site-wide block id, declared or automatic."
+        },
+        "ordinal": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The block's 1-based place in the document."
+        },
+        "kind": {
+          "enum": ["heading", "paragraph", "list", "table", "code", "blockquote", "html", "thematic-break", "directive", "other"],
+          "description": "What the block is."
+        },
+        "pos": { "$ref": "#/$defs/pos" },
+        "markdown": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The block's own Markdown, exactly as written in the source."
+        },
+        "fingerprint": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "SHA-256 of the block's normalized source."
+        },
+        "declared": {
+          "type": "boolean",
+          "description": "True when the source declares the id, so matching never replaces it."
+        },
+        "anchor": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The heading's rendered anchor, for a heading block."
+        },
+        "heading": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The plain text of the heading that opens the block's section."
+        },
+        "level": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 6,
+          "description": "The heading level, for a heading block."
+        },
+        "language": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The fence language, for a fenced code block."
+        }
+      }
+    },
+    "pos": {
+      "type": "object",
+      "description": "The block's exact source span, 1-based, with the end not before the start.",
+      "required": ["file", "line", "column", "endLine", "endColumn"],
+      "additionalProperties": false,
+      "properties": {
+        "file": { "type": "string", "minLength": 1, "pattern": "^(?!/)(?!.*\\\\).*$", "description": "The file the block is in, relative to the site root." },
+        "line": { "type": "integer", "minimum": 1 },
+        "column": { "type": "integer", "minimum": 1 },
+        "endLine": { "type": "integer", "minimum": 1 },
+        "endColumn": { "type": "integer", "minimum": 1 }
+      }
+    }
+  }
+}

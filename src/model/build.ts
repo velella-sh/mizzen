@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { join, posix, relative, resolve } from "node:path";
 import type { Heading as MdHeading, Root } from "mdast";
 import { loadConfig } from "../config/load.ts";
-import { blocksOf } from "../blocks/parse.ts";
+import { markdownDocumentOf } from "../markdown/document.ts";
 import { blocksLockOf, readBlocksLock, type BlocksLock } from "../blocks/lock.ts";
 import { matchBlockIds } from "../blocks/match.ts";
 import { anchorReferencesIn } from "../blocks/references.ts";
@@ -571,10 +571,10 @@ export async function buildModel(root: string, options: BuildModelOptions = {}):
       raw: fm.data.translation_review,
       supported: isMarkdown && !restrictedBlocks && frontMatter.list === undefined && fm.diagnostics.length === 0,
     });
-    const pageBlocks = isMarkdown && useBlocks
-      ? blocksOf({ file: rel, tree, markdown: isMdx ? fm.body : body, bodyLine: fm.bodyLine })
+    const pageDocument = isMarkdown && useBlocks
+      ? markdownDocumentOf({ file: rel, tree, markdown: isMdx ? fm.body : body, bodyLine: fm.bodyLine })
       : undefined;
-    for (const d of pageBlocks?.diagnostics ?? []) diagnostics.report(d);
+    for (const d of pageDocument?.diagnostics ?? []) diagnostics.report(d);
     const directives = isMarkdown
       ? applyDataDirectives(tree, body, {
           data: data.data, collections: allCollections, collectionConfig: config.collections, file: rel,
@@ -634,7 +634,7 @@ export async function buildModel(root: string, options: BuildModelOptions = {}):
       dir: lang.dir,
       headings,
       toc: tocResolved.toc,
-      ...(pageBlocks === undefined ? {} : { blocks: pageBlocks.blocks }),
+      ...(pageDocument === undefined ? {} : { blocks: pageDocument.document.blocks }),
       html,
       markdown: stripHeadingFlags(directives.markdown),
       ...(translationReview === undefined ? {} : { translationReview }),

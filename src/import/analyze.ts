@@ -4,6 +4,8 @@
  * this, so a corpus case and a preview can never disagree about how a source migrated.
  */
 import type { Diagnostic } from "../contracts/index.ts";
+import { parseFrontMatter } from "../content/frontmatter.ts";
+import { documentOfMarkdown } from "../markdown/document.ts";
 import { accuracyReport, type AccuracyReport } from "./accuracy.ts";
 import type { Importer, ImportOutcome, ImportedPage, ImportSource } from "./contract.ts";
 import { coverageReport, type CoverageReport } from "./coverage.ts";
@@ -25,6 +27,18 @@ export interface ImportAnalysis {
   readonly coverage: CoverageReport;
 }
 
+/** Every block declaration the generated pages carry that the shared Markdown model refuses, at its source line. */
+async function blockDiagnostics(pages: readonly ImportedPage[]): Promise<Diagnostic[]> {
+  const diagnostics: Diagnostic[] = [];
+  for (const page of pages) {
+    if (!/\.mdx?$/i.test(page.destination)) continue;
+    const front = parseFrontMatter(page.contents, page.source);
+    const { diagnostics: found } = await documentOfMarkdown(front.body, page.source, front.bodyLine);
+    diagnostics.push(...found);
+  }
+  return diagnostics;
+}
+
 /** Reads `root` and runs the pipeline for `importer`; the caller decides what to do with the result. */
 export async function analyzeImport(importer: Importer, root: string): Promise<ImportAnalysis> {
   const source = readImportSource(root);
@@ -35,7 +49,8 @@ export async function analyzeImport(importer: Importer, root: string): Promise<I
     ...(outcome.base === undefined ? {} : { base: outcome.base }),
     ...(outcome.contentRoot === undefined ? {} : { contentRoot: outcome.contentRoot }),
   });
-  const found = [...outcome.diagnostics, ...diagnostics, ...links.diagnostics];
+  const blocks = await blockDiagnostics(outcome.pages);
+  const found = [...outcome.diagnostics, ...diagnostics, ...links.diagnostics, ...blocks];
   const accuracy = accuracyReport(links.pages, mappings, found);
   const coverage = coverageReport(links.pages, mappings, links.counts);
   return { source, outcome, mappings, pages: links.pages, diagnostics: found, accuracy, coverage };

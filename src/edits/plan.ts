@@ -112,8 +112,10 @@ function looksLikeHeading(expected: string, depth: number): boolean {
  * Plans the single patch that changes a heading's text.
  *
  * The page is found by `url`, then the heading by `headingId` in `page.headings` — source headings
- * only. The span is the heading node's full span in `source`, its `expected` is the exact text there,
- * and its `replacement` is `'#' × depth + ' ' + newText`. Leading indentation outside the heading
+ * only. The span is the heading block's own span from the page's Markdown document when the build
+ * recorded block ids, and the heading node's span otherwise. Its `expected` is the exact text there,
+ * and its `replacement` is `'#' × depth + ' ' + newText`, with a trailing `{#id}` or `{.no-toc}`
+ * block kept so a declared id survives the edit. Leading indentation outside the heading
  * node and a line ending after it are left alone; a line ending inside the span (setext headings)
  * is carried through.
  *
@@ -154,7 +156,10 @@ export function planHeadingEdit(options: PlanHeadingEditOptions): Patch {
       { url, headingId },
     );
   }
-  if (!usablePos(heading.pos)) {
+  // The page's Markdown document names each block's exact span, so an edit reads the same identity the twin and the
+  // diff do; a page built without block ids falls back to the heading span the model collected.
+  const pos = page.blocks?.find((candidate) => candidate.anchor === headingId)?.pos ?? heading.pos;
+  if (!usablePos(pos)) {
     throw new EditPlanError(
       "edit.generated-target",
       `Heading ${JSON.stringify(headingId)} on ${JSON.stringify(url)} has no usable source span; it is generated content and has no Markdown source to patch.`,
@@ -162,11 +167,11 @@ export function planHeadingEdit(options: PlanHeadingEditOptions): Patch {
     );
   }
 
-  const span = spanOfPos(source, heading.pos);
+  const span = spanOfPos(source, pos);
   if (span === undefined) {
     throw new EditPlanError(
       "edit.source-mismatch",
-      `Heading ${JSON.stringify(headingId)} on ${JSON.stringify(url)} points at ${heading.pos.file}:${heading.pos.line}:${heading.pos.column}, which is outside the source text given.`,
+      `Heading ${JSON.stringify(headingId)} on ${JSON.stringify(url)} points at ${pos.file}:${pos.line}:${pos.column}, which is outside the source text given.`,
       { url, headingId },
     );
   }
@@ -194,10 +199,14 @@ export function planHeadingEdit(options: PlanHeadingEditOptions): Patch {
   // A heading node normally ends before its line's newline, so this is empty. A source that puts the
   // line ending inside the span (a setext heading) keeps it, so the following line does not move up.
   const newline = expected.endsWith("\r\n") ? "\r\n" : expected.endsWith("\n") ? "\n" : "";
+  // A trailing `{#id}` or `{.no-toc}` block belongs to the block, not its text: keeping it means a declared id
+  // survives the edit, and the Markdown twin, the diff, and the lock still name the same block.
+  const attributes = /[ \t]*(\{[#.][^\s{}]*(?:\s+[#.][^\s{}]*)*\})[ \t]*#*[ \t]*$/u.exec(expected.split(/\r\n|\r|\n/u)[0] ?? "");
+  const suffix = attributes?.[1] === undefined ? "" : ` ${attributes[1]}`;
   return {
     span,
     expected,
-    replacement: `${"#".repeat(heading.depth)} ${newText}${newline}`,
+    replacement: `${"#".repeat(heading.depth)} ${newText}${suffix}${newline}`,
     beforeHash: hashSource(source),
   };
 }

@@ -32,6 +32,20 @@ export interface BlockAssignment {
   readonly diagnostics: readonly Diagnostic[];
 }
 
+/** One top-level block, with the node and the exact source it came from. */
+export interface BlockEntry {
+  readonly node: Nodes;
+  readonly block: Block;
+  /** The block's own Markdown, sliced from the body at its span. */
+  readonly source: string;
+}
+
+/** Every top-level block of a page, with its node and source, and every declaration that could not name one. */
+export interface BlockEntries {
+  readonly entries: readonly BlockEntry[];
+  readonly diagnostics: readonly Diagnostic[];
+}
+
 /** A declaration waiting for the block it names. */
 interface Pending {
   readonly id: string;
@@ -71,9 +85,9 @@ function invalid(file: string, id: string, pos: SourcePos, where: string): Diagn
  * directly above it. A declaration with an invalid id is reported and dropped, and a marker with no block after it is
  * reported too.
  */
-export function blocksOf(options: BlocksOfOptions): BlockAssignment {
+export function blockEntriesOf(options: BlocksOfOptions): BlockEntries {
   const { file, tree, markdown, bodyLine } = options;
-  const blocks: Block[] = [];
+  const entries: BlockEntry[] = [];
   const diagnostics: Diagnostic[] = [];
   let pending: Pending | undefined;
 
@@ -118,15 +132,25 @@ export function blocksOf(options: BlocksOfOptions): BlockAssignment {
     pending = undefined;
     const source = sourceOf(markdown, node, bodyLine) ?? "";
     const anchor = node.type === "heading" ? (node.data as { readonly id?: string } | undefined)?.id : undefined;
-    blocks.push({
-      id: id ?? autoBlockId(file, source),
-      fingerprint: blockFingerprint(source),
-      ...(id === undefined ? {} : { declared: true }),
-      ...(anchor === undefined ? {} : { anchor }),
-      pos,
+    entries.push({
+      node,
+      source,
+      block: {
+        id: id ?? autoBlockId(file, source),
+        fingerprint: blockFingerprint(source),
+        ...(id === undefined ? {} : { declared: true }),
+        ...(anchor === undefined ? {} : { anchor }),
+        pos,
+      },
     });
   }
   if (pending !== undefined) reportUnused(pending);
 
-  return { blocks, diagnostics };
+  return { entries, diagnostics };
+}
+
+/** The blocks a page declares, each with its id, span, and fingerprint, without the node and source around them. */
+export function blocksOf(options: BlocksOfOptions): BlockAssignment {
+  const { entries, diagnostics } = blockEntriesOf(options);
+  return { blocks: entries.map((entry) => entry.block), diagnostics };
 }

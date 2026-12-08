@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "kinds": [
+    "heading",
+    "paragraph",
+    "list",
+    "table",
+    "code",
+    "blockquote",
+    "html",
+    "thematic-break",
+    "directive",
+    "other"
+  ],
+  "cases": [
+    {
+      "id": "valid",
+      "input": "document-valid.json",
+      "document": true,
+      "ids": [
+        "install",
+        "b-7ff7a2b6e9",
+        "steps",
+        "b-5e4f6d7b38"
+      ],
+      "blockKinds": [
+        "heading",
+        "paragraph",
+        "list",
+        "code"
+      ],
+      "ordinals": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "declared": [
+        "install",
+        "steps"
+      ]
+    },
+    {
+      "id": "invalid",
+      "input": "document-invalid.json",
+      "document": false,
+      "codes": [
+        "markdown-document.unknown-key",
+        "markdown-document.block",
+        "markdown-document.fingerprint",
+        "markdown-document.id",
+        "markdown-document.kind",
+        "markdown-document.block",
+        "markdown-document.markdown",
+        "markdown-document.pos",
+        "markdown-document.unknown-key",
+        "markdown-document.file",
+        "markdown-document.version"
+      ],
+      "paths": [
+        "/blocks/0",
+        "/blocks/0/declared",
+        "/blocks/0/fingerprint",
+        "/blocks/0/id",
+        "/blocks/0/kind",
+        "/blocks/0/level",
+        "/blocks/0/markdown",
+        "/blocks/0/pos",
+        "/extra",
+        "/file",
+        "/version"
+      ]
+    }
+  ]
+}

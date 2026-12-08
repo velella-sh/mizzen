@@ -11,7 +11,7 @@
  * destination), record (with the field and the value a record produced), moved, moved with content, or uncertain when
  * two blocks could match. Both source spans are carried when the side exists.
  */
-import { blocksOf as declaredBlocks } from "../blocks/parse.ts";
+import { markdownDocumentOf } from "../markdown/document.ts";
 import { parseMarkdown } from "../markdown/parse.ts";
 import { diffMarkdown } from "../versions/diff.ts";
 import type { Build, BuildPage } from "./builds.ts";
@@ -307,12 +307,12 @@ async function sideOf(build: Build, page: BuildPage, reader: Reader): Promise<{ 
   const mapping = (await mappingOf(build, reader))?.pages.get(page.url);
   const source = mapping?.source ?? page.source;
   const tree = await parseMarkdown(twin, 1);
-  const parsed = declaredBlocks({ file: source, tree, markdown: twin, bodyLine: 1 }).blocks;
-  const lines = twin.split(/\r\n|\r|\n/u);
+  const { document } = markdownDocumentOf({ file: source, tree, markdown: twin, bodyLine: 1 });
   const texts: TwinBlock[] = [];
   let heading: string | null = null;
-  for (const block of parsed) {
-    const text = lines.slice(block.pos.line - 1, block.pos.endLine).join("\n");
+  // The same blocks the build assigned, so a twin's identity does not depend on a second interpretation of its text.
+  for (const block of document.blocks) {
+    const text = block.markdown;
     const own = headingText(text);
     if (own !== undefined) heading = own;
     texts.push({ id: block.id, start: block.pos.line, end: block.pos.endLine, text, heading: own ?? heading });
