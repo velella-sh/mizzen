@@ -3628,6 +3628,35 @@
       "epic": 2164,
       "issue": 2190,
       "release": "0.2.12"
+    },
+    {
+      "id": "production-proof-1",
+      "title": "Production validation: public contract and fixtures",
+      "status": "shipped",
+      "test": "test/production-validation-spec.test.ts",
+      "epic": 2165,
+      "issue": 2191,
+      "release": "0.2.12"
+    },
+    {
+      "id": "production-proof-2",
+      "title": "Production validation: the report runner and mizzen verify --validation",
+      "status": "shipped",
+      "case": "acc-0212-production-proof",
+      "test": "test/production-validation.test.ts",
+      "epic": 2165,
+      "issue": 2192,
+      "release": "0.2.12"
+    },
+    {
+      "id": "production-proof-3",
+      "title": "Production validation verified from the installed package",
+      "status": "shipped",
+      "case": "acc-0212-production-proof",
+      "test": "test/verified-change/production-proof.test.ts",
+      "epic": 2165,
+      "issue": 2193,
+      "release": "0.2.12"
     }
   ]
 }

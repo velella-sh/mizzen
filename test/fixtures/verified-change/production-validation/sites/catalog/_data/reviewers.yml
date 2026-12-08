@@ -1,0 +1,16 @@
+pages:
+  "/":
+    date: 2026-01-12
+    author: Ada Lovelace
+  "/parts/":
+    date: 2026-01-12
+    author: Ada Lovelace
+  "/parts/spindle/":
+    date: 2026-01-12
+    author: Ada Lovelace
+  "/parts/flange/":
+    date: 2026-01-12
+    author: Grace Hopper
+  "/parts/gasket/":
+    date: 2026-01-12
+    author: Grace Hopper

@@ -1,0 +1,17 @@
+title: Parts catalogue
+description: A site whose pages come from a data collection.
+url: https://example.org
+lang: en
+theme:
+  name: ../../theme
+search: false
+collections:
+  parts:
+    source: _data/parts.yml
+    template: _templates/part.md
+    permalink: /parts/{id}/
+    markdown: [summary]
+defaults:
+  - path: ""
+    values:
+      layout: doc

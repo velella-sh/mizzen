@@ -1,0 +1,7 @@
+main:
+  - title: Home
+    url: /
+  - title: Install
+    url: /install/
+  - title: Configure
+    url: /configure/

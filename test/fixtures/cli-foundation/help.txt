@@ -93,7 +93,7 @@ Commands:
   trace handoff <trace.json>  Print the state, changes, decisions, and remaining work
   trace audit <audit.json>  Query, verify, export, retain, or alert on an audit ledger
   urls check [dir]          Compare record page URLs with urls.lock.json
-  verify [dir]              Check a built folder against the hash in its manifest
+  verify [dir]              Check a built folder against its manifest, or a validation report (--validation)
   versions snapshot <vN> [dir]
                             Copy the current pages and navigation into a new version folder
   surface [dir]             Report public-surface documentation coverage and gaps (--json, --baseline, --min)
@@ -107,7 +107,7 @@ Commands:
   tool check <module>       Build a tool module, import it in Node with no DOM, run it per input, and validate each result (--input, --data, --root, --network, --timeout, --format)
 
 Options:
-  --out <path>         Output folder: build (default: dist), doctor (default: temporary), dev (default: .mizzen/dev), watch (default: .mizzen/watch), export (default: _export), import (the generated project), author preview (a folder; other author commands write a file here); pack writes a file here instead of stdout; inputs export writes the package here
+  --out <path>         Output folder: build (default: dist), doctor (default: temporary), dev (default: .mizzen/dev), watch (default: .mizzen/watch), export (default: _export), import (the generated project), author preview (a folder; other author commands write a file here); pack writes a file here instead of stdout; inputs export writes the package here; verify --validation writes the observed report here
   --theme <dir>        Theme root folder (layouts/, chrome/, components/); author preview, verify, propose, and write build with it
   --diagnose           For build: write .mizzen/build-report.json, .mizzen/invalidation-plan.json, .mizzen/build-stages.json, and .mizzen/contents.json after the build
   --format <format>    text, json, or sarif (check and doctor; default: text); html, pdf, or both for export; text, json, or markdown for diff; text or json for compare, reproduce, readiness, data schema, data transform-diff, edit apply, edit verify, urls check, and published-site check; markdown or json for pack and conformance
@@ -117,6 +117,7 @@ Options:
   --redirects <file>   Redirect map for published-site check: a JSON object from a source address to its final address
   --hash <hex>         Expected build hash for verify (default: the manifest's)
   --runtime <file>      For verify: write the Node/OS matrix here, or compare against the one already there
+  --validation <file>   For verify: evaluate the pinned sites and workflows this report records, and compare
   --site <dir>         Site root for edit verify (default: .)
   --input <file>       Public evidence for a verification proof: files, before, checks, output, human review, and package binding
   --doctor             Rerun the doctor for edit verify

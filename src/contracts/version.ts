@@ -168,3 +168,6 @@ export const DATA_ITERATOR_VERSION = 1;
 
 /** The Maintainability Gates report and budget: the four CI checks for module boundaries, complexity, coverage, and dependencies, and the limits they are checked against. */
 export const MAINTAINABILITY_GATES_VERSION = 1;
+
+/** The production validation report: the pinned sites and workflows a release candidate reproduces, and what `mizzen verify --validation` compares against. */
+export const PRODUCTION_VALIDATION_VERSION = 1;

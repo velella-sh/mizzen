@@ -87,6 +87,7 @@ test("the packed entry points export version and the contracts, and nothing else
     "PLAYGROUND_CONTRACT_VERSION",
     "POLICY_DECISION_VERSION",
     "PRODUCER_SDK_VERSION",
+    "PRODUCTION_VALIDATION_VERSION",
     "PROOF_EXPLAINER_VERSION",
     "READTHEDOCS_CONFIG_VERSION",
     "REAL_WORLD_CORPUS_VERSION",

@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "report": "report.json",
+  "cases": [
+    {
+      "id": "unknown-key",
+      "fixture": "report.unknown-key.json",
+      "codes": [
+        "production-validation.unknown-key"
+      ],
+      "paths": [
+        "/cases/0/surprise"
+      ],
+      "schema": false
+    },
+    {
+      "id": "version",
+      "fixture": "report.version.json",
+      "codes": [
+        "production-validation.version"
+      ],
+      "paths": [
+        "/version"
+      ],
+      "schema": false
+    },
+    {
+      "id": "unsorted",
+      "fixture": "report.unsorted.json",
+      "codes": [
+        "production-validation.unsorted"
+      ],
+      "paths": [
+        "/cases/1/id"
+      ],
+      "schema": true
+    }
+  ]
+}

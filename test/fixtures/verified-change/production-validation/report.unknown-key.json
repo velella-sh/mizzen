@@ -1,0 +1,80 @@
+{
+  "cases": [
+    {
+      "build": "7398ab134a5fd88ce3cbce481218da10006b138acb6dc7c0fb7a16d4d155444c",
+      "diagnostics": [],
+      "files": 40,
+      "id": "catalog/build",
+      "site": "sites/catalog",
+      "workflow": "build",
+      "surprise": true
+    },
+    {
+      "build": "7398ab134a5fd88ce3cbce481218da10006b138acb6dc7c0fb7a16d4d155444c",
+      "diagnostics": [],
+      "files": 40,
+      "id": "catalog/diff",
+      "site": "sites/catalog",
+      "workflow": "diff"
+    },
+    {
+      "build": "4ac4c0d48d15847ffc0ea844ce0866ef9541700e1c8cfbb8d51a6e6f414e1bd5",
+      "diagnostics": [
+        {
+          "file": "index.md",
+          "id": "link.missing-page",
+          "line": 10,
+          "severity": "warning"
+        }
+      ],
+      "files": 28,
+      "id": "docs/build",
+      "site": "sites/docs",
+      "workflow": "build"
+    },
+    {
+      "diagnostics": [],
+      "id": "docs/pack",
+      "pack": {
+        "digest": "36632ba9cad8d3969f2fd02700522a8c1eeef2bbd847304b553420cd4d321ed2",
+        "format": "markdown",
+        "topic": "install"
+      },
+      "site": "sites/docs",
+      "workflow": "pack"
+    },
+    {
+      "build": "4ac4c0d48d15847ffc0ea844ce0866ef9541700e1c8cfbb8d51a6e6f414e1bd5",
+      "diagnostics": [
+        {
+          "file": "index.md",
+          "id": "link.missing-page",
+          "line": 10,
+          "severity": "warning"
+        }
+      ],
+      "files": 28,
+      "id": "docs/verify",
+      "site": "sites/docs",
+      "workflow": "verify"
+    },
+    {
+      "build": "18d0552d50bbc5f401478270f0f39cc3659e9370d297c63ab3623045d05b2c30",
+      "diagnostics": [],
+      "files": 26,
+      "id": "handbook/build",
+      "site": "sites/handbook",
+      "workflow": "build"
+    },
+    {
+      "build": "18d0552d50bbc5f401478270f0f39cc3659e9370d297c63ab3623045d05b2c30",
+      "diagnostics": [],
+      "files": 26,
+      "id": "handbook/diff",
+      "site": "sites/handbook",
+      "workflow": "diff"
+    }
+  ],
+  "format": "mizzen-production-validation",
+  "version": 1
+}

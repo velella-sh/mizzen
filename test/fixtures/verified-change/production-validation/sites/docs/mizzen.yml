@@ -1,0 +1,12 @@
+title: Beacon
+description: The documentation site a reader deploys, written as plain Markdown.
+url: https://example.org
+lang: en
+navigation: _data/navigation.yml
+theme:
+  name: ../../theme
+search: false
+defaults:
+  - path: ""
+    values:
+      layout: doc
