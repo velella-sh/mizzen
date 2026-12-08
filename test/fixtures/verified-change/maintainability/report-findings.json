@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "gates": [
+    {
+      "id": "boundary",
+      "status": "failed",
+      "findings": [
+        {
+          "gate": "boundary",
+          "code": "maintenance.cycle",
+          "path": "src/data/left.ts",
+          "line": 2,
+          "message": "A value import cycle runs through src/data/left.ts -> src/data/right.ts; move the shared declaration into a module both sides import."
+        },
+        {
+          "gate": "boundary",
+          "code": "maintenance.boundary-edge",
+          "path": "src/data/rows.ts",
+          "line": 3,
+          "message": "src/data imports the entry layer src/cli (`../cli/registry.ts`); an engine module may not depend on a command layer."
+        }
+      ]
+    },
+    { "id": "complexity", "status": "ok", "findings": [] },
+    {
+      "id": "coverage",
+      "status": "failed",
+      "findings": [
+        {
+          "gate": "coverage",
+          "code": "maintenance.coverage-total",
+          "path": "coverage",
+          "message": "Line coverage is 90.0%, under the 95% floor."
+        }
+      ]
+    },
+    { "id": "dependencies", "status": "ok", "findings": [] }
+  ],
+  "findings": [
+    {
+      "gate": "boundary",
+      "code": "maintenance.cycle",
+      "path": "src/data/left.ts",
+      "line": 2,
+      "message": "A value import cycle runs through src/data/left.ts -> src/data/right.ts; move the shared declaration into a module both sides import."
+    },
+    {
+      "gate": "boundary",
+      "code": "maintenance.boundary-edge",
+      "path": "src/data/rows.ts",
+      "line": 3,
+      "message": "src/data imports the entry layer src/cli (`../cli/registry.ts`); an engine module may not depend on a command layer."
+    },
+    {
+      "gate": "coverage",
+      "code": "maintenance.coverage-total",
+      "path": "coverage",
+      "message": "Line coverage is 90.0%, under the 95% floor."
+    }
+  ]
+}

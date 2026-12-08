@@ -1,0 +1,158 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Mizzen maintainability gates",
+  "description": "What `npm run test:coverage` and the boundary tests report for the tree, rolled into one versioned document: the four CI checks for module boundaries, file complexity, line coverage, and runtime dependencies, plus the budget they are checked against. Mizzen 0.2.12 reads this report and the budget beside it, so a new boundary violation, an oversized file, a module below its coverage floor, or an undeclared runtime import is a finding with a stable code rather than a silent regression.",
+  "oneOf": [{ "$ref": "#/$defs/report" }, { "$ref": "#/$defs/budget" }],
+  "$defs": {
+    "path": {
+      "description": "A package-relative, `/`-separated path with no empty, `.`, or `..` segment.",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!.*(?:^|/)(?:\\.\\.?|)(?:/|$))[^\\\\]+$"
+    },
+    "gateId": {
+      "description": "One of the four gates, in the order a report writes them.",
+      "enum": ["boundary", "complexity", "coverage", "dependencies"]
+    },
+    "status": {
+      "description": "Whether a gate passed, failed, or did not run because its input was not supplied.",
+      "enum": ["ok", "failed", "skipped"]
+    },
+    "finding": {
+      "type": "object",
+      "description": "One rule the tree breaks, named by its gate, a stable code, and where it sits.",
+      "required": ["gate", "code", "path", "message"],
+      "additionalProperties": false,
+      "properties": {
+        "gate": { "$ref": "#/$defs/gateId" },
+        "code": { "type": "string", "minLength": 1, "description": "Stable code, such as `maintenance.boundary-edge`." },
+        "path": { "type": "string", "minLength": 1, "description": "Where the finding sits: a package-relative path, an import edge, or `coverage`." },
+        "line": { "type": "integer", "minimum": 1, "description": "The 1-based source line the finding names, when it sits on one import or declaration." },
+        "message": { "type": "string", "minLength": 1, "description": "What fails and what to do instead, in one sentence." }
+      }
+    },
+    "gate": {
+      "type": "object",
+      "description": "One gate's outcome and the findings it produced.",
+      "required": ["id", "status", "findings"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/gateId" },
+        "status": { "$ref": "#/$defs/status" },
+        "findings": { "type": "array", "items": { "$ref": "#/$defs/finding" } }
+      }
+    },
+    "report": {
+      "type": "object",
+      "description": "The report: every gate in canonical order, and every finding gathered in the same order.",
+      "required": ["version", "gates", "findings"],
+      "additionalProperties": false,
+      "properties": {
+        "version": { "const": 1, "description": "The report format. Only 1 exists; Mizzen 0.2.12 reads it." },
+        "gates": { "type": "array", "minItems": 4, "maxItems": 4, "items": { "$ref": "#/$defs/gate" } },
+        "findings": { "type": "array", "items": { "$ref": "#/$defs/finding" } }
+      }
+    },
+    "edge": {
+      "type": "object",
+      "description": "A package-relative import edge from one source file to another.",
+      "required": ["from", "to"],
+      "additionalProperties": false,
+      "properties": {
+        "from": { "$ref": "#/$defs/path" },
+        "to": { "$ref": "#/$defs/path" }
+      }
+    },
+    "boundary": {
+      "type": "object",
+      "description": "The layers no engine module may import, the debt version 1 records, and the cycles it allows.",
+      "required": ["entryLayers", "allowedEdges", "allowedLeaks", "allowedCycles"],
+      "additionalProperties": false,
+      "properties": {
+        "entryLayers": { "type": "array", "items": { "$ref": "#/$defs/path" } },
+        "allowedEdges": { "type": "array", "items": { "$ref": "#/$defs/edge" } },
+        "allowedLeaks": { "type": "array", "items": { "$ref": "#/$defs/edge" } },
+        "allowedCycles": {
+          "type": "array",
+          "description": "Import cycles version 1 records; each is a sorted list of module paths.",
+          "items": { "type": "array", "minItems": 2, "items": { "$ref": "#/$defs/path" } }
+        }
+      }
+    },
+    "complexity": {
+      "type": "object",
+      "description": "The line and depth limits every file is checked against, and the files pinned above them.",
+      "required": ["maxLines", "maxDepth", "exceptions"],
+      "additionalProperties": false,
+      "properties": {
+        "maxLines": { "type": "integer", "minimum": 0, "description": "The most non-blank, non-comment lines a file may hold." },
+        "maxDepth": { "type": "integer", "minimum": 0, "description": "The deepest brace nesting a file may reach." },
+        "exceptions": {
+          "type": "object",
+          "description": "Files pinned above the defaults, keyed by package-relative path.",
+          "patternProperties": {
+            "^[^\\\\]+$": {
+              "type": "object",
+              "minProperties": 1,
+              "additionalProperties": false,
+              "properties": {
+                "lines": { "type": "integer", "minimum": 0 },
+                "depth": { "type": "integer", "minimum": 0 }
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "description": "The line-coverage floor the whole tree, each module, and each large file must reach.",
+      "required": ["minLines", "minModuleLines", "minMeasuredLines", "minFileLines", "exceptions"],
+      "additionalProperties": false,
+      "properties": {
+        "minLines": { "type": "number", "minimum": 0, "maximum": 100, "description": "The least overall line coverage, as a percentage." },
+        "minModuleLines": { "type": "number", "minimum": 0, "maximum": 100, "description": "The least line coverage one module may have, as a percentage." },
+        "minMeasuredLines": { "type": "integer", "minimum": 0, "description": "A file is only judged once it carries at least this many instrumented lines." },
+        "minFileLines": { "type": "number", "minimum": 0, "maximum": 100, "description": "The least line coverage one judged file may have, as a percentage." },
+        "exceptions": {
+          "type": "object",
+          "description": "Files pinned below the file floor, keyed by package-relative path.",
+          "patternProperties": {
+            "^[^\\\\]+$": {
+              "type": "object",
+              "required": ["lines"],
+              "additionalProperties": false,
+              "properties": { "lines": { "type": "number", "minimum": 0, "maximum": 100 } }
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    },
+    "dependencies": {
+      "type": "object",
+      "description": "The packages shipped code may import at runtime.",
+      "required": ["runtime"],
+      "additionalProperties": false,
+      "properties": {
+        "runtime": { "type": "array", "description": "The only bare packages a non-type import may name.", "items": { "type": "string", "minLength": 1 } }
+      }
+    },
+    "budget": {
+      "type": "object",
+      "description": "The budget a report is checked against: the boundaries, limits, coverage floors, and dependencies this version allows.",
+      "required": ["version", "boundary", "complexity", "coverage", "dependencies"],
+      "additionalProperties": false,
+      "properties": {
+        "version": { "const": 1, "description": "The budget format. Only 1 exists." },
+        "note": { "type": "string", "description": "A prose note on where the numbers came from; never read by the check." },
+        "method": { "type": "string", "description": "A prose note on the measuring method; never read by the check." },
+        "boundary": { "$ref": "#/$defs/boundary" },
+        "complexity": { "$ref": "#/$defs/complexity" },
+        "coverage": { "$ref": "#/$defs/coverage" },
+        "dependencies": { "$ref": "#/$defs/dependencies" }
+      }
+    }
+  }
+}

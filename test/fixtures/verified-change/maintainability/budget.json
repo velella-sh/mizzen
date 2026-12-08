@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "note": "A small budget the fixture cases are checked against; the numbers are illustrative, not the package's own.",
+  "method": "A fixture for the contract, not a measurement of this package.",
+  "boundary": {
+    "entryLayers": ["src/cli", "src/mcp"],
+    "allowedEdges": [{ "from": "src/reports/doctor.ts", "to": "src/cli/doctor.ts" }],
+    "allowedLeaks": [],
+    "allowedCycles": [["src/data/left.ts", "src/data/right.ts"]]
+  },
+  "complexity": {
+    "maxLines": 400,
+    "maxDepth": 6,
+    "exceptions": { "src/cli/index.ts": { "lines": 2842 } }
+  },
+  "coverage": {
+    "minLines": 95,
+    "minModuleLines": 85,
+    "minMeasuredLines": 100,
+    "minFileLines": 60,
+    "exceptions": { "src/content/api-reference.ts": { "lines": 31.85 } }
+  },
+  "dependencies": { "runtime": ["yaml", "unified"] }
+}

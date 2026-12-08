@@ -29,6 +29,9 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
       - run: node --test test/boundary.test.ts
+      # The boundary, complexity, and dependency gates on every PR; the coverage gate runs in the coverage job from the
+      # lcov report, so a change fails here before it can merge without measuring the whole suite.
+      - run: npm run gates -- --summary "$GITHUB_STEP_SUMMARY"
 
   test:
     runs-on: ubuntu-latest
@@ -259,6 +262,7 @@ jobs:
           npm run test:coverage
           npm run coverage:badge
           echo "line coverage: $(node -p "require('./coverage/coverage.json').message")" >> "$GITHUB_STEP_SUMMARY"
+          node -e 'const r=require("./coverage/maintainability.json"); for (const g of r.gates) console.log(`${g.status} ${g.id} ${g.findings.length} finding(s)`)' >> "$GITHUB_STEP_SUMMARY"
       - name: Publish the badge
         env:
           GITHUB_TOKEN: ${{ github.token }}

@@ -1,0 +1,101 @@
+{
+  "version": 1,
+  "gates": ["boundary", "complexity", "coverage", "dependencies"],
+  "cases": [
+    {
+      "id": "clean",
+      "input": "report-clean.json",
+      "report": true,
+      "statuses": ["ok", "ok", "ok", "ok"],
+      "findings": [],
+      "codes": [],
+      "paths": []
+    },
+    {
+      "id": "findings",
+      "input": "report-findings.json",
+      "report": true,
+      "statuses": ["failed", "ok", "failed", "ok"],
+      "findings": [
+        "boundary/maintenance.cycle@src/data/left.ts:2",
+        "boundary/maintenance.boundary-edge@src/data/rows.ts:3",
+        "coverage/maintenance.coverage-total@coverage"
+      ],
+      "codes": [],
+      "paths": []
+    },
+    {
+      "id": "invalid",
+      "input": "report-invalid.json",
+      "report": false,
+      "statuses": [],
+      "findings": [],
+      "codes": [
+        "maintenance.finding",
+        "maintenance.unknown-key",
+        "maintenance.finding",
+        "maintenance.finding",
+        "maintenance.finding",
+        "maintenance.finding",
+        "maintenance.gate",
+        "maintenance.unknown-key",
+        "maintenance.version"
+      ],
+      "paths": [
+        "/gates/0/findings/0/code",
+        "/gates/0/findings/0/extra",
+        "/gates/0/findings/0/gate",
+        "/gates/0/findings/0/line",
+        "/gates/0/findings/0/message",
+        "/gates/0/findings/0/path",
+        "/gates/0/status",
+        "/surprise",
+        "/version"
+      ]
+    }
+  ],
+  "budgetInvalid": {
+    "codes": [
+      "maintenance.boundary-budget",
+      "maintenance.boundary-budget",
+      "maintenance.unknown-key",
+      "maintenance.boundary-budget",
+      "maintenance.boundary-budget",
+      "maintenance.boundary-budget",
+      "maintenance.boundary-budget",
+      "maintenance.unknown-key",
+      "maintenance.complexity-budget",
+      "maintenance.complexity-budget",
+      "maintenance.complexity-budget",
+      "maintenance.complexity-budget",
+      "maintenance.coverage-budget",
+      "maintenance.unknown-key",
+      "maintenance.coverage-budget",
+      "maintenance.coverage-budget",
+      "maintenance.coverage-budget",
+      "maintenance.dependencies-budget",
+      "maintenance.unknown-key"
+    ],
+    "paths": [
+      "/boundary/allowedCycles/0",
+      "/boundary/allowedCycles/1",
+      "/boundary/allowedEdges/0/why",
+      "/boundary/allowedEdges/1",
+      "/boundary/allowedLeaks/0",
+      "/boundary/allowedLeaks/1",
+      "/boundary/entryLayers",
+      "/complexity/exceptions/src/big.ts/branches",
+      "/complexity/exceptions/src/big.ts/lines",
+      "/complexity/exceptions/src/empty.ts",
+      "/complexity/maxDepth",
+      "/complexity/maxLines",
+      "/coverage/exceptions/src/low.ts/lines",
+      "/coverage/exceptions/src/shape.ts/note",
+      "/coverage/minLines",
+      "/coverage/minMeasuredLines",
+      "/coverage/minModuleLines",
+      "/dependencies/runtime",
+      "/surprise"
+    ]
+  }
+}
