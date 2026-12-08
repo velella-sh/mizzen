@@ -1,0 +1,53 @@
+title: Full
+description: Every named block the contract closes.
+url: https://example.com
+base: /docs
+lang: fa
+repository:
+  url: https://github.com/example/example
+  branch: main
+  dir: docs
+languages:
+  - code: fa
+    name: فارسی
+    prefix: ""
+  - code: en
+    name: English
+    prefix: /en
+source: docs
+include: [.well-known]
+exclude: [drafts]
+defaults:
+  - path: ""
+    values:
+      layout: doc
+collections:
+  posts:
+    source: _data/posts.yml
+    id: slug
+    dates: [published]
+feeds:
+  posts:
+    collection: posts
+    date: published
+    formats: [atom, rss, json]
+calendars:
+  eol:
+    collection: posts
+    events:
+      - { name: eol, field: published }
+api:
+  collections:
+    posts:
+      fields: [title]
+quality:
+  rules:
+    - kind: completeness
+      collection: posts
+      fields: [title]
+search:
+  text: 160
+redirects:
+  "/old/": "/new/"
+outputs:
+  twins: false

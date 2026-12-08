@@ -59,6 +59,7 @@ test("the packed entry points export version and the contracts, and nothing else
     "CHANGE_PROOF_CARD_VERSION",
     "CITATION_QUALITY_VERSION",
     "CLAIM_COVERAGE_VERSION",
+    "CONFIG_CONTRACT_VERSION",
     "CONSUMER_SDK_VERSION",
     "DATA_BENCHMARK_VERSION",
     "DECISION_PROVENANCE_VERSION",

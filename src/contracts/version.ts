@@ -135,3 +135,6 @@ export const REAL_WORLD_CORPUS_VERSION = 1;
 
 /** The Documentation and Release Consistency contract: the generated version and theme-contract tables, their reader, and their findings. */
 export const DOCS_TRUTH_VERSION = 1;
+
+/** The site configuration contract: `schema/config.schema.json`, its defaults, its resolution, and its diagnostic codes. */
+export const CONFIG_CONTRACT_VERSION = 1;
