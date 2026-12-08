@@ -1,0 +1,4 @@
+title: Docs
+redirects:
+  "/old/": "new/"
+  "/a~b/": "nope"

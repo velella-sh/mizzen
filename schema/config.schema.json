@@ -1,5 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://velella.sh/mizzen/schema/config.schema.json",
+  "$comment": "Mizzen site config contract, version 1: validation, defaults, and resolution read this file.",
   "title": "Site config",
   "description": "The site config file. Every key is optional; an unknown key is an error.",
   "type": "object",

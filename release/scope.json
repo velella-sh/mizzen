@@ -3298,6 +3298,33 @@
       "epic": 2072,
       "issue": 2100,
       "release": "0.2.10"
+    },
+    {
+      "id": "config-core-1",
+      "title": "Unified Configuration Resolution and Validation: public contract and fixtures",
+      "status": "shipped",
+      "test": "test/config-core-spec.test.ts",
+      "epic": 2118,
+      "issue": 2130,
+      "release": "0.2.11"
+    },
+    {
+      "id": "config-core-2",
+      "title": "Unified Configuration Resolution and Validation: schema-driven resolution and doctor",
+      "status": "shipped",
+      "test": "test/config-core-doctor.test.ts",
+      "epic": 2118,
+      "issue": 2131,
+      "release": "0.2.11"
+    },
+    {
+      "id": "config-core-3",
+      "title": "Unified Configuration Resolution and Validation verified from the installed package",
+      "status": "shipped",
+      "test": "test/verified-change/config-core.test.ts",
+      "epic": 2118,
+      "issue": 2132,
+      "release": "0.2.11"
     }
   ]
 }

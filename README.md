@@ -376,7 +376,7 @@ A page with no layout in its front matter or in `defaults` gets the layout `doc`
 
 ## Config
 
-A site's settings live in `mizzen.yml` at its root; every path in the file is relative to that folder. Without the file the engine builds with the defaults below and the folder name as the title. The top level is closed: an unknown key is an error with its line and column. The schema is [`schema/config.schema.json`](schema/config.schema.json), and `SiteConfig` in `src/contracts/config.ts` is the same shape.
+A site's settings live in `mizzen.yml` at its root; every path in the file is relative to that folder. Without the file the engine builds with the defaults below and the folder name as the title. The top level is closed: an unknown key is an error with its line and column. The schema is [`schema/config.schema.json`](schema/config.schema.json), it is the one source of validation and defaults, and `SiteConfig` in `src/contracts/config.ts` is the same shape. `mizzen doctor` reports every config error with a stable `config.*` code at its own position; [`docs/verified-change/config-core.md`](docs/verified-change/config-core.md) is the version 1 contract.
 
 | Key | Type | Default | What it does |
 | --- | --- | --- | --- |

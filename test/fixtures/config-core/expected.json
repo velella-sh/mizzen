@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "schema": "https://velella.sh/mizzen/schema/config.schema.json",
+  "valid": ["valid/minimal.yml", "valid/full.yml"],
+  "invalid": [
+    {
+      "file": "invalid/unknown-key.yml",
+      "codes": ["config.unknown-key"],
+      "lines": [2],
+      "columns": [1]
+    },
+    {
+      "file": "invalid/nested-unknown-key.yml",
+      "codes": ["config.unknown-key"],
+      "lines": [3],
+      "columns": [3]
+    },
+    {
+      "file": "invalid/redirect-url.yml",
+      "codes": ["config.invalid", "config.invalid"],
+      "lines": [3, 4],
+      "columns": [12, 12]
+    },
+    {
+      "file": "invalid/redirect-key.yml",
+      "codes": ["config.invalid"],
+      "lines": [3],
+      "columns": [3]
+    },
+    {
+      "file": "invalid/not-a-mapping.yml",
+      "codes": ["config.not-a-mapping"],
+      "lines": [1],
+      "columns": [1]
+    },
+    {
+      "file": "invalid/bad-yaml.yml",
+      "codes": ["config.invalid-yaml"],
+      "lines": [3],
+      "columns": [1]
+    }
+  ]
+}

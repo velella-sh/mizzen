@@ -1,8 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { basename, join, relative, resolve } from "node:path";
 import type { ErrorObject } from "ajv";
-import type { Ajv2020 as Ajv2020Class } from "ajv/dist/2020.js";
 import { checkAsOf } from "../dates/as-of.ts";
 import { resolveSiteToc } from "../model/toc.ts";
 import { readQueryProblem } from "../data/sqlite-query.ts";
@@ -74,6 +72,7 @@ import type {
 } from "../contracts/index.ts";
 import type { ApiAuthConfig, CollectionTransformConfig, PaginationConfig, PaginationMode, PaginationStop, SqliteSourceConfig, TransformCastTarget, TransformStepConfig } from "../contracts/config.ts";
 import { publicReferenceDiagnostics, publicReferencesIn } from "../data/public.ts";
+import { configDefaults, configSchema, validateConfig } from "./contract.ts";
 
 /** The site config file name. */
 export const CONFIG_FILE = "mizzen.yml";
@@ -96,13 +95,6 @@ export interface LoadConfigOptions {
 const RTL = new Set([
   "ar", "arc", "ckb", "dv", "fa", "he", "ks", "ku", "ps", "sd", "syr", "ug", "ur", "yi",
 ]);
-
-// ajv is CommonJS: its default export is the class at run time, but its types name it.
-const Ajv2020 = createRequire(import.meta.url)("ajv/dist/2020.js") as typeof Ajv2020Class;
-const schema = JSON.parse(
-  readFileSync(new URL("../../schema/config.schema.json", import.meta.url), "utf8"),
-) as object;
-const validateConfig = new Ajv2020({ strict: true, allErrors: true }).compile(schema);
 
 /** Default text direction for a BCP 47 tag. */
 export function directionFromLang(lang: string): Direction {
@@ -173,8 +165,8 @@ export function loadConfigText(source: string, file: string, folderTitle: string
   const raw = value as Record<string, unknown>;
   if (!validateConfig(raw) && validateConfig.errors) {
     for (const error of validateConfig.errors) {
-      // ajv reports a bad collection name twice: once for the inner keyword and once for the name itself.
-      if (isCollectionsName(error) && error.keyword !== "propertyNames") continue;
+      // ajv reports a bad mapping key twice: the inner rule and the `propertyNames` wrapper. The wrapper names the key.
+      if (error.keyword !== "propertyNames" && isPropertyNameRule(error)) continue;
       diagnostics.push(diagnosticFromAjv(error, file, doc, lineCounter));
     }
   }
@@ -288,7 +280,7 @@ function calendarDiagnostics(
 }
 
 function eventPos(doc: Document.Parsed, file: string, lineCounter: LineCounter, name: string, index: number, key: string) {
-  const node = doc.getIn(["calendars", name, "events", index, key], true);
+  const node = nodeAt(doc, ["calendars", name, "events", index, key]);
   return posFromNode(file, lineCounter, isNode(node) ? node : doc.contents);
 }
 
@@ -389,8 +381,8 @@ function derivedDiagnostics(
 ): Diagnostic[] {
   const found: Diagnostic[] = [];
   const at = (path: (string | number)[]) => {
-    const node = doc.getIn(path, true);
-    return posFromNode(file, lineCounter, isNode(node) ? node : doc.contents);
+    const node = nodeAt(doc, path);
+    return posFromNode(file, lineCounter, node ?? doc.contents);
   };
   for (const [name, entry] of Object.entries((raw.collections as Record<string, unknown> | undefined) ?? {})) {
     if (!isPlainObject(entry) || !isPlainObject(entry.derived)) continue;
@@ -471,8 +463,8 @@ function publicDiagnostics(
 ): Diagnostic[] {
   const found: Diagnostic[] = [];
   const at = (path: (string | number)[]) => {
-    const node = doc.getIn(path, true);
-    return posFromNode(file, lineCounter, isNode(node) ? node : doc.contents);
+    const node = nodeAt(doc, path);
+    return posFromNode(file, lineCounter, node ?? doc.contents);
   };
   const check = (name: string, path: (string | number)[], references: Iterable<string>, where: string): void => {
     const policy = collections[name]?.public;
@@ -669,7 +661,10 @@ function sqliteDiagnostics(
 }
 
 function applyDefaults(raw: Record<string, unknown>, folderTitle: string): SiteConfig {
-  const lang = typeof raw.lang === "string" && raw.lang.length >= 2 ? raw.lang : "en";
+  // The schema is the one place a default is written; the loader only decides when a written value may be used.
+  const defaults = configDefaults();
+  const fallback = <T>(key: string): T => defaults[key] as T;
+  const lang = typeof raw.lang === "string" && raw.lang.length >= 2 ? raw.lang : fallback<string>("lang");
   const dir: Direction =
     raw.dir === "ltr" || raw.dir === "rtl" ? raw.dir : directionFromLang(lang);
 
@@ -699,21 +694,21 @@ function applyDefaults(raw: Record<string, unknown>, folderTitle: string): SiteC
     title: typeof raw.title === "string" ? raw.title : folderTitle,
     ...(typeof raw.description === "string" ? { description: raw.description } : {}),
     ...(typeof raw.url === "string" ? { url: raw.url } : {}),
-    base: typeof raw.base === "string" ? raw.base : "",
+    base: typeof raw.base === "string" ? raw.base : fallback<string>("base"),
     lang,
     dir,
-    languages: Array.isArray(raw.languages) ? (raw.languages as LanguageConfig[]) : [],
-    source: typeof raw.source === "string" && raw.source.length > 0 ? raw.source : ".",
-    include: Array.isArray(raw.include) ? (raw.include as string[]) : [],
-    exclude: Array.isArray(raw.exclude) ? (raw.exclude as string[]) : [],
+    languages: Array.isArray(raw.languages) ? (raw.languages as LanguageConfig[]) : fallback<LanguageConfig[]>("languages"),
+    source: typeof raw.source === "string" && raw.source.length > 0 ? raw.source : fallback<string>("source"),
+    include: Array.isArray(raw.include) ? (raw.include as string[]) : fallback<string[]>("include"),
+    exclude: Array.isArray(raw.exclude) ? (raw.exclude as string[]) : fallback<string[]>("exclude"),
     navigation:
       typeof raw.navigation === "string" && raw.navigation.length > 0
         ? raw.navigation
-        : "_data/navigation.yml",
+        : fallback<string>("navigation"),
     collections: collectionsFrom(raw.collections),
     feeds: feedsFrom(raw.feeds),
     calendars: calendarsFrom(raw.calendars),
-    defaults: Array.isArray(raw.defaults) ? (raw.defaults as DefaultsEntry[]) : [],
+    defaults: Array.isArray(raw.defaults) ? (raw.defaults as DefaultsEntry[]) : fallback<DefaultsEntry[]>("defaults"),
     ...(repository === undefined ? {} : { repository }),
     theme,
     search,
@@ -736,8 +731,8 @@ function applyDefaults(raw: Record<string, unknown>, folderTitle: string): SiteC
     ...(decisions === undefined ? {} : { decisions }),
     ...(federation === undefined ? {} : { federation }),
     ...(social === undefined ? {} : { social }),
-    redirects: isPlainObject(raw.redirects) ? (raw.redirects as Record<string, string>) : {},
-    outputs: isPlainObject(raw.outputs) ? (raw.outputs as Record<string, boolean>) : {},
+    redirects: isPlainObject(raw.redirects) ? (raw.redirects as Record<string, string>) : fallback<Record<string, string>>("redirects"),
+    outputs: isPlainObject(raw.outputs) ? (raw.outputs as Record<string, boolean>) : fallback<Record<string, boolean>>("outputs"),
   };
 }
 
@@ -1709,6 +1704,21 @@ function isCollectionsName(error: ErrorObject): boolean {
   return error.schemaPath.startsWith("#/properties/collections/propertyNames");
 }
 
+/** Whether ajv's error is the inner rule of a `propertyNames` check, whose wrapper already names the key. */
+function isPropertyNameRule(error: ErrorObject): boolean {
+  return error.schemaPath.includes("/propertyNames/");
+}
+
+/** The `pattern` a `propertyNames` schema applies, read from the schema document at the error's own path. */
+function schemaPattern(schemaPath: string): string | undefined {
+  let node: unknown = configSchema();
+  for (const token of schemaPath.replace(/^#\/?/, "").split("/").filter((part) => part !== "")) {
+    if (!isPlainObject(node)) return undefined;
+    node = node[pointerToken(token)];
+  }
+  return isPlainObject(node) && typeof node["pattern"] === "string" ? node["pattern"] : undefined;
+}
+
 function diagnosticFromAjv(
   error: ErrorObject,
   file: string,
@@ -1722,9 +1732,23 @@ function diagnosticFromAjv(
     return {
       id: "config.invalid",
       severity: "error",
-      message: `\`${path.map(String).join(".")}\` must be a name of lowercase letters, digits, and hyphens.`,
+      message: `\`${formatPath(path)}\` must be a name of lowercase letters, digits, and hyphens.`,
       pos: pair?.key ? posFromNode(file, lineCounter, pair.key as Node) : posFromNode(file, lineCounter, doc.contents),
       help: "Rename the key.",
+    };
+  }
+
+  if (error.keyword === "propertyNames") {
+    const key = String(error.params["propertyName"] ?? "");
+    const path = [...instancePath(error.instancePath), key];
+    const pair = getMapPair(doc, path);
+    const pattern = schemaPattern(error.schemaPath);
+    return {
+      id: "config.invalid",
+      severity: "error",
+      message: `\`${formatPath(path)}\` is not a valid key${pattern === undefined ? "." : `: it must match ${JSON.stringify(pattern)}.`}`,
+      pos: pair?.key ? posFromNode(file, lineCounter, pair.key as Node) : posFromNode(file, lineCounter, doc.contents),
+      help: "Rename the key to one this mapping accepts.",
     };
   }
 
@@ -1736,42 +1760,72 @@ function diagnosticFromAjv(
     return {
       id: "config.unknown-key",
       severity: "error",
-      message: `Unknown key \`${key}\`.`,
+      message: `Unknown key \`${formatPath(path)}\`.`,
       pos,
       help: "Remove it or rename it to a key in the site config schema.",
     };
   }
 
   const path = instancePath(error.instancePath);
-  const node = path.length === 0 ? doc.contents : doc.getIn(path, true);
-  const where = path.length === 0 ? "site config" : `\`${path.map(String).join(".")}\``;
+  const node = nodeAt(doc, path);
+  const where = path.length === 0 ? "site config" : `\`${formatPath(path)}\``;
   return {
     id: "config.invalid",
     severity: "error",
     message: `${where} ${error.message ?? "is invalid"}.`,
-    pos: posFromNode(file, lineCounter, isNode(node) ? node : doc.contents),
+    pos: posFromNode(file, lineCounter, node ?? doc.contents),
   };
+}
+
+/** One JSON Pointer token as RFC 6901 writes it: `~1` is `/`, and `~0` is `~`; decode `~1` first. */
+function pointerToken(token: string): string {
+  return token.replace(/~1/g, "/").replace(/~0/g, "~");
 }
 
 function instancePath(path: string): Array<string | number> {
   if (!path || path === "") return [];
   return path
     .split("/")
-    .filter((s) => s.length > 0)
-    .map((s) => (/^\d+$/.test(s) ? Number(s) : decodeURIComponent(s)));
+    .slice(1)
+    .map((token) => {
+      const decoded = pointerToken(token);
+      return /^\d+$/.test(decoded) ? Number(decoded) : decoded;
+    });
 }
 
-function getMapPair(doc: Document.Parsed, path: Array<string | number>): Pair | undefined {
-  if (path.length === 0) return undefined;
+/**
+ * The YAML node at a JSON Pointer path. A mapping is indexed by its key and a sequence by its position, so a key that
+ * is all digits, or one that contains a slash, still finds its own node instead of falling back to the whole document.
+ */
+function nodeAt(doc: Document.Parsed, path: readonly (string | number)[]): Node | undefined {
   let node: Node | null | undefined = doc.contents ?? undefined;
-  for (let i = 0; i < path.length - 1; i++) {
+  for (const segment of path) {
     if (node == null) return undefined;
-    if (isMap(node) || isSeq(node)) {
-      node = node.get(path[i]!, true) as Node | null | undefined;
+    if (isSeq(node)) {
+      node = node.get(typeof segment === "number" ? segment : Number(segment), true) as Node | null | undefined;
+    } else if (isMap(node)) {
+      node = node.get(String(segment), true) as Node | null | undefined;
     } else {
       return undefined;
     }
   }
+  return node ?? undefined;
+}
+
+/** A path as a reader writes it: `theme.color` when a token is a plain name, `redirects["/old/"]` otherwise. */
+function formatPath(path: readonly (string | number)[]): string {
+  let text = "";
+  for (const segment of path) {
+    if (typeof segment === "number") text += text === "" ? `${segment}` : `.${segment}`;
+    else if (/^[A-Za-z_][A-Za-z0-9_-]*$/.test(segment)) text += text === "" ? segment : `.${segment}`;
+    else text += `[${JSON.stringify(segment)}]`;
+  }
+  return text;
+}
+
+function getMapPair(doc: Document.Parsed, path: Array<string | number>): Pair | undefined {
+  if (path.length === 0) return undefined;
+  const node = nodeAt(doc, path.slice(0, -1));
   if (!isMap(node)) return undefined;
   const last = path[path.length - 1]!;
   return node.items.find((item) => isScalar(item.key) && String(item.key.value) === String(last));
