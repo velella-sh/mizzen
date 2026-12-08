@@ -1,0 +1,29 @@
+{
+  "version": 2,
+  "surprise": true,
+  "gates": [
+    {
+      "id": "boundary",
+      "status": "passed",
+      "findings": [
+        {
+          "gate": "nowhere",
+          "code": "",
+          "path": "",
+          "line": 0,
+          "message": "",
+          "extra": 1
+        }
+      ]
+    },
+    { "id": "complexity", "status": "ok", "findings": [] }
+  ],
+  "findings": [
+    {
+      "gate": "boundary",
+      "code": "maintenance.boundary-edge",
+      "path": "src/data/rows.ts",
+      "message": "A finding the gates did not gather."
+    }
+  ]
+}

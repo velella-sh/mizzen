@@ -1,0 +1,130 @@
+{
+  "version": 1,
+  "note": "The committed maintainability budget for 0.2.12: the four CI gates for module boundaries, file complexity, line coverage, and runtime dependencies. Every entry under a `boundary`, `complexity`, or `coverage` pin is the debt 0.2.11 already carried, frozen at its measured value; a new violation fails `npm run gates`, and a pinned one may only shrink.",
+  "method": "Boundary and dependency edges are read from the source with the same scanner the gate uses; coverage is the `lcov` `npm run test:coverage` writes; complexity counts non-blank, non-comment lines and the deepest brace nesting after comments and literals are blanked.",
+  "boundary": {
+    "entryLayers": [
+      "src/cli",
+      "src/mcp",
+      "src/agent-cli"
+    ],
+    "allowedEdges": [
+      {
+        "from": "src/reports/doctor.ts",
+        "to": "src/cli/doctor-report.ts"
+      },
+      {
+        "from": "src/reports/doctor.ts",
+        "to": "src/cli/doctor.ts"
+      },
+      {
+        "from": "src/surface/adapters/cli.ts",
+        "to": "src/cli/index.ts"
+      },
+      {
+        "from": "src/surface/adapters/cli.ts",
+        "to": "src/cli/registry.ts"
+      }
+    ],
+    "allowedLeaks": [
+      {
+        "from": "src/contracts/hosting-config.ts",
+        "to": "src/import/accuracy.ts"
+      },
+      {
+        "from": "src/contracts/redirect-formats.ts",
+        "to": "src/import/accuracy.ts"
+      },
+      {
+        "from": "src/contracts/version-archive.ts",
+        "to": "src/import/accuracy.ts"
+      }
+    ],
+    "allowedCycles": [
+      [
+        "src/data/record-context.ts",
+        "src/data/relations/index.ts",
+        "src/data/relations/query.ts"
+      ]
+    ]
+  },
+  "complexity": {
+    "maxLines": 800,
+    "maxDepth": 8,
+    "exceptions": {
+      "src/api-reference/playground.ts": {
+        "lines": 835
+      },
+      "src/cli/index.ts": {
+        "lines": 2842
+      },
+      "src/cli/registry.ts": {
+        "lines": 1048
+      },
+      "src/config/load.ts": {
+        "lines": 1656
+      },
+      "src/data/collections.ts": {
+        "lines": 854
+      },
+      "src/drift/symbols.ts": {
+        "lines": 1807
+      },
+      "src/edits/edit-transaction.ts": {
+        "lines": 1531
+      },
+      "src/model/build.ts": {
+        "lines": 965
+      },
+      "src/packs/compile.ts": {
+        "lines": 856
+      },
+      "src/pipeline/build.ts": {
+        "lines": 873
+      },
+      "src/pipeline/cache.ts": {
+        "lines": 877
+      },
+      "src/pipeline/dependency-graph.ts": {
+        "lines": 810
+      },
+      "src/readiness/scan.ts": {
+        "lines": 964
+      }
+    }
+  },
+  "coverage": {
+    "minLines": 95,
+    "minModuleLines": 85,
+    "minMeasuredLines": 100,
+    "minFileLines": 60,
+    "exceptions": {
+      "src/cli/author.ts": {
+        "lines": 53.61
+      },
+      "src/content/api-reference.ts": {
+        "lines": 31.84
+      }
+    }
+  },
+  "dependencies": {
+    "runtime": [
+      "@resvg/resvg-wasm",
+      "@rgrove/parse-xml",
+      "ajv",
+      "lightningcss",
+      "pagefind",
+      "parse5",
+      "preact",
+      "preact-render-to-string",
+      "rehype-stringify",
+      "remark-directive",
+      "remark-gfm",
+      "remark-mdx",
+      "remark-parse",
+      "remark-rehype",
+      "unified",
+      "yaml"
+    ]
+  }
+}
