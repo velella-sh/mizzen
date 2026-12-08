@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import type { Collection, DataRecord, Page, Site, SiteConfig } from "../src/contracts/index.ts";
 import { buildRecordPages } from "../src/data/pages.ts";
 import { recordPropsOf } from "../src/data/record-context.ts";
@@ -92,7 +93,7 @@ test("record props carry only public fields, derived values, and relation fields
 });
 
 test("a record template sees no private value through a field directive or records block", async () => {
-  const root = new URL("../test/fixtures/public-fields-none", import.meta.url).pathname;
+  const root = fileURLToPath(new URL("../test/fixtures/public-fields-none", import.meta.url));
   const template: Template = {
     collection: "people",
     path: "_templates/person.md",

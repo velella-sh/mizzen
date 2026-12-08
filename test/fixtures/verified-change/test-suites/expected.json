@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "suites": ["unit", "contract", "package"],
+  "cases": [
+    {
+      "id": "pass",
+      "input": "suites-pass.json",
+      "report": true,
+      "statuses": ["ok", "ok", "ok"],
+      "failed": [0, 0, 0],
+      "codes": [],
+      "paths": []
+    },
+    {
+      "id": "failed",
+      "input": "suites-failed.json",
+      "report": true,
+      "statuses": ["ok", "ok", "failed"],
+      "failed": [0, 0, 1],
+      "codes": [],
+      "paths": []
+    },
+    {
+      "id": "invalid",
+      "input": "suites-invalid.json",
+      "report": false,
+      "codes": [
+        "test-suite.failure",
+        "test-suite.failure",
+        "test-suite.failure",
+        "test-suite.failure",
+        "test-suite.failure",
+        "test-suite.failure",
+        "test-suite.suite",
+        "test-suite.suite",
+        "test-suite.count",
+        "test-suite.unknown-key",
+        "test-suite.version"
+      ],
+      "paths": [
+        "/failures/0/code",
+        "/failures/0/message",
+        "/failures/1",
+        "/failures/1/column",
+        "/failures/1/file",
+        "/failures/1/line",
+        "/suites/1",
+        "/suites/1/status",
+        "/suites/1/tests",
+        "/surprise",
+        "/version"
+      ]
+    }
+  ]
+}

@@ -5,13 +5,14 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { stringify } from "yaml";
 import { build } from "../src/pipeline/build.ts";
 import { dataFetch } from "../src/cli/data.ts";
 import { loadConfigText } from "../src/config/load.ts";
 import { readLock, storedPath, type LockedSource } from "../src/data/lock.ts";
 
-const THEME = new URL("../../lateen", import.meta.url).pathname;
+const THEME = fileURLToPath(new URL("../../lateen", import.meta.url));
 
 interface RequestLog {
   readonly url: URL;

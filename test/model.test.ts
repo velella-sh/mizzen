@@ -3,8 +3,8 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { buildModel } from "../src/model/build.ts";
+import { repoFixture } from "./support/paths.ts";
 
 function tree(files: Record<string, string>): string {
   const root = mkdtempSync(join(tmpdir(), "model-"));
@@ -16,7 +16,7 @@ function tree(files: Record<string, string>): string {
 }
 
 test("fixtures/docs-site builds a model with hundreds of pages and no errors", async () => {
-  const root = fileURLToPath(new URL("../fixtures/docs-site", import.meta.url));
+  const root = repoFixture("docs-site");
   const { site, diagnostics } = await buildModel(root);
   assert.deepEqual(diagnostics.filter((d) => d.severity === "error"), []);
   assert.ok(site.pages.length >= 500, `got ${site.pages.length} pages`);

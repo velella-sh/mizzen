@@ -97,6 +97,7 @@ test("the packed entry points export version and the contracts, and nothing else
     "SOURCE_TOUR_VERSION",
     "STABILITY_CONTRACT_VERSION",
     "STARTER_CONTRACT_VERSION",
+    "TEST_SUITES_VERSION",
     "THEME_CONTRACT_MAJOR",
     "THEME_CONTRACT_MINOR",
     "TOOL_CONTRACT_VERSION",

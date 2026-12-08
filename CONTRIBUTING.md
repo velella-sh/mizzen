@@ -25,6 +25,8 @@ npm test
 
 A change to behavior needs a test beside the others in `test/`. A change to the docs site is checked with `node bin/mizzen.ts check site` and must report 0 errors.
 
+`npm test` splits the suite into unit, contract, and package tiers and writes each tier's outcome and time to `.mizzen/test-suites.json`; `node scripts/test.ts unit` runs one tier. Put a new test in the tier that names what it proves: a contract test beside the fixtures it pins, a package test under `test/verified-change/`. See [docs/test-architecture.md](docs/test-architecture.md).
+
 ### CI
 
 PRs run type checking and the theme boundary, all tests in two shards (up to four test files at once per runner), package smoke tests, the docs site check, and

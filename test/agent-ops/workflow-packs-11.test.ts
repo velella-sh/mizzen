@@ -4,11 +4,12 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "n
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { main } from "../../src/cli/index.ts";
 import { discoverWorkflowPacks } from "../../src/packs/workflow-discovery.ts";
 
 const fixture = (name: string): string =>
-  new URL(`../fixtures/workflow-packs/${name}`, import.meta.url).pathname;
+  fileURLToPath(new URL(`../fixtures/workflow-packs/${name}`, import.meta.url));
 const one = fixture("discovery/one");
 const two = fixture("discovery/two");
 

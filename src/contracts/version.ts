@@ -130,6 +130,9 @@ export const BUILD_STAGE_VERSION = 1;
 /** The Dependency and Package Footprint report and budget: what `npm audit` and `npm pack --dry-run` report and the limits it is checked against. */
 export const DEPENDENCY_FOOTPRINT_VERSION = 1;
 
+/** The Test Architecture report: each suite tier's outcome and measured duration, and each failing test with its code and position. */
+export const TEST_SUITES_VERSION = 1;
+
 /** The theme starter contract: the `starter.json` a theme ships in `starters/<name>/` and the files `mizzen init --starter` copies. */
 export const STARTER_CONTRACT_VERSION = 1;
 

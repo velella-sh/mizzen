@@ -10,13 +10,13 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
 import type { Ajv2020 as Ajv2020Class } from "ajv/dist/2020.js";
 import { BUILD_STAGE_VERSION } from "../src/contracts/version.ts";
 import type { BuildStageReport } from "../src/contracts/build-stage.ts";
 import { BUILD_STAGE_ORDER, parseBuildStageReport, stageOfCode } from "../src/pipeline/stages.ts";
+import { testFixture } from "./support/paths.ts";
 
-const DIR = fileURLToPath(new URL("./fixtures/verified-change/pipeline-boundaries/", import.meta.url));
+const DIR = testFixture("verified-change", "pipeline-boundaries");
 
 interface ExpectedCase {
   readonly id: string;

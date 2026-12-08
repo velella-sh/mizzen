@@ -3,12 +3,14 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import type { Diagnostic } from "../src/contracts/index.ts";
 import { build } from "../src/pipeline/build.ts";
 
 const THEME = fileURLToPath(new URL("../../lateen", import.meta.url));
 const FIXTURE = fileURLToPath(new URL("../fixtures/docs-site", import.meta.url));
+/** The contracts entry a generated code file imports, by its own location rather than the runner's working directory. */
+const CONTRACTS = new URL("../src/contracts/index.ts", import.meta.url).href;
 
 /** Global the test outputs write to, so a test can see the order they ran in. */
 type Log = { outputOrder?: string[] };
@@ -317,8 +319,7 @@ test("the pipeline builds fixtures/docs-site with the theme: no errors, app page
 
 /** A site's code file: `body` declares the plugins its default export lists. The contract import is type-only. */
 function codeConfig(body: string): Record<string, string> {
-  const contracts = JSON.stringify(pathToFileURL(join(process.cwd(), "src/contracts/index.ts")).href);
-  return { "mizzen.config.ts": `import type { Plugin } from ${contracts};\n${body}` };
+  return { "mizzen.config.ts": `import type { Plugin } from ${JSON.stringify(CONTRACTS)};\n${body}` };
 }
 
 /** The hooks a fixture plugin saw, in the order it saw them. */
