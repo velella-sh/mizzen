@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "gates": [
+    { "id": "boundary", "status": "ok", "findings": [] },
+    { "id": "complexity", "status": "ok", "findings": [] },
+    { "id": "coverage", "status": "ok", "findings": [] },
+    { "id": "dependencies", "status": "ok", "findings": [] }
+  ],
+  "findings": []
+}

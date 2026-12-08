@@ -162,3 +162,6 @@ export const CACHE_PROOF_VERSION = 1;
 
 /** The lazy data processing contract: the record-memory cost of one collection, as `mizzen data transform --json` prints it. */
 export const DATA_ITERATOR_VERSION = 1;
+
+/** The Maintainability Gates report and budget: the four CI checks for module boundaries, complexity, coverage, and dependencies, and the limits they are checked against. */
+export const MAINTAINABILITY_GATES_VERSION = 1;

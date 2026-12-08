@@ -3574,6 +3574,33 @@
       "epic": 2161,
       "issue": 2181,
       "release": "0.2.12"
+    },
+    {
+      "id": "maintenance-gates-1",
+      "title": "CI Checks for Maintainability: public contract and fixtures",
+      "status": "shipped",
+      "test": "test/maintainability-spec.test.ts",
+      "epic": 2164,
+      "issue": 2188,
+      "release": "0.2.12"
+    },
+    {
+      "id": "maintenance-gates-2",
+      "title": "CI Checks for Maintainability: boundaries, complexity, coverage, and dependencies",
+      "status": "shipped",
+      "test": "test/maintainability-check.test.ts",
+      "epic": 2164,
+      "issue": 2189,
+      "release": "0.2.12"
+    },
+    {
+      "id": "maintenance-gates-3",
+      "title": "CI Checks for Maintainability verified from the installed package",
+      "status": "shipped",
+      "test": "test/verified-change/maintainability.test.ts",
+      "epic": 2164,
+      "issue": 2190,
+      "release": "0.2.12"
     }
   ]
 }

@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "surprise": true,
+  "boundary": {
+    "entryLayers": ["src/cli", "../escape"],
+    "allowedEdges": [{ "from": "src/a.ts", "to": "src/cli/index.ts", "why": "legacy" }, "nope"],
+    "allowedLeaks": [[], { "from": "src/contracts/x.ts" }],
+    "allowedCycles": [["src/b.ts"], ["src/c.ts", "src/a.ts"]]
+  },
+  "complexity": {
+    "maxLines": -1,
+    "maxDepth": 1.5,
+    "exceptions": {
+      "src/big.ts": { "lines": -2, "branches": 5 },
+      "src/empty.ts": {},
+      "not a path": { "lines": 1 }
+    }
+  },
+  "coverage": {
+    "minLines": 120,
+    "minModuleLines": "high",
+    "minMeasuredLines": -5,
+    "minFileLines": 60,
+    "exceptions": {
+      "src/low.ts": { "lines": 200 },
+      "src/shape.ts": { "lines": 10, "note": "why" }
+    }
+  },
+  "dependencies": {
+    "runtime": ["yaml", 5]
+  }
+}
