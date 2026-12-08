@@ -40,7 +40,7 @@ import { expandIncludes } from "../content/includes.ts";
 import { pageLang } from "../content/lang.ts";
 import { normalizeBase, permalink } from "../content/permalink.ts";
 import { resolveTitle } from "../content/title.ts";
-import type { Block, Diagnostic, FrontMatter, Heading, NavItem, NavTree, Page, Plugin, PreviewPolicy, Site, SourcePos } from "../contracts/index.ts";
+import type { Block, Diagnostic, FrontMatter, Heading, NavItem, NavTree, Page, Plugin, PreviewPolicy, Site, SiteConfig, SourcePos } from "../contracts/index.ts";
 import { stripHeadingFlags } from "../markdown/heading-attrs.ts";
 import { markdownToHtml } from "../markdown/to-html.ts";
 import { parseMarkdown } from "../markdown/parse.ts";
@@ -82,6 +82,11 @@ export interface ModelResult {
 
 /** Options of {@link buildModel}. */
 export interface BuildModelOptions {
+  /**
+   * A config already loaded by the caller. When set, the model uses it instead of reading `mizzen.yml` again, so a build
+   * reads the config once and every later stage sees the same resolved value.
+   */
+  readonly loaded?: SiteConfig;
   /**
    * Folder of the per-page Markdown cache. When set, each page's parsed tree is read from and written to it, so an
    * unchanged page is not parsed again. Front matter, includes, and every later stage still run every build.
@@ -236,9 +241,10 @@ export async function buildModel(root: string, options: BuildModelOptions = {}):
     return validated.value;
   };
 
-  const loaded = loadConfig(siteRoot);
+  const loaded = options.loaded === undefined ? loadConfig(siteRoot) : { config: options.loaded, diagnostics: [] };
   for (const d of loaded.diagnostics) diagnostics.report(d);
-  let config = options.asOf === undefined ? loaded.config : { ...loaded.config, asOf: options.asOf };
+  let config = loaded.config;
+  if (options.asOf !== undefined) config = { ...config, asOf: options.asOf };
   // A site in a network builds from the locked copy only. Its base is its project's path, so the pages, assets,
   // redirects, sitemap, and search index of every project agree on one place without the author repeating it.
   let network: LoadedNetwork | undefined;

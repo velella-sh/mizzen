@@ -2,13 +2,13 @@ import { createHash } from "node:crypto";
 import { access, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, posix, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { loadConfig } from "../config/load.ts";
+import { loadConfig, CONFIG_FILE } from "../config/load.ts";
 import { normalizeBase } from "../content/permalink.ts";
 import { EVIDENCE_REPORT_PATH, evidenceReport } from "../evidence/report.ts";
 import { loadLockedEvidence } from "../evidence/store.ts";
 import { loadFederation } from "../federation/lock.ts";
 import { discover } from "../content/discover.ts";
-import type { Diagnostic, Output, OutputContext, OutputFile, OutputThemeSocial, Page, PageStale, PreviewPolicy, Site } from "../contracts/index.ts";
+import type { BuildStageReport, Diagnostic, Output, OutputContext, OutputFile, OutputThemeSocial, Page, PageStale, PreviewPolicy, Site } from "../contracts/index.ts";
 import { buildModel, repositoryFolder } from "../model/build.ts";
 import { listCalendarsOf } from "../calendar/links.ts";
 import { writeUrlsLock } from "../data/urls-lock.ts";
@@ -39,6 +39,7 @@ import { plannedSocialImages } from "../social/plan.ts";
 import { createRenderPool, renderOnePage, type RenderPool } from "./parallel.ts";
 import { buildPageTools, TOOL_ISLANDS_KEY } from "../tools/props.ts";
 import { placeholderDiagnostics } from "./placeholder-diagnostic.ts";
+import { buildStageReport, themeDigest, type BuildStageFacts } from "./stages.ts";
 
 /** Options of {@link build}. */
 export interface BuildOptions {
@@ -152,6 +153,11 @@ export interface BuildResult {
   readonly invalidation?: InvalidationPlan | undefined;
   /** Why each page was rebuilt, from `invalidation`, when `report` is on and a warm build narrowed the work. */
   readonly report?: string | undefined;
+  /**
+   * Each stage's independent inputs and outputs, with the code each reported. Absent unless `diagnose` is on: a normal
+   * build carries no stage record, and `mizzen build --diagnose` writes it to `.mizzen/build-stages.json`.
+   */
+  readonly stages?: BuildStageReport | undefined;
 }
 
 /** The default folder of outputs: `src/outputs/` beside this file's folder. */
@@ -378,6 +384,10 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
       ...(basePath === undefined ? {} : { base: basePath }),
     },
   };
+  // The config is loaded once, here, and handed to the model, so the build has one source for it (#2127). The model
+  // receives the raw config and applies `--as-of`, `--base`, and the network's base itself, exactly as it did when it
+  // loaded the file, so a network site's base is unchanged.
+  for (const d of loadedConfig.diagnostics) diagnostics.report(d);
   const sourceDir = resolve(root, loaded.config.source);
   assertOutOutsideSource(sourceDir, out);
   const evidence = await loadLockedEvidence(root);
@@ -436,9 +446,34 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
       if (hit !== undefined) {
         try {
           await commit(hit.staging, out);
-          // Nothing had to rebuild: the cache entry was the whole output. `--diagnose` records that as an empty plan.
+          // Nothing had to rebuild: the cache entry was the whole output. `--diagnose` records that as an empty plan
+          // and a stage record in which only the config stage ran.
           const empty = options.diagnose === true
-            ? { invalidation: { complete: false, reasons: [], changes: [], outputs: [], collections: [] } as InvalidationPlan }
+            ? {
+                invalidation: { complete: false, reasons: [], changes: [], outputs: [], collections: [] } as InvalidationPlan,
+                stages: buildStageReport({
+                  configPath: CONFIG_FILE,
+                  config: loaded.config,
+                  overrides: {
+                    ...(options.asOf === undefined ? {} : { asOf: options.asOf }),
+                    ...(basePath === undefined ? {} : { base: basePath }),
+                    ...(preview === undefined ? {} : { preview }),
+                    ...(options.audience === undefined ? {} : { audience: options.audience }),
+                  },
+                  sourcePath: relative(root, sourceDir).split("\\").join("/") || ".",
+                  filter: { include: loaded.config.include, exclude: loaded.config.exclude },
+                  filePaths: [],
+                  pages: [],
+                  nav: {},
+                  collections: {},
+                  theme: { name: "", digest: "" },
+                  renderedPages: 0,
+                  cachedPages: 0,
+                  outputFiles: hit.files,
+                  diagnostics: [...hit.diagnostics],
+                  cached: true,
+                }),
+              }
             : {};
           return { out, files: hit.files, diagnostics: [...hit.diagnostics], renderedPages: 0, cachedPages: 0, ...empty };
         } catch {
@@ -457,6 +492,7 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
   for (const d of code.diagnostics) diagnostics.report(d);
 
   const model = await buildModel(root, {
+    loaded: loadedConfig.config,
     ...(cacheRoot === undefined ? {} : { pageCacheDir: join(cacheRoot, "pages") }),
     plugins: code.plugins,
     ...(options.updateUrls === true ? { updateUrls: true } : {}),
@@ -998,6 +1034,33 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
     }
     const report =
       options.report === true && invalidation !== undefined ? formatInvalidationReport(invalidation) : "";
+    // The stage record is derived from the build's own values, never a second read: each stage names the ports it read
+    // and wrote. It is carried only with `--diagnose`, so an ordinary build pays for no record it never writes (#2127).
+    const stages =
+      options.diagnose === true
+        ? buildStageReport({
+            configPath: CONFIG_FILE,
+            config: loaded.config,
+            overrides: {
+              ...(options.asOf === undefined ? {} : { asOf: options.asOf }),
+              ...(basePath === undefined ? {} : { base: basePath }),
+              ...(preview === undefined ? {} : { preview }),
+              ...(options.audience === undefined ? {} : { audience: options.audience }),
+            },
+            sourcePath: relative(root, sourceDir).split("\\").join("/") || ".",
+            filter: { include: site.config.include, exclude: site.config.exclude },
+            filePaths: files.map((file) => file.path),
+            pages: site.pages,
+            nav: site.nav,
+            collections: site.collections,
+            theme: { name: registry.theme.name, digest: themeDigest(registry) },
+            renderedPages,
+            cachedPages,
+            outputFiles: fileList,
+            diagnostics: findings,
+            cached: false,
+          } satisfies BuildStageFacts)
+        : undefined;
     return {
       out,
       files: fileList,
@@ -1007,6 +1070,7 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
       timings: { dataMs, renderMs, outputsMs, writeMs: performance.now() - writeStartedAt },
       ...(invalidation === undefined ? {} : { invalidation }),
       ...(report === "" ? {} : { report }),
+      ...(stages === undefined ? {} : { stages }),
     };
   } finally {
     await rm(staging, { recursive: true, force: true });

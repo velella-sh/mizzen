@@ -1,0 +1,227 @@
+{
+  "version": 1,
+  "stages": [
+    {
+      "id": "config",
+      "status": "ok",
+      "inputs": [
+        {
+          "id": "config-file",
+          "kind": "config",
+          "path": "mizzen.yml",
+          "digest": "cbb930df3e0b70470e48b45501b8a47f59c063f96344b8a314f4627224e5cbd3"
+        },
+        {
+          "id": "overrides",
+          "kind": "config",
+          "path": ".",
+          "digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+        }
+      ],
+      "outputs": [
+        {
+          "id": "config",
+          "kind": "config",
+          "path": ".",
+          "digest": "cbb930df3e0b70470e48b45501b8a47f59c063f96344b8a314f4627224e5cbd3"
+        },
+        {
+          "id": "source",
+          "kind": "directory",
+          "path": "."
+        }
+      ],
+      "codes": []
+    },
+    {
+      "id": "discover",
+      "status": "ok",
+      "inputs": [
+        {
+          "id": "filter",
+          "kind": "config",
+          "path": ".",
+          "digest": "bcc2f7aed6b59d62d50e40584b82bc67d8b784d501cdd45a57cf21871681cf01"
+        },
+        {
+          "id": "source",
+          "kind": "directory",
+          "path": "."
+        }
+      ],
+      "outputs": [
+        {
+          "id": "files",
+          "kind": "file",
+          "path": ".",
+          "digest": "711f0d8ba2255ae69ec52cd2d1618f13099bc5fac630ab0fd0f753c8ff7d4a33",
+          "count": 3
+        }
+      ],
+      "codes": []
+    },
+    {
+      "id": "front-matter",
+      "status": "ok",
+      "inputs": [
+        {
+          "id": "files",
+          "kind": "file",
+          "path": ".",
+          "digest": "711f0d8ba2255ae69ec52cd2d1618f13099bc5fac630ab0fd0f753c8ff7d4a33",
+          "count": 3
+        }
+      ],
+      "outputs": [
+        {
+          "id": "front-matter",
+          "kind": "page",
+          "path": ".",
+          "digest": "f6b50d7d93f725b9374bf05fe65e020494cc84f74d8d26e6e9950965ebee9fae",
+          "count": 2
+        },
+        {
+          "id": "pages",
+          "kind": "page",
+          "path": ".",
+          "digest": "8ab73d4c3402f0b92fcc1d0808f4c4f8ae9e48227a4815042f59171ad00a0e9f",
+          "count": 2
+        }
+      ],
+      "codes": []
+    },
+    {
+      "id": "markdown",
+      "status": "ok",
+      "inputs": [
+        {
+          "id": "front-matter",
+          "kind": "page",
+          "path": ".",
+          "digest": "f6b50d7d93f725b9374bf05fe65e020494cc84f74d8d26e6e9950965ebee9fae",
+          "count": 2
+        }
+      ],
+      "outputs": [
+        {
+          "id": "markdown",
+          "kind": "page",
+          "path": ".",
+          "digest": "83795ffda0e492b6999ca4713fa9cd23946b42c0e445cccddcef44a7cb764f1e",
+          "count": 2
+        }
+      ],
+      "codes": []
+    },
+    {
+      "id": "html",
+      "status": "ok",
+      "inputs": [
+        {
+          "id": "markdown",
+          "kind": "page",
+          "path": ".",
+          "digest": "83795ffda0e492b6999ca4713fa9cd23946b42c0e445cccddcef44a7cb764f1e",
+          "count": 2
+        }
+      ],
+      "outputs": [
+        {
+          "id": "html",
+          "kind": "page",
+          "path": ".",
+          "digest": "ed4f63235c5af8686a8aecc70821ac5c6adced56b179b730113b195b28f1e69f",
+          "count": 2
+        }
+      ],
+      "codes": []
+    },
+    {
+      "id": "model",
+      "status": "ok",
+      "inputs": [
+        {
+          "id": "collections",
+          "kind": "collection",
+          "path": ".",
+          "digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+        },
+        {
+          "id": "navigation",
+          "kind": "navigation",
+          "path": ".",
+          "digest": "dd1cff1cd19ec1322620626c51dcdb963691c2bb40ce52a96fb516a41ac35f12"
+        },
+        {
+          "id": "pages",
+          "kind": "page",
+          "path": ".",
+          "digest": "8ab73d4c3402f0b92fcc1d0808f4c4f8ae9e48227a4815042f59171ad00a0e9f",
+          "count": 2
+        }
+      ],
+      "outputs": [
+        {
+          "id": "site",
+          "kind": "site",
+          "path": ".",
+          "digest": "bd38ac42d3bcd85d47610de450bbeba7919e4633176b5df825af2dfc50a8940f"
+        }
+      ],
+      "codes": [
+        "robots.no-sitemap",
+        "sitemap.no-url"
+      ]
+    },
+    {
+      "id": "render",
+      "status": "ok",
+      "inputs": [
+        {
+          "id": "site",
+          "kind": "site",
+          "path": ".",
+          "digest": "bd38ac42d3bcd85d47610de450bbeba7919e4633176b5df825af2dfc50a8940f"
+        },
+        {
+          "id": "theme",
+          "kind": "theme",
+          "path": ".",
+          "digest": "9298a279c5c0843a82e44916e1bd0f70a014e248a5884d0813cc2eaf59ea7b18"
+        }
+      ],
+      "outputs": [
+        {
+          "id": "rendered",
+          "kind": "page",
+          "path": ".",
+          "digest": "c37273e587168bc6b6a2222bac533ec44f3b17ded196033e7f3a236ca93df099",
+          "count": 2
+        }
+      ],
+      "codes": []
+    },
+    {
+      "id": "outputs",
+      "status": "ok",
+      "inputs": [
+        {
+          "id": "site",
+          "kind": "site",
+          "path": ".",
+          "digest": "bd38ac42d3bcd85d47610de450bbeba7919e4633176b5df825af2dfc50a8940f"
+        }
+      ],
+      "outputs": [
+        {
+          "id": "files",
+          "kind": "output",
+          "path": ".",
+          "digest": "597a06613f6ea08f09c5e2541a21d1c7f3724478585051e9ce010949b80f80f8",
+          "count": 96
+        }
+      ],
+      "codes": []
+    }
+  ]
+}
