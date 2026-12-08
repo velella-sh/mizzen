@@ -82,7 +82,7 @@ test("acc-0211-markdown-document: the installed tarball gives the twin and the H
         return { status: result.status ?? 2, stdout: result.stdout, stderr: result.stderr };
       },
     });
-    assert.match(detail, /2 pages, 6 blocks: twin ids match the HTML and the lock, and two runs write the same bytes/);
+    assert.match(detail, /2 pages, 6 blocks: the HTML and the lock name the same blocks, the twins rebuild to the same ids, and two runs write the same bytes/);
     assert.equal(markdownDocumentScenario.case, "acc-0211-markdown-document");
 
     // The scenario's recorded evidence. A release can cite these three values, so the case is reproducible.
