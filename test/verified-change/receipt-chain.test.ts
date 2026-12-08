@@ -15,6 +15,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const PACKAGE = fileURLToPath(new URL("../../", import.meta.url));
+const TSC = join(PACKAGE, "node_modules", "typescript", "bin", "tsc");
 const FIXTURE = fileURLToPath(new URL("../fixtures/verified-change/receipt-chain/", import.meta.url));
 
 /** One installed CLI run: its exit code and both streams. */
@@ -36,11 +37,20 @@ function commit(): string {
 test("acc-0210-receipt-chain: conformance and trace replay --chain are deterministic from the installed tarball", () => {
   const workspace = mkdtempSync(join(tmpdir(), "mizzen-receipt-chain-"));
   try {
-    // Build the tarball exactly as a release would: `npm pack` runs `prepack` (the build) and writes one file.
+    // Build and pack in a scratch copy, so this case never touches the checkout's `dist` another test may be rebuilding.
+    const scratch = join(workspace, "package");
+    mkdirSync(scratch);
+    for (const entry of ["package.json", "bin", "schema", "skills", "CHANGELOG.md"]) {
+      cpSync(join(PACKAGE, entry), join(scratch, entry), { recursive: true });
+    }
+    execFileSync(process.execPath, [TSC, "-p", join(PACKAGE, "tsconfig.build.json"), "--outDir", join(scratch, "dist")], {
+      cwd: PACKAGE,
+      stdio: "pipe",
+    });
     const tars = join(workspace, "tars");
     mkdirSync(tars, { recursive: true });
-    execFileSync("npm", ["pack", "--silent", "--pack-destination", tars], {
-      cwd: PACKAGE,
+    execFileSync("npm", ["pack", "--silent", "--ignore-scripts", "--pack-destination", tars], {
+      cwd: scratch,
       stdio: "pipe",
       shell: process.platform === "win32",
       timeout: 300_000,
