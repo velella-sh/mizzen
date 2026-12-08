@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Mizzen dependency and package footprint",
+  "description": "What `npm audit` and `npm pack --dry-run` report for the package, rolled into one versioned document: the advisories the dependency tree carries, and the files and bytes the tarball would publish. Mizzen 0.2.11 reads this report and the budget beside it, so a new advisory or a tarball over its limits is a finding with a stable code rather than a silent regression.",
+  "type": "object",
+  "required": ["version", "audit", "pack"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "description": "The report format. Only 1 exists; Mizzen 0.2.11 reads it."
+    },
+    "audit": { "$ref": "#/$defs/audit" },
+    "pack": { "$ref": "#/$defs/pack" }
+  },
+  "$defs": {
+    "severity": {
+      "description": "One advisory severity, from information to critical.",
+      "enum": ["info", "low", "moderate", "high", "critical"]
+    },
+    "bucket": {
+      "description": "One severity bucket an audit counts and a budget allows, plus their total.",
+      "enum": ["info", "low", "moderate", "high", "critical", "total"]
+    },
+    "counts": {
+      "type": "object",
+      "description": "How many advisories each severity holds; `total` is their sum.",
+      "required": ["info", "low", "moderate", "high", "critical", "total"],
+      "additionalProperties": false,
+      "properties": {
+        "info": { "type": "integer", "minimum": 0 },
+        "low": { "type": "integer", "minimum": 0 },
+        "moderate": { "type": "integer", "minimum": 0 },
+        "high": { "type": "integer", "minimum": 0 },
+        "critical": { "type": "integer", "minimum": 0 },
+        "total": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "advisory": {
+      "type": "object",
+      "description": "One advisory `npm audit` reports, named by the package it affects.",
+      "required": ["name", "severity", "range", "direct", "via"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "description": "The affected package name, such as `dompurify`." },
+        "severity": { "$ref": "#/$defs/severity" },
+        "range": { "type": "string", "minLength": 1, "description": "The vulnerable version range, such as `< 3.5.0`." },
+        "direct": { "type": "boolean", "description": "Whether the package is a direct dependency, rather than reached through another package." },
+        "via": {
+          "type": "array",
+          "description": "The chain of packages the advisory reaches the tree through, from the direct dependency outwards.",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "audit": {
+      "type": "object",
+      "description": "What `npm audit` reports, counted by severity and listed advisory by advisory.",
+      "required": ["counts", "advisories"],
+      "additionalProperties": false,
+      "properties": {
+        "counts": { "$ref": "#/$defs/counts" },
+        "advisories": {
+          "type": "array",
+          "description": "Every advisory, sorted by package name then range.",
+          "items": { "$ref": "#/$defs/advisory" }
+        }
+      }
+    },
+    "entryPath": {
+      "description": "One top-level entry the tarball carries, or `(root)` for a file beside `package.json`.",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(\\(root\\)|[A-Za-z0-9_.@-]+)$"
+    },
+    "group": {
+      "type": "object",
+      "description": "One top-level entry the tarball carries: how many files and bytes it holds.",
+      "required": ["path", "files", "bytes"],
+      "additionalProperties": false,
+      "properties": {
+        "path": { "$ref": "#/$defs/entryPath" },
+        "files": { "type": "integer", "minimum": 0 },
+        "bytes": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "pack": {
+      "type": "object",
+      "description": "What `npm pack --dry-run` reports about the tarball.",
+      "required": ["files", "bytes", "unpackedBytes", "groups"],
+      "additionalProperties": false,
+      "properties": {
+        "files": { "type": "integer", "minimum": 0, "description": "How many entries the tarball carries." },
+        "bytes": { "type": "integer", "minimum": 0, "description": "The tarball's packed (compressed) size in bytes." },
+        "unpackedBytes": { "type": "integer", "minimum": 0, "description": "The tarball's unpacked size in bytes." },
+        "groups": {
+          "type": "array",
+          "description": "Every top-level entry, sorted by path, so the published set is observable without listing every file.",
+          "items": { "$ref": "#/$defs/group" }
+        }
+      }
+    }
+  }
+}

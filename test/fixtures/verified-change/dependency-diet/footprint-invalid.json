@@ -1,0 +1,17 @@
+{
+  "version": 2,
+  "surprise": true,
+  "audit": {
+    "counts": { "info": "many", "low": 0, "moderate": 0, "high": 0, "critical": 0 },
+    "advisories": [
+      { "name": "", "severity": "urgent", "range": "", "direct": "no", "via": [""] },
+      { "name": "dompurify", "severity": "low", "range": "< 1", "direct": false, "via": [], "extra": 1 }
+    ]
+  },
+  "pack": {
+    "files": -1,
+    "bytes": 1.5,
+    "unpackedBytes": 10,
+    "groups": [{ "path": "../leak", "files": "x", "bytes": 0 }]
+  }
+}

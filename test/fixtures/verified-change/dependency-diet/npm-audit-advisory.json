@@ -1,0 +1,19 @@
+{
+  "auditReportVersion": 2,
+  "vulnerabilities": {
+    "dompurify": {
+      "name": "dompurify",
+      "severity": "high",
+      "isDirect": false,
+      "via": ["mermaid"],
+      "effects": [],
+      "range": "< 3.5.0",
+      "nodes": ["node_modules/mermaid/node_modules/dompurify"],
+      "fixAvailable": true
+    }
+  },
+  "metadata": {
+    "vulnerabilities": { "info": 0, "low": 0, "moderate": 0, "high": 1, "critical": 0, "total": 1 },
+    "dependencies": { "prod": 130, "dev": 114, "optional": 38, "peer": 0, "peerOptional": 0, "total": 261 }
+  }
+}

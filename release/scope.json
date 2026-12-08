@@ -3136,6 +3136,33 @@
       "release": "0.2.11"
     },
     {
+      "id": "dependency-diet-1",
+      "title": "Dependency and Package Footprint: public contract and fixtures",
+      "status": "shipped",
+      "test": "test/dependency-diet-spec.test.ts",
+      "epic": 2125,
+      "issue": 2151,
+      "release": "0.2.11"
+    },
+    {
+      "id": "dependency-diet-2",
+      "title": "Dependency and Package Footprint: the audit and pack gate",
+      "status": "shipped",
+      "test": "test/dependency-diet-check.test.ts",
+      "epic": 2125,
+      "issue": 2152,
+      "release": "0.2.11"
+    },
+    {
+      "id": "dependency-diet-3",
+      "title": "Dependency and Package Footprint verified from the installed package",
+      "status": "shipped",
+      "test": "test/verified-change/dependency-diet.test.ts",
+      "epic": 2125,
+      "issue": 2153,
+      "release": "0.2.11"
+    },
+    {
       "id": "streaming-scale-1",
       "title": "Memory-Efficient Processing at Scale: public contract and fixtures",
       "status": "shipped",

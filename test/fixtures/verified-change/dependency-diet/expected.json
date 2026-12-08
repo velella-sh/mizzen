@@ -1,0 +1,161 @@
+{
+  "version": 1,
+  "groups": [
+    "(root)",
+    "bin",
+    "dist",
+    "schema",
+    "skills"
+  ],
+  "cases": [
+    {
+      "id": "clean",
+      "input": "footprint-clean.json",
+      "report": true,
+      "counts": {
+        "info": 0,
+        "low": 0,
+        "moderate": 0,
+        "high": 0,
+        "critical": 0,
+        "total": 0
+      },
+      "advisories": [],
+      "files": 1862,
+      "bytes": 2510891,
+      "unpackedBytes": 9841112,
+      "codes": [],
+      "paths": [],
+      "findings": []
+    },
+    {
+      "id": "advisory",
+      "input": "footprint-with-advisory.json",
+      "report": true,
+      "counts": {
+        "info": 0,
+        "low": 0,
+        "moderate": 0,
+        "high": 1,
+        "critical": 0,
+        "total": 1
+      },
+      "advisories": [
+        "dompurify@high < 3.5.0 via mermaid"
+      ],
+      "files": 1862,
+      "bytes": 2510891,
+      "unpackedBytes": 9841112,
+      "codes": [],
+      "paths": [],
+      "findings": [
+        "footprint.audit-count@audit.counts.high",
+        "footprint.audit-count@audit.counts.total"
+      ]
+    },
+    {
+      "id": "invalid",
+      "input": "footprint-invalid.json",
+      "report": false,
+      "counts": null,
+      "advisories": [],
+      "files": null,
+      "bytes": null,
+      "unpackedBytes": null,
+      "codes": [
+        "footprint.advisory",
+        "footprint.advisory",
+        "footprint.advisory",
+        "footprint.advisory",
+        "footprint.advisory",
+        "footprint.unknown-key",
+        "footprint.count",
+        "footprint.count",
+        "footprint.count",
+        "footprint.count",
+        "footprint.group",
+        "footprint.group",
+        "footprint.unknown-key",
+        "footprint.version"
+      ],
+      "paths": [
+        "/audit/advisories/0/direct",
+        "/audit/advisories/0/name",
+        "/audit/advisories/0/range",
+        "/audit/advisories/0/severity",
+        "/audit/advisories/0/via",
+        "/audit/advisories/1/extra",
+        "/audit/counts/info",
+        "/audit/counts/total",
+        "/pack/bytes",
+        "/pack/files",
+        "/pack/groups/0/files",
+        "/pack/groups/0/path",
+        "/surprise",
+        "/version"
+      ],
+      "findings": []
+    }
+  ],
+  "check": {
+    "clean": [],
+    "advisory": [
+      {
+        "code": "footprint.audit-count",
+        "path": "audit.counts.high"
+      },
+      {
+        "code": "footprint.audit-count",
+        "path": "audit.counts.total"
+      }
+    ]
+  },
+  "budgetInvalid": {
+    "codes": [
+      "footprint.budget",
+      "footprint.budget",
+      "footprint.budget",
+      "footprint.budget",
+      "footprint.budget",
+      "footprint.budget",
+      "footprint.budget",
+      "footprint.unknown-key"
+    ],
+    "paths": [
+      "/audit/max/info",
+      "/audit/max/total",
+      "/pack/allowed",
+      "/pack/groupMaxFiles/dist",
+      "/pack/maxBytes",
+      "/pack/maxFiles",
+      "/pack/required",
+      "/surprise"
+    ]
+  },
+  "overBudget": [
+    {
+      "code": "footprint.pack-bytes",
+      "path": "pack.bytes"
+    },
+    {
+      "code": "footprint.pack-files",
+      "path": "pack.files"
+    },
+    {
+      "code": "footprint.pack-group-files",
+      "path": "pack.groups.dist.files"
+    },
+    {
+      "code": "footprint.pack-unexpected",
+      "path": "pack.groups.leak"
+    },
+    {
+      "code": "footprint.pack-missing",
+      "path": "pack.groups.schema"
+    },
+    {
+      "code": "footprint.pack-unpacked-bytes",
+      "path": "pack.unpackedBytes"
+    }
+  ]
+}
