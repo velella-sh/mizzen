@@ -8,18 +8,24 @@
 // plus system), which a busy shared runner does not move; wall time stays in the report and the table as information.
 //
 // Usage: node scripts/bench-data.ts [--records 1000,10000] [--runs 3] [--theme ../lateen] [--check bench/budget.json]
+//        [--ratchet bench/ratchet.json]  with --check, also gate the committed budget against its ratchet: a limit the
+//                                budget raised, or a row it dropped, is a `benchmark.ratchet-loosened` or
+//                                `benchmark.ratchet-dropped` finding at the budget key's line and column, and exits 1.
+//                                `--write-ratchet <file>` writes the tightened ratchet back when nothing loosened.
 //        [--report saved.json]   with --report, check that saved report instead of measuring again (the gate test does this)
 //        [--profile dir]         instead of the gate: profile the cold build and the one-record build at the first --records
 //                                count, write one V8 CPU profile each into dir, and print the time per output (src/outputs/*.ts)
 import { spawnSync } from "node:child_process";
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { cpus, tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { write } from "../fixtures/data-large/generate.ts";
 import type { BuildTimings } from "../src/pipeline/build.ts";
 import { checkCorpus, corpusTable, type CorpusMeasurement } from "../src/runtime/corpus.ts";
-import { readDataBenchmarkBudget, readDataBenchmarkReport } from "../src/runtime/benchmark.ts";
+import type { DataBenchmarkRatchetFinding } from "../src/contracts/benchmark.ts";
+import { checkRatchet, readDataBenchmarkBudget, readDataBenchmarkRatchet, readDataBenchmarkReport, ratchetOfBudget } from "../src/runtime/benchmark.ts";
+import { parseJsonWithPositions, type JsonNode } from "../src/surface/json-pos.ts";
 
 export const CASES = ["cold", "warm", "one-record", "search"] as const;
 export type CaseName = (typeof CASES)[number];
@@ -175,6 +181,86 @@ export function budgetTable(rows: readonly BudgetRow[]): string {
   const lines = ["| Records | Case | Metric | Measured | Budget | |", "| ---: | --- | --- | ---: | ---: | --- |"];
   for (const r of rows) lines.push(`| ${r.records} | ${r.case} | ${r.metric === "ms" ? "ms" : r.metric === "cpuMs" ? "cpu ms" : r.metric === "peakMb" ? "MB" : "KB"} | ${r.measured} | ${r.budget} | ${r.info === true ? "info" : r.ok ? "ok" : "**over budget**"} |`);
   return `${lines.join("\n")}\n`;
+}
+
+/**
+ * The source position of every JSON pointer a ratchet check can name, read from the budget file's own text: the line and
+ * column of the key the finding is about, not a number guessed from a second search. Each key of `/budgets/<records>/<case>`
+ * is looked up as the member's key span, and the record count and case members are members of the objects above it, so a
+ * finding points at the exact line a person edits. A pointer that does not resolve (an absent row) has no position.
+ */
+export function pointerPositions(text: string, file: string): Map<string, { file: string; line: number; column: number; endLine: number; endColumn: number }> {
+  const positions = new Map<string, { file: string; line: number; column: number; endLine: number; endColumn: number }>();
+  let root: JsonNode;
+  try {
+    root = parseJsonWithPositions(text, file);
+  } catch {
+    return positions;
+  }
+  const record = (pointer: string, node: JsonNode | undefined): void => {
+    if (node?.keySpan !== undefined) positions.set(pointer, node.keySpan);
+    else if (node !== undefined) positions.set(pointer, node.span);
+  };
+  for (const [recordsKey, recordsNode] of root.members?.get("budgets")?.members ?? []) {
+    record(`/budgets/${recordsKey}`, recordsNode);
+    for (const [caseKey, caseNode] of recordsNode.members ?? []) {
+      record(`/budgets/${recordsKey}/${caseKey}`, caseNode);
+      for (const [metricKey, metricNode] of caseNode.members ?? []) {
+        record(`/budgets/${recordsKey}/${caseKey}/${metricKey}`, metricNode);
+      }
+    }
+  }
+  return positions;
+}
+
+/** One ratchet finding as a stable diagnostic line, with the budget file's own line and column when it resolves. */
+export function ratchetLine(finding: DataBenchmarkRatchetFinding, positions: Map<string, { file: string; line: number; column: number }>): string {
+  const pos = positions.get(finding.path);
+  const where = pos === undefined ? "" : `${pos.file}:${pos.line}:${pos.column}  `;
+  return `${where}${finding.code} ${finding.path}: ${finding.message}`;
+}
+
+/** The ratchet findings as a Markdown table, for the CI job summary. */
+export function ratchetTable(findings: readonly DataBenchmarkRatchetFinding[]): string {
+  const lines = ["| Records | Case | Metric | Code | Where |", "| ---: | --- | --- | --- | --- |"];
+  for (const f of findings) lines.push(`| ${f.records} | ${f.case} | ${f.metric} | ${f.code} | \`${f.path}\` |`);
+  return `${lines.join("\n")}\n`;
+}
+
+/** What gating the committed budget against its ratchet produced: the findings, the positions, and the tightened ratchet. */
+export interface RatchetGate {
+  readonly findings: readonly DataBenchmarkRatchetFinding[];
+  readonly positions: Map<string, { file: string; line: number; column: number; endLine: number; endColumn: number }>;
+  readonly tightened: number;
+  readonly next?: ReturnType<typeof checkRatchet>["next"];
+  /** The ratchet's own prose, carried so a `--write-ratchet` keeps it. */
+  readonly note?: string;
+  readonly method?: string;
+}
+
+/**
+ * Gates a committed budget against its ratchet without measuring anything, so a loosened limit fails before CI spends a
+ * build. It reads both documents through the public contract — a document the contract refuses throws `ReportRefused`, so
+ * the CLI exits 2 — and returns the findings with the source position of each budget key. This is the cheap half of the
+ * gate; `--check` adds the measurement half.
+ */
+export function ratchetGate(budgetPath: string, ratchetPath: string): RatchetGate {
+  const budgetText = readFileSync(budgetPath, "utf8");
+  const budget = checkedBudget(JSON.parse(budgetText), budgetPath);
+  const parsed = readDataBenchmarkRatchet(JSON.parse(readFileSync(ratchetPath, "utf8")));
+  if (parsed.ratchet === undefined) {
+    for (const problem of parsed.problems) console.error(`${ratchetPath}${problem.path}: ${problem.message}`);
+    throw new ReportRefused(`${ratchetPath} is not a version-1 benchmark ratchet (${parsed.problems.length} problem${parsed.problems.length === 1 ? "" : "s"}).`);
+  }
+  const check = checkRatchet(budget, parsed.ratchet);
+  return {
+    findings: check.findings,
+    positions: pointerPositions(budgetText, budgetPath),
+    tightened: check.tightened,
+    ...(check.next === undefined ? {} : { next: check.next }),
+    ...(parsed.ratchet.note === undefined ? {} : { note: parsed.ratchet.note }),
+    ...(parsed.ratchet.method === undefined ? {} : { method: parsed.ratchet.method }),
+  };
 }
 
 const SELF = fileURLToPath(import.meta.url);
@@ -446,6 +532,39 @@ if (process.argv[1] && fileURLToPath(new URL(`file://${process.argv[1]}`)) === S
       }
     }
     const theme = fileURLToPath(new URL(named.get("theme") ?? "../../lateen", import.meta.url));
+    // The cheap half of the gate runs before any measurement: a committed budget that raised a limit, or dropped a case
+    // the ratchet names, is a regression whether or not today's build is fast. It exits 1 with a positioned finding and
+    // never spends a build, which is what blocks a release before the nightly does.
+    const ratchetPath = named.get("ratchet");
+    if (ratchetPath !== undefined) {
+      const budgetPath = named.get("check");
+      if (budgetPath === undefined) {
+        console.error("--ratchet gates the committed budget, so it needs --check <budget.json> too.");
+        process.exit(2);
+      }
+      let gate: RatchetGate;
+      try {
+        gate = ratchetGate(budgetPath, ratchetPath);
+      } catch (error) {
+        if (error instanceof ReportRefused) process.exit(2);
+        throw error;
+      }
+      const table = gate.findings.length === 0 ? "Ratchet holds: the budget only tightened.\n" : ratchetTable(gate.findings);
+      for (const finding of gate.findings) console.error(ratchetLine(finding, gate.positions));
+      if (gate.findings.length > 0) {
+        console.error(table);
+        if (process.env.GITHUB_STEP_SUMMARY !== undefined) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Performance budget ratchet\n\n${table}`);
+        process.exit(1);
+      }
+      const writeTo = named.get("write-ratchet");
+      if (gate.tightened > 0) {
+        console.error(`Ratchet tightened ${gate.tightened} ceiling${gate.tightened === 1 ? "" : "s"}; write it back with --write-ratchet.`);
+        if (writeTo !== undefined && gate.next !== undefined) {
+          writeFileSync(writeTo, `${JSON.stringify({ ...(gate.note === undefined ? {} : { note: gate.note }), ...(gate.method === undefined ? {} : { method: gate.method }), budgets: gate.next.budgets }, null, 2)}\n`);
+        }
+      }
+      if (process.env.GITHUB_STEP_SUMMARY !== undefined) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Performance budget ratchet\n\n${table}`);
+    }
     mkdirSync(tmpdir(), { recursive: true });
     const profileDir = named.get("profile");
     if (profileDir !== undefined) {

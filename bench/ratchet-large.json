@@ -1,0 +1,9 @@
+{
+  "note": "The ratchet for the 50,000-record memory budget (`bench/budget-large.json`, #2170, #2171). It holds the one cold case's peak memory and CPU time at their current ceilings, so the 50,000-record job's budget may only tighten. A change that grows memory above the ceiling is a `benchmark.ratchet-loosened` finding, refused before the job builds anything.",
+  "method": "Each ceiling is the largest value the matching `bench/budget-large.json` row may hold. The job runs one cold build at one run and gates memory; the ratchet gates the committed limit, not the measurement.",
+  "budgets": {
+    "50000": {
+      "cold": { "ms": 4200000, "cpuMs": 3600000, "peakMb": 4096 }
+    }
+  }
+}

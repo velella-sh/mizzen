@@ -1,0 +1,7 @@
+{
+  "budgets": {
+    "10000": {
+      "cold": { "cpuMs": 756000, "wallclock": 1 }
+    }
+  }
+}

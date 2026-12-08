@@ -113,3 +113,57 @@ export interface DataBenchmarkBudgetResult {
   readonly budget?: DataBenchmarkBudget;
   readonly problems: readonly DataBenchmarkProblem[];
 }
+
+/** One field of a measurement or budget row that a ratchet can hold a ceiling for. */
+export type DataBenchmarkMetric = "ms" | "cpuMs" | "peakMb" | "indexKb";
+
+/**
+ * The performance budget ratchet (`0212-performance-ratchet`): the ceilings a committed `bench/budget.json` may only
+ * tighten toward, keyed by record count and then case. It is the same document shape as a budget, so the two are read
+ * side by side: the ratchet records where each limit stood when it was last accepted, and a budget row above its
+ * ceiling — or a row the ratchet names that the budget dropped — is a regression. The ratchet never gates a measurement;
+ * it gates the committed budget, so a change that silently raises a limit fails before CI measures anything.
+ */
+export interface DataBenchmarkRatchet {
+  /** A prose note on where the ceilings came from; never read by the check. */
+  readonly note?: string;
+  /** A prose note on the tightening rule; never read by the check. */
+  readonly method?: string;
+  /** Ceilings keyed by record count, then by case name, then by metric. */
+  readonly budgets: Readonly<Record<string, Readonly<Record<string, Readonly<Partial<Record<DataBenchmarkMetric, number>>>>>>>;
+}
+
+/** A ratchet read from an untrusted document: the ratchet, or every reason it was refused. */
+export interface DataBenchmarkRatchetResult {
+  readonly ratchet?: DataBenchmarkRatchet;
+  readonly problems: readonly DataBenchmarkProblem[];
+}
+
+/** One finding from checking a committed budget against its ratchet: a loose or dropped limit with a stable code. */
+export interface DataBenchmarkRatchetFinding {
+  /** Stable code: `benchmark.ratchet-loosened` or `benchmark.ratchet-dropped`. */
+  readonly code: string;
+  /** JSON pointer into the budget file the finding is about, such as `/budgets/10000/cold/cpuMs`. */
+  readonly path: string;
+  /** What is loose, in one sentence. */
+  readonly message: string;
+  /** The metric the finding is about. */
+  readonly metric: DataBenchmarkMetric;
+  /** The record count and case the finding is about. */
+  readonly records: number;
+  readonly case: DataBenchmarkCase;
+}
+
+/** The result of checking a committed budget against its ratchet. */
+export interface DataBenchmarkRatchetCheck {
+  /** The loose or dropped limits, sorted by records, case, then metric. */
+  readonly findings: readonly DataBenchmarkRatchetFinding[];
+  /**
+   * The ratchet lowered to the committed budget's own numbers, only where a row is below its ceiling. A caller writes it
+   * back after it lowers the budget, so the next checkout can only tighten further. It is absent when the budget already
+   * loosened a limit, because writing a looser ratchet would hide the regression.
+   */
+  readonly next?: DataBenchmarkRatchet;
+  /** How many ceilings tightened, for a summary line. */
+  readonly tightened: number;
+}

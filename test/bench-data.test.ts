@@ -101,6 +101,25 @@ test("the committed budget file covers every case of 1,000 and 10,000 records", 
   assert.deepEqual(Object.keys(large.budgets), ["50000"]);
   assert.deepEqual(Object.keys(large.budgets["50000"]), ["cold"]);
   assert.ok(large.budgets["50000"].cold.peakMb > 0 && large.budgets["50000"].cold.cpuMs > 0);
+
+  // Each committed budget has a ratchet beside it that holds every case and metric at the same number, so a budget may
+  // only tighten. `test/benchmark-ratchet-spec.test.ts` proves the check; this pins that the files exist and agree.
+  for (const [budgetPath, ratchetPath] of [
+    ["../bench/budget.json", "../bench/ratchet.json"],
+    ["../bench/budget-large.json", "../bench/ratchet-large.json"],
+  ] as const) {
+    const budget = JSON.parse(readFileSync(fileURLToPath(new URL(budgetPath, import.meta.url)), "utf8"));
+    const ratchet = JSON.parse(readFileSync(fileURLToPath(new URL(ratchetPath, import.meta.url)), "utf8"));
+    assert.deepEqual(Object.keys(ratchet.budgets), Object.keys(budget.budgets), `${ratchetPath} names the budget's record counts`);
+    for (const records of Object.keys(budget.budgets)) {
+      assert.deepEqual(Object.keys(ratchet.budgets[records]), Object.keys(budget.budgets[records]), `${ratchetPath} names the budget's cases at ${records}`);
+      for (const [name, row] of Object.entries(budget.budgets[records] as Record<string, Record<string, number>>)) {
+        for (const [metric, value] of Object.entries(row)) {
+          assert.equal((ratchet.budgets[records][name] as Record<string, number>)[metric], value, `${ratchetPath} holds ${records}/${name}/${metric}`);
+        }
+      }
+    }
+  }
 });
 
 test("--cases runs only the named cases, so the 50,000-record job can run a cold build alone", () => {

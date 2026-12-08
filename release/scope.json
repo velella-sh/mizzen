@@ -3546,6 +3546,33 @@
       "epic": 2120,
       "issue": 2138,
       "release": "0.2.11"
+    },
+    {
+      "id": "performance-ratchet-1",
+      "title": "Performance Budget Enforcement: public contract and fixtures",
+      "status": "shipped",
+      "test": "test/benchmark-ratchet-spec.test.ts",
+      "epic": 2158,
+      "issue": 2170,
+      "release": "0.2.12"
+    },
+    {
+      "id": "performance-ratchet-2",
+      "title": "Performance Budget Enforcement: the ratchet gate and source locations",
+      "status": "shipped",
+      "test": "test/benchmark-ratchet-gate.test.ts",
+      "epic": 2158,
+      "issue": 2171,
+      "release": "0.2.12"
+    },
+    {
+      "id": "performance-ratchet-3",
+      "title": "Performance Budget Enforcement verified from the installed package",
+      "status": "shipped",
+      "test": "test/verified-change/performance-ratchet.test.ts",
+      "epic": 2158,
+      "issue": 2172,
+      "release": "0.2.12"
     }
   ]
 }

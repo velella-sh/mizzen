@@ -13,7 +13,12 @@ import type {
   DataBenchmarkBudgetRow,
   DataBenchmarkCase,
   DataBenchmarkMeasurement,
+  DataBenchmarkMetric,
   DataBenchmarkProblem,
+  DataBenchmarkRatchet,
+  DataBenchmarkRatchetCheck,
+  DataBenchmarkRatchetFinding,
+  DataBenchmarkRatchetResult,
   DataBenchmarkReport,
   DataBenchmarkReportResult,
   DataBenchmarkStages,
@@ -21,6 +26,9 @@ import type {
 
 /** The cases version 1 measures, in report order. */
 export const DATA_BENCHMARK_CASES: readonly DataBenchmarkCase[] = ["cold", "warm", "one-record", "search"];
+
+/** The metrics a budget row may gate and a ratchet may hold a ceiling for, in the order a ratchet reports them. */
+export const DATA_BENCHMARK_METRICS: readonly DataBenchmarkMetric[] = ["ms", "cpuMs", "peakMb", "indexKb"];
 
 /** Keys a report may carry; anything else is refused. */
 const REPORT_KEYS = ["arch", "cpu", "measurements", "node", "platform", "runs", "theme"] as const;
@@ -262,4 +270,172 @@ export function readDataBenchmarkBudget(value: unknown): DataBenchmarkBudgetResu
     },
     problems,
   };
+}
+
+/** Keys a ratchet may carry; the two prose keys are optional and never read by the check. */
+const RATCHET_KEYS = ["budgets", "method", "note"] as const;
+
+/**
+ * Reads one ratchet row: a metric-to-ceiling map. Every key must be one `DATA_BENCHMARK_METRICS` names, and every value
+ * a finite number of at least zero. An unknown metric is refused at its path so a typo never sets no ceiling at all.
+ */
+function ratchetRowOf(value: unknown, path: string, problems: DataBenchmarkProblem[]): Partial<Record<DataBenchmarkMetric, number>> | undefined {
+  if (!isRecord(value)) {
+    problems.push(problem(path, "benchmark.ratchet-row", "A ratchet row must be an object from a metric name to a number."));
+    return undefined;
+  }
+  const before = problems.length;
+  for (const metric of Object.keys(value).sort()) {
+    if (!DATA_BENCHMARK_METRICS.includes(metric as DataBenchmarkMetric)) {
+      problems.push(problem(`${path}/${metric}`, "benchmark.unknown-key", `Unknown metric \`${metric}\`; a ceiling is one of ${DATA_BENCHMARK_METRICS.join(", ")}.`));
+      continue;
+    }
+    if (!isCount(value[metric])) problems.push(problem(`${path}/${metric}`, "benchmark.number", `\`${metric}\` must be a finite number of at least 0.`));
+  }
+  if (problems.length !== before) return undefined;
+  return Object.fromEntries(Object.entries(value)) as Partial<Record<DataBenchmarkMetric, number>>;
+}
+
+/**
+ * Reads a ratchet from an untrusted document. Every key version 1 does not name is refused, each record count must be a
+ * whole number and each case one of the four, and a document that fails returns every problem and no ratchet.
+ */
+export function readDataBenchmarkRatchet(value: unknown): DataBenchmarkRatchetResult {
+  if (!isRecord(value)) {
+    return { problems: [problem("", "benchmark.invalid", "A ratchet must be a JSON object with `budgets`.")] };
+  }
+  const problems: DataBenchmarkProblem[] = [];
+  unknownKeys(value, RATCHET_KEYS, "", problems, "benchmark");
+  for (const field of ["note", "method"] as const) {
+    if (value[field] !== undefined && typeof value[field] !== "string") {
+      problems.push(problem(`/${field}`, "benchmark.string", `\`${field}\` must be a string when present.`));
+    }
+  }
+  const budgets = isRecord(value.budgets) ? value.budgets : undefined;
+  if (budgets === undefined) problems.push(problem("/budgets", "benchmark.budgets", "`budgets` must map a record count to its cases."));
+  const rows: Record<string, Record<string, Partial<Record<DataBenchmarkMetric, number>>>> = {};
+  if (budgets !== undefined) {
+    for (const records of Object.keys(budgets).sort((a, b) => Number(a) - Number(b))) {
+      const path = `/budgets/${records}`;
+      if (!/^\d+$/.test(records) || Number(records) < 1) {
+        problems.push(problem(path, "benchmark.records", "A record count must be a whole number written as a string, such as \"10000\"."));
+        continue;
+      }
+      const cases = budgets[records];
+      if (!isRecord(cases)) {
+        problems.push(problem(path, "benchmark.cases", "A record count must map to its cases."));
+        continue;
+      }
+      const read: Record<string, Partial<Record<DataBenchmarkMetric, number>>> = {};
+      for (const name of Object.keys(cases).sort()) {
+        if (!DATA_BENCHMARK_CASES.includes(name as DataBenchmarkCase)) {
+          problems.push(problem(`${path}/${name}`, "benchmark.case", `\`${name}\` is not one of ${DATA_BENCHMARK_CASES.map((entry) => `"${entry}"`).join(", ")}.`));
+          continue;
+        }
+        const row = ratchetRowOf(cases[name], `${path}/${name}`, problems);
+        if (row !== undefined) read[name] = row;
+      }
+      rows[records] = read;
+    }
+  }
+  if (problems.length !== 0) return { problems };
+  return {
+    ratchet: {
+      budgets: rows,
+      ...(value.note === undefined ? {} : { note: value.note as string }),
+      ...(value.method === undefined ? {} : { method: value.method as string }),
+    },
+    problems,
+  };
+}
+
+/**
+ * Checks a committed budget against its ratchet. A budget row above its ceiling is a regression and is a
+ * `benchmark.ratchet-loosened` finding; a metric the ratchet names that the budget row no longer carries, or a whole case
+ * it names that the budget dropped, is a `benchmark.ratchet-dropped` finding, because a dropped limit is a quiet
+ * loosening. Findings are sorted by record count, then case, then metric, so two checks agree.
+ *
+ * `next` is the ratchet with each ceiling lowered to the committed row's own number where that number is below it, so a
+ * caller writes it back after it lowers the budget and the next checkout can only tighten further. It is absent when a
+ * limit loosened, because lowering the ratchet to hide a regression is exactly what the check exists to refuse.
+ */
+export function checkRatchet(budget: DataBenchmarkBudget, ratchet: DataBenchmarkRatchet): DataBenchmarkRatchetCheck {
+  const findings: DataBenchmarkRatchetFinding[] = [];
+  let tightened = 0;
+  const recordsOrder = Object.keys(ratchet.budgets).map(Number).sort((a, b) => a - b);
+  const next: Record<string, Record<string, Partial<Record<DataBenchmarkMetric, number>>>> = {};
+  for (const records of recordsOrder) {
+    const ceilingsByCase = ratchet.budgets[String(records)] ?? {};
+    const budgetCases = budget.budgets[String(records)] ?? {};
+    const nextCases: Record<string, Partial<Record<DataBenchmarkMetric, number>>> = {};
+    for (const name of Object.keys(ceilingsByCase).sort() as DataBenchmarkCase[]) {
+      const ceilings = ceilingsByCase[name] ?? {};
+      const budgetRow = budgetCases[name];
+      const nextRow: Partial<Record<DataBenchmarkMetric, number>> = {};
+      for (const metric of DATA_BENCHMARK_METRICS) {
+        const ceiling = ceilings[metric];
+        if (ceiling === undefined) continue;
+        const value = budgetRow?.[metric];
+        if (value === undefined) {
+          findings.push({
+            code: "benchmark.ratchet-dropped",
+            path: `/budgets/${records}/${name}`,
+            message: `The budget no longer carries ${metric} at ${records}/${name}; the ratchet holds it at ${ceiling}. Restore the row or lower the ratchet.`,
+            metric,
+            records,
+            case: name,
+          });
+          nextRow[metric] = ceiling;
+          continue;
+        }
+        if (value > ceiling) {
+          findings.push({
+            code: "benchmark.ratchet-loosened",
+            path: `/budgets/${records}/${name}/${metric}`,
+            message: `${records}/${name} ${metric} is ${value}, above the ratchet's ${ceiling}; the budget may only tighten.`,
+            metric,
+            records,
+            case: name,
+          });
+          nextRow[metric] = ceiling;
+          continue;
+        }
+        if (value < ceiling) tightened += 1;
+        nextRow[metric] = value;
+      }
+      nextCases[name] = nextRow;
+    }
+    next[String(records)] = nextCases;
+  }
+  const sorted = findings.sort(
+    (a, b) =>
+      a.records - b.records ||
+      (a.case < b.case ? -1 : a.case > b.case ? 1 : 0) ||
+      DATA_BENCHMARK_METRICS.indexOf(a.metric) - DATA_BENCHMARK_METRICS.indexOf(b.metric),
+  );
+  return {
+    findings: sorted,
+    ...(sorted.length === 0 ? { next: { budgets: next } } : {}),
+    tightened,
+  };
+}
+
+/** The ratchet a budget describes: every metric a committed row carries becomes its ceiling at the same number. */
+export function ratchetOfBudget(budget: DataBenchmarkBudget): DataBenchmarkRatchet {
+  const budgets: Record<string, Record<string, Partial<Record<DataBenchmarkMetric, number>>>> = {};
+  for (const records of Object.keys(budget.budgets).sort((a, b) => Number(a) - Number(b))) {
+    const cases = budget.budgets[records] ?? {};
+    const row: Record<string, Partial<Record<DataBenchmarkMetric, number>>> = {};
+    for (const name of Object.keys(cases).sort()) {
+      const source = (cases[name] ?? {}) as Record<string, number | undefined>;
+      const ceilings: Partial<Record<DataBenchmarkMetric, number>> = {};
+      for (const metric of DATA_BENCHMARK_METRICS) {
+        const value = source[metric];
+        if (value !== undefined) ceilings[metric] = value;
+      }
+      row[name] = ceilings;
+    }
+    budgets[records] = row;
+  }
+  return { budgets };
 }

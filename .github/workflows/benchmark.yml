@@ -1,5 +1,11 @@
 name: data benchmark
 
+# The performance budget gate (#2170, #2171): each job runs the benchmark against its committed budget *and* the ratchet
+# beside it. The ratchet check runs before any build, so a change that raised a budget above its ceiling, or dropped a
+# case the ratchet names, fails in seconds with a `benchmark.ratchet-loosened` or `benchmark.ratchet-dropped` finding at
+# the budget key's line — and, because the release workflow runs this workflow at the release ref as `performance`, a
+# loosened budget blocks a release. A change that makes a build faster lowers the budget and writes the tightened ratchet
+# back with `--write-ratchet`.
 on:
   schedule:
     - cron: "23 2 * * *"
@@ -44,8 +50,8 @@ jobs:
           (cd mizzen && npm ci --no-audit --no-fund && npm run build)
           (cd lateen && npm ci --no-audit --no-fund)
           node mizzen/scripts/link-candidate.ts mizzen lateen
-      - name: Run the benchmark against the budgets
-        run: node scripts/bench-data.ts --check bench/budget.json > bench-data.json
+      - name: Run the benchmark against the budgets and the ratchet
+        run: node scripts/bench-data.ts --check bench/budget.json --ratchet bench/ratchet.json > bench-data.json
         working-directory: mizzen
       - name: Keep the measurements
         if: always()
@@ -88,8 +94,8 @@ jobs:
           (cd mizzen && npm ci --no-audit --no-fund && npm run build)
           (cd lateen && npm ci --no-audit --no-fund)
           node mizzen/scripts/link-candidate.ts mizzen lateen
-      - name: Run the 50,000-record benchmark against its memory budget
-        run: node scripts/bench-data.ts --records 50000 --cases cold --runs 1 --check bench/budget-large.json > bench-data-large.json
+      - name: Run the 50,000-record benchmark against its memory budget and ratchet
+        run: node scripts/bench-data.ts --records 50000 --cases cold --runs 1 --check bench/budget-large.json --ratchet bench/ratchet-large.json > bench-data-large.json
         working-directory: mizzen
       - name: Keep the measurements
         if: always()
