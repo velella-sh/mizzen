@@ -7,6 +7,7 @@ import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import type { BuildResult } from "../src/pipeline/build.ts";
 import { build } from "../src/pipeline/build.ts";
 import type { InteractiveExample } from "../src/contracts/index.ts";
@@ -14,7 +15,7 @@ import { interactiveLockEntry, parseExampleDeclaration, writeInteractiveLock } f
 import { parseFrontMatter } from "../src/content/frontmatter.ts";
 
 /** The fixture folder, copied into every test site. */
-export const FIXTURE = new URL("./fixtures/interactive-examples/triangle/", import.meta.url).pathname;
+export const FIXTURE = fileURLToPath(new URL("./fixtures/interactive-examples/triangle/", import.meta.url));
 
 /** A complete declaration for the fixture, without a provider opt-in. */
 export const TRIANGLE_YAML = [

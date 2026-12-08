@@ -3191,6 +3191,33 @@
       "release": "0.2.11"
     },
     {
+      "id": "test-architecture-1",
+      "title": "Test Decoupling and Runtime: public contract and fixtures",
+      "status": "shipped",
+      "test": "test/test-suites-spec.test.ts",
+      "epic": 2123,
+      "issue": 2145,
+      "release": "0.2.11"
+    },
+    {
+      "id": "test-architecture-2",
+      "title": "Test Decoupling and Runtime: separate the tiers and time each one",
+      "status": "shipped",
+      "test": "test/test-suites-run.test.ts",
+      "epic": 2123,
+      "issue": 2146,
+      "release": "0.2.11"
+    },
+    {
+      "id": "test-architecture-3",
+      "title": "Test Decoupling and Runtime verified from the installed package",
+      "status": "shipped",
+      "test": "test/verified-change/test-suites.test.ts",
+      "epic": 2123,
+      "issue": 2147,
+      "release": "0.2.11"
+    },
+    {
       "id": "streaming-scale-1",
       "title": "Memory-Efficient Processing at Scale: public contract and fixtures",
       "status": "shipped",

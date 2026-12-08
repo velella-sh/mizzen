@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import type { Nodes, Root } from "mdast";
 import type { Page } from "../src/contracts/index.ts";
 import type { OutputContext } from "../src/contracts/output.ts";
@@ -11,8 +10,9 @@ import { parseMarkdown } from "../src/markdown/parse.ts";
 import { buildModel } from "../src/model/build.ts";
 import { sourcemap } from "../src/outputs/sourcemap.ts";
 import { blockIdOf, formatSpan, parseSpan, sliceSpan, spanFromPosition, spanOf, spanProblem, spansIn } from "../src/source/spans.ts";
+import { repoFixture } from "./support/paths.ts";
 
-const fixture = fileURLToPath(new URL("../fixtures/docs-site", import.meta.url));
+const fixture = repoFixture("docs-site");
 
 /** The source map reads only the model; rendering a page here would be a bug. */
 const ctx: OutputContext = {

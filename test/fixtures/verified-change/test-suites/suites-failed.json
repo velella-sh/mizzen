@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "suites": [
+    { "id": "unit", "status": "ok", "tests": 812, "passed": 811, "failed": 0, "skipped": 1, "ms": 3450 },
+    { "id": "contract", "status": "ok", "tests": 275, "passed": 275, "failed": 0, "skipped": 0, "ms": 1905 },
+    { "id": "package", "status": "failed", "tests": 70, "passed": 69, "failed": 1, "skipped": 0, "ms": 51020 }
+  ],
+  "failures": [
+    {
+      "suite": "package",
+      "code": "test-suite.failed",
+      "file": "test/verified-change/public-sdk.test.ts",
+      "line": 87,
+      "column": 3,
+      "message": "the packed entry points export version and the contracts, and nothing else: Expected values to be strictly equal:"
+    }
+  ]
+}

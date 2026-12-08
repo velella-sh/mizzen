@@ -46,7 +46,7 @@ The source is TypeScript that Node runs directly through type stripping (Node 24
 
 ## Commands
 
-- `npm test` runs `node --test` on `test/**/*.test.ts`.
+- `npm test` runs the suite in three tiers — unit, contract, and package — and writes `.mizzen/test-suites.json` with each tier's outcome and measured time; see [docs/test-architecture.md](docs/test-architecture.md).
 - `npm run typecheck` runs `tsc --noEmit`.
 - `node scripts/bench-data.ts` measures a site of thousands of records; the numbers, the budgets CI enforces, and what makes a build start over are in [docs/performance.md](docs/performance.md).
 - `npm run footprint` runs `npm audit` and `npm pack --dry-run`, then checks the package's advisories and published files against `footprint/budget.json`; the contract and its diagnostic codes are in [docs/dependency-diet.md](docs/dependency-diet.md).

@@ -3,11 +3,15 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import type { Heading, NavTree, Page, Plugin, Site, SiteConfig, SourcePos } from "../../src/contracts/index.ts";
 import { CODE_CONFIG_FILE, loadCodeConfig, runContentHooks, runModelHooks } from "../../src/plugins/hooks.ts";
 
 const installPos: SourcePos = { file: "guide/install.md", line: 4, column: 3, endLine: 9, endColumn: 1 };
+/** The plugin-api fixture, by the test's own location rather than the runner's working directory. */
+const FIXTURE = fileURLToPath(new URL("../../fixtures/plugin-api", import.meta.url));
+/** The contracts entry a generated code file imports, by its own location rather than the runner's working directory. */
+const CONTRACTS = new URL("../../src/contracts/index.ts", import.meta.url).href;
 
 /** A site config with the defaults a build fills in. */
 function config(): SiteConfig {
@@ -60,14 +64,11 @@ function siteRoot(files: Record<string, string> = {}): string {
 
 /** A site's code file: `body` declares the plugins and `list` names them in the default export. */
 function codeFile(body: string, list: string): Record<string, string> {
-  const importPlugin = `import type { Plugin } from ${JSON.stringify(
-    pathToFileURL(join(process.cwd(), "src/contracts/index.ts")).href,
-  )};\n`;
-  return { [CODE_CONFIG_FILE]: `${importPlugin}${body}export default { plugins: [${list}] };\n` };
+  return { [CODE_CONFIG_FILE]: `import type { Plugin } from ${JSON.stringify(CONTRACTS)};\n${body}export default { plugins: [${list}] };\n` };
 }
 
 test("the plugin-api fixture lists its plugins in the declared order", async () => {
-  const loaded = await loadCodeConfig(join(process.cwd(), "fixtures/plugin-api"));
+  const loaded = await loadCodeConfig(FIXTURE);
   assert.deepEqual(loaded.diagnostics, []);
   assert.deepEqual(
     loaded.plugins.map((plugin) => plugin.name),

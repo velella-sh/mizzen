@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Mizzen test suite report",
+  "description": "`.mizzen/test-suites.json`: the versioned `TestSuiteReport` one `npm test` writes. It separates the unit, contract, and package tiers, records each tier's outcome and measured duration, and names every failing test once with its stable code and the source position the runner recorded. The tiers, statuses, counts, and failures are deterministic; only `ms` measures time and may differ between runs.",
+  "type": "object",
+  "required": ["version", "suites", "failures"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "description": "The report format. Only 1 exists; Mizzen 0.2.11 reads it."
+    },
+    "suites": {
+      "type": "array",
+      "description": "Every tier of the suite, in canonical order; one entry per tier id.",
+      "items": { "$ref": "#/$defs/suite" }
+    },
+    "failures": {
+      "type": "array",
+      "description": "Every failing test, sorted by tier then source position; empty when the run passed.",
+      "items": { "$ref": "#/$defs/failure" }
+    }
+  },
+  "$defs": {
+    "suiteId": {
+      "description": "One of the three test tiers, in the order the report lists them.",
+      "enum": ["unit", "contract", "package"]
+    },
+    "suite": {
+      "type": "object",
+      "description": "One tier's outcome and its measured wall time.",
+      "required": ["id", "status", "tests", "passed", "failed", "skipped", "ms"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/suiteId" },
+        "status": {
+          "enum": ["ok", "failed"],
+          "description": "`failed` when at least one test in the tier failed; `ok` otherwise."
+        },
+        "tests": { "type": "integer", "minimum": 0, "description": "How many tests ran in the tier." },
+        "passed": { "type": "integer", "minimum": 0, "description": "How many passed." },
+        "failed": { "type": "integer", "minimum": 0, "description": "How many failed." },
+        "skipped": { "type": "integer", "minimum": 0, "description": "How many were skipped or marked todo." },
+        "ms": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Wall time the tier took, in whole milliseconds. A measurement, so two runs may differ."
+        }
+      }
+    },
+    "failure": {
+      "type": "object",
+      "description": "One failing test, with the stable code and the source position the runner recorded.",
+      "required": ["suite", "code", "message"],
+      "additionalProperties": false,
+      "properties": {
+        "suite": { "$ref": "#/$defs/suiteId" },
+        "code": { "type": "string", "minLength": 1, "description": "Stable identifier: always `test-suite.failed`." },
+        "file": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The test file, relative to the package root, when the runner recorded a position."
+        },
+        "line": { "type": "integer", "minimum": 1, "description": "Line of the first failing assertion, when `file` is present." },
+        "column": { "type": "integer", "minimum": 1, "description": "Column of the first failing assertion, when `file` is present." },
+        "message": { "type": "string", "minLength": 1, "description": "The test's name and the runner's first line of detail, in one sentence." }
+      }
+    }
+  }
+}

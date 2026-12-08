@@ -3,7 +3,6 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { pathToFileURL } from "node:url";
 import type { NavTree, OutputFile, Page, Plugin, Site, SiteConfig } from "../src/contracts/index.ts";
 import {
   CODE_CONFIG_FILE,
@@ -15,6 +14,8 @@ import {
 } from "../src/plugins/hooks.ts";
 
 const pos = { file: "guide/install.md", line: 1, column: 1, endLine: 1, endColumn: 1 };
+/** The contracts entry a generated code file imports, by its own location rather than the runner's working directory. */
+const CONTRACTS = new URL("../src/contracts/index.ts", import.meta.url).href;
 
 /** A site config with the defaults a build fills in. */
 function config(): SiteConfig {
@@ -67,12 +68,9 @@ function siteRoot(files: Record<string, string> = {}): string {
 
 /** A site's code file: `body` declares the plugins and `list` names them in the default export. */
 function codeFile(body: string, list: string): Record<string, string> {
-  const importPlugin = `import type { Plugin } from ${JSON.stringify(
-    pathToFileURL(join(process.cwd(), "src/contracts/index.ts")).href,
-  )};\n`;
-  const imports = body.includes("Site")
-    ? importPlugin + `import type { Site } from ${JSON.stringify(pathToFileURL(join(process.cwd(), "src/contracts/index.ts")).href)};\n`
-    : importPlugin;
+  const specifier = JSON.stringify(CONTRACTS);
+  const importPlugin = `import type { Plugin } from ${specifier};\n`;
+  const imports = body.includes("Site") ? importPlugin + `import type { Site } from ${specifier};\n` : importPlugin;
   return { [CODE_CONFIG_FILE]: `${imports}${body}export default { plugins: [${list}] };\n` };
 }
 
