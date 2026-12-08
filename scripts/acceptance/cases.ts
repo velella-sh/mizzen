@@ -24,6 +24,7 @@ import { acceptHostingConfigImport } from "./hosting-config-import.ts";
 import { astroCollectionsImport } from "./astro-collections-import.ts";
 import { acceptVersionArchiveMigration } from "./version-archive-migration.ts";
 import { acceptIncrementalOutputs } from "./incremental-outputs.ts";
+import { acceptPipelineBoundaries } from "./pipeline-boundaries.ts";
 import { acceptAdoptionRecipes } from "./adoption-recipes.ts";
 import { acceptRealWorldCorpus } from "./real-world-corpus.ts";
 import { acceptReceiptChain } from "./receipt-chain.ts";
@@ -2292,6 +2293,7 @@ export const CASES: readonly AcceptanceCase[] = [
   astroCollectionsImport,
   { id: "acc-030-version-archive-migration", title: "Migrate archived documentation versions with canonical URLs, banners, and equivalent-page links", run: acceptVersionArchiveMigration },
   { id: "acc-0210-incremental-outputs", title: "Run only affected outputs and write a deterministic invalidation plan from the installed package", run: acceptIncrementalOutputs },
+  { id: "acc-0211-pipeline-boundaries", title: "Write each build stage's independent inputs and outputs from the installed package", run: acceptPipelineBoundaries },
   { id: "acc-0210-adoption-recipes", title: "Set up a basic site, a data-driven site, and a verified change from the installed package", run: acceptAdoptionRecipes },
   { id: "acc-0210-real-world-corpus", title: "Evaluate pinned public-site snapshots twice from the installed package and match the recorded baseline", run: acceptRealWorldCorpus },
   { id: "acc-0210-receipt-chain", title: "Verify the change-to-publish receipt chain offline through conformance and trace replay", run: acceptReceiptChain },

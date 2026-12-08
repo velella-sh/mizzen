@@ -1,0 +1,86 @@
+{
+  "version": 1,
+  "stages": [
+    {
+      "id": "config",
+      "status": "ok",
+      "inputs": [
+        {
+          "id": "config-file",
+          "kind": "config",
+          "path": "mizzen.yml",
+          "digest": "cbb930df3e0b70470e48b45501b8a47f59c063f96344b8a314f4627224e5cbd3"
+        },
+        {
+          "id": "overrides",
+          "kind": "config",
+          "path": ".",
+          "digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+        }
+      ],
+      "outputs": [
+        {
+          "id": "config",
+          "kind": "config",
+          "path": ".",
+          "digest": "cbb930df3e0b70470e48b45501b8a47f59c063f96344b8a314f4627224e5cbd3"
+        },
+        {
+          "id": "source",
+          "kind": "directory",
+          "path": "."
+        }
+      ],
+      "codes": []
+    },
+    {
+      "id": "discover",
+      "status": "skipped",
+      "inputs": [],
+      "outputs": [],
+      "codes": []
+    },
+    {
+      "id": "front-matter",
+      "status": "skipped",
+      "inputs": [],
+      "outputs": [],
+      "codes": []
+    },
+    {
+      "id": "markdown",
+      "status": "skipped",
+      "inputs": [],
+      "outputs": [],
+      "codes": []
+    },
+    {
+      "id": "html",
+      "status": "skipped",
+      "inputs": [],
+      "outputs": [],
+      "codes": []
+    },
+    {
+      "id": "model",
+      "status": "skipped",
+      "inputs": [],
+      "outputs": [],
+      "codes": []
+    },
+    {
+      "id": "render",
+      "status": "skipped",
+      "inputs": [],
+      "outputs": [],
+      "codes": []
+    },
+    {
+      "id": "outputs",
+      "status": "skipped",
+      "inputs": [],
+      "outputs": [],
+      "codes": []
+    }
+  ]
+}

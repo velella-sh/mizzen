@@ -1,0 +1,17 @@
+{
+  "version": 2,
+  "surprise": true,
+  "stages": [
+    {
+      "id": "settings",
+      "status": "running",
+      "extra": 1,
+      "inputs": [
+        { "id": "", "kind": "cosmic", "path": "", "digest": "not-a-digest", "count": -1, "extra": true }
+      ],
+      "outputs": "nope",
+      "codes": ["config.invalid", 7],
+      "pos": { "file": "", "line": 0, "column": 1, "endLine": 1, "endColumn": 1 }
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "stages": ["config", "discover", "front-matter", "markdown", "html", "model", "render", "outputs"],
+  "cases": [
+    {
+      "id": "complete",
+      "input": "stages-complete.json",
+      "report": true,
+      "statuses": ["ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"],
+      "skipped": [],
+      "codes": [],
+      "paths": []
+    },
+    {
+      "id": "cached",
+      "input": "stages-cached.json",
+      "report": true,
+      "statuses": ["ok", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped"],
+      "skipped": ["discover", "front-matter", "markdown", "html", "model", "render", "outputs"],
+      "codes": [],
+      "paths": []
+    },
+    {
+      "id": "invalid",
+      "input": "stages-invalid.json",
+      "report": false,
+      "codes": [
+        "build-stage.stage",
+        "build-stage.stage",
+        "build-stage.stage",
+        "build-stage.port",
+        "build-stage.port",
+        "build-stage.port",
+        "build-stage.port",
+        "build-stage.port",
+        "build-stage.port",
+        "build-stage.type",
+        "build-stage.pos",
+        "build-stage.stage",
+        "build-stage.unknown-key",
+        "build-stage.version"
+      ],
+      "paths": [
+        "/stages/0",
+        "/stages/0/codes",
+        "/stages/0/id",
+        "/stages/0/inputs/0",
+        "/stages/0/inputs/0/count",
+        "/stages/0/inputs/0/digest",
+        "/stages/0/inputs/0/id",
+        "/stages/0/inputs/0/kind",
+        "/stages/0/inputs/0/path",
+        "/stages/0/outputs",
+        "/stages/0/pos",
+        "/stages/0/status",
+        "/surprise",
+        "/version"
+      ]
+    }
+  ]
+}

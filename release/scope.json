@@ -3108,6 +3108,34 @@
       "release": "0.2.10"
     },
     {
+      "id": "pipeline-boundaries-1",
+      "title": "Explicit Build Stage Boundaries: public contract and fixtures",
+      "status": "shipped",
+      "test": "test/pipeline-boundaries-spec.test.ts",
+      "epic": 2117,
+      "issue": 2127,
+      "release": "0.2.11"
+    },
+    {
+      "id": "pipeline-boundaries-2",
+      "title": "Explicit Build Stage Boundaries: independent stage inputs and outputs",
+      "status": "shipped",
+      "test": "test/pipeline-boundaries-diagnose.test.ts",
+      "epic": 2117,
+      "issue": 2128,
+      "release": "0.2.11"
+    },
+    {
+      "id": "pipeline-boundaries-3",
+      "title": "Explicit Build Stage Boundaries verified from the installed package",
+      "status": "shipped",
+      "case": "acc-0211-pipeline-boundaries",
+      "test": "test/verified-change/pipeline-boundaries.test.ts",
+      "epic": 2117,
+      "issue": 2129,
+      "release": "0.2.11"
+    },
+    {
       "id": "streaming-scale-1",
       "title": "Memory-Efficient Processing at Scale: public contract and fixtures",
       "status": "shipped",

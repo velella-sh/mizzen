@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Mizzen build stage report",
+  "description": "`.mizzen/build-stages.json`: the versioned `BuildStageReport` one build writes for `mizzen build --diagnose`. It names each of the eight stages' independent inputs and outputs, whether the stage ran, and the stable codes it reported, so a hidden dependency shows up as a port no other stage declares. Every list is sorted and every path is relative, so two equivalent builds serialize byte for byte alike.",
+  "type": "object",
+  "required": ["version", "stages"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "description": "The report format. Only 1 exists; Mizzen 0.2.11 reads it."
+    },
+    "stages": {
+      "type": "array",
+      "description": "Every stage of the build, in canonical order; one entry per stage id.",
+      "items": { "$ref": "#/$defs/stage" }
+    }
+  },
+  "$defs": {
+    "stageId": {
+      "description": "One of the eight build stages, in the order a build runs them.",
+      "enum": ["config", "discover", "front-matter", "markdown", "html", "model", "render", "outputs"]
+    },
+    "stage": {
+      "type": "object",
+      "description": "One stage's independent inputs and outputs, whether it ran, and what it reported.",
+      "required": ["id", "status", "inputs", "outputs", "codes"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/stageId" },
+        "status": {
+          "enum": ["ok", "skipped", "error"],
+          "description": "`error` when the stage reported an error; `skipped` on a whole-build cache hit, where the stage ran nothing."
+        },
+        "inputs": {
+          "type": "array",
+          "description": "The inputs the stage read, sorted by id.",
+          "items": { "$ref": "#/$defs/port" }
+        },
+        "outputs": {
+          "type": "array",
+          "description": "The outputs the stage produced, sorted by id.",
+          "items": { "$ref": "#/$defs/port" }
+        },
+        "codes": {
+          "type": "array",
+          "description": "Stable diagnostic codes the stage reported, sorted and unique; empty when it reported none.",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "pos": { "$ref": "#/$defs/pos", "description": "Where the stage's first error is, when it reported one at a source location." }
+      }
+    },
+    "port": {
+      "type": "object",
+      "description": "One declared input or output of a stage: a stable id, what it is, and its relative path.",
+      "required": ["id", "kind", "path"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "description": "Stable id of the port within its stage, such as `files` or `site`." },
+        "kind": {
+          "enum": ["config", "file", "directory", "page", "site", "navigation", "collection", "theme", "output"],
+          "description": "What the port stands for."
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Path relative to the site root, an output URL, or `.`; never an absolute path."
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "SHA-256 of the port's canonical value, when the port has one, so two builds of the same input agree."
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "How many things the port holds, such as discovered files or written files, when it is a count of many."
+        }
+      }
+    },
+    "pos": {
+      "type": "object",
+      "description": "Where a stage's first error is, 1-based, with the end not before the start.",
+      "required": ["file", "line", "column", "endLine", "endColumn"],
+      "additionalProperties": false,
+      "properties": {
+        "file": { "type": "string", "minLength": 1, "description": "The file the position is in, relative to the site root." },
+        "line": { "type": "integer", "minimum": 1 },
+        "column": { "type": "integer", "minimum": 1 },
+        "endLine": { "type": "integer", "minimum": 1 },
+        "endColumn": { "type": "integer", "minimum": 1 }
+      }
+    }
+  }
+}
