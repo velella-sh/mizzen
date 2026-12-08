@@ -1,10 +1,10 @@
 {
-  "version": "0.2.10",
+  "version": "0.2.11",
   "package": "@velella/mizzen",
   "claims": [
     {
       "id": "version-bump",
-      "statement": "Package and engine report version 0.2.10.",
+      "statement": "Package and engine report version 0.2.11.",
       "check": "version"
     },
     {

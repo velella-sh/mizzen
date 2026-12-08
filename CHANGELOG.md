@@ -4,6 +4,31 @@ Releases of this package are tagged `v<version>`. Add a one-line fragment in `ch
 
 ## Unreleased
 
+## 0.2.11 — 2026-12-08
+
+This release makes the pipeline itself observable and cheap without adding a new format, provider, service, or theme
+surface: every build stage declares the ports it reads and writes, the site configuration is resolved once from one
+schema with positioned errors, a page body is parsed into one `MarkdownDocument` that the twin, diffs, imports, and edits
+share, collections are processed one record at a time, unchanged artifacts are stored once by content and linked, the
+whole-build cache proves it restores the reference bytes under every hazard, `npm test` runs in three measured tiers, a
+recorded Node and OS matrix plus NFC path canonicalization prove two runtimes write the same bytes, and a committed
+footprint budget gates advisories and tarball size. An existing `0.2.10` site needs no content migration: every new key,
+contract, and command is opt-in, and a site that sets none of them writes the same 197 public files, 33 canonical links,
+two redirect rules, and 31 sitemap URLs as before. See [upgrade notes](docs/upgrade-0.2.11.md) and
+`fixtures/compat-0.2.10/README.md`.
+
+### Added
+
+- Write `.mizzen/build-stages.json` from `mizzen build --diagnose`: the versioned `BuildStageReport` names each of the eight stages' independent inputs and outputs and the stable codes it reported, so a hidden dependency shows up as a port no other stage declares. Case: `acc-0211-pipeline-boundaries`.
+- Resolve the site configuration from one schema: validation, defaults, and resolution share `schema/config.schema.json`, every config error names its exact line and column including keys that contain `/` or `~`, and the config stage produces one resolved value the model reads instead of loading the file again.
+- Parse a page body once into a `MarkdownDocument`: the body, every top-level block with its id, exact source span, Markdown, and a fingerprint of its normalized source, read from `@velella/mizzen/contracts` with `MARKDOWN_DOCUMENT_VERSION`; rendering, the Markdown twin, diffs, imports, and heading edits read the same blocks, so the twin, the HTML, and `blocks.lock.json` name the same blocks. Case: `acc-0211-markdown-document`.
+- Process a collection's records one at a time: a `filter` and a `dedupe` keep only a working array and a key set, and an aggregation folds each record into one accumulator per group instead of collecting the rows it summarized; `mizzen data transform --json` reports each collection's read kind and each step's `streaming` or `blocking` mode under `iterators`. Case: `acc-0211-data-iterators`.
+- Reuse unchanged artifacts across builds: the whole-build cache keeps each file's bytes once in a content-addressed store under `.mizzen/cache/artifacts/`, links a restored file instead of copying it, and returns `BuildResult.contents`, which `mizzen build --diagnose` writes to `.mizzen/contents.json` with `CONTENT_MANIFEST_VERSION`. Case: `acc-0211-artifact-store`.
+- Prove the whole-build cache restores the reference bytes under fuzzed bytes, an injected crash, concurrent runs, symlinks, and a corrupt or foreign entry: `mizzen reproduce --cache-proof` writes the versioned `CacheProofReport` to `.mizzen/cache-proof.json` with a stable `cache-proof.*` code per hazard, and exits `1` on a hazard that would publish anything else. Case: `acc-0211-cache-proof`.
+- Split `npm test` into unit, contract, and package tiers that each run as their own invocation with a measured duration, and write `.mizzen/test-suites.json`, the versioned `TestSuiteReport`; a failing test is reported once with `test-suite.failed` and its source position, and `node scripts/test.ts <tier>` runs one tier.
+- Record the Node and OS matrix with `mizzen verify <dir> --runtime <file>` — the whole-build hash and every written path with its code-point length and normalization form — and compare a run against it, so Node 24 and 26 on Linux, macOS, and Windows prove they wrote the same bytes; source paths are canonicalized to Unicode NFC before they become an output name, URL, source position, or build hash. Case: `acc-0211-runtime-matrix`.
+- Add a dependency and package footprint gate: `npm run footprint` runs `npm audit` and `npm pack --dry-run`, rolls both into the versioned `DependencyFootprint`, and fails on a finding with a stable code — an advisory above its allowance, a tarball over its file, packed, or unpacked limit, a required entry missing, or a file that leaked into the package — against the committed `footprint/budget.json`.
+
 ## 0.2.10 — 2026-12-07
 
 This release hardens `0.2.9` without adding a new format, provider, service, or theme surface: sandbox boundaries are
