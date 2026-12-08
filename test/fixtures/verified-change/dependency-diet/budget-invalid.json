@@ -1,0 +1,14 @@
+{
+  "surprise": true,
+  "audit": {
+    "max": { "info": "none", "low": 0, "moderate": 0, "high": 0, "critical": 0 }
+  },
+  "pack": {
+    "maxFiles": -1,
+    "maxBytes": 1.5,
+    "maxUnpackedBytes": 10,
+    "required": ["../leak"],
+    "allowed": "dist",
+    "groupMaxFiles": { "dist": "many" }
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "audit": {
+    "counts": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 1,
+      "critical": 0,
+      "total": 1
+    },
+    "advisories": [
+      {
+        "name": "dompurify",
+        "severity": "high",
+        "range": "< 3.5.0",
+        "direct": false,
+        "via": [
+          "mermaid"
+        ]
+      }
+    ]
+  },
+  "pack": {
+    "files": 1862,
+    "bytes": 2510891,
+    "unpackedBytes": 9841112,
+    "groups": [
+      {
+        "path": "(root)",
+        "files": 4,
+        "bytes": 238964
+      },
+      {
+        "path": "bin",
+        "files": 1,
+        "bytes": 120
+      },
+      {
+        "path": "dist",
+        "files": 1788,
+        "bytes": 9103546
+      },
+      {
+        "path": "schema",
+        "files": 64,
+        "bytes": 486358
+      },
+      {
+        "path": "skills",
+        "files": 5,
+        "bytes": 12124
+      }
+    ]
+  }
+}

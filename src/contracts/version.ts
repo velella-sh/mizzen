@@ -127,6 +127,9 @@ export const INVALIDATION_PLAN_VERSION = 1;
 /** The Explicit Build Stage Boundaries report: each stage's declared inputs and outputs, its status, and the codes it reported. */
 export const BUILD_STAGE_VERSION = 1;
 
+/** The Dependency and Package Footprint report and budget: what `npm audit` and `npm pack --dry-run` report and the limits it is checked against. */
+export const DEPENDENCY_FOOTPRINT_VERSION = 1;
+
 /** The theme starter contract: the `starter.json` a theme ships in `starters/<name>/` and the files `mizzen init --starter` copies. */
 export const STARTER_CONTRACT_VERSION = 1;
 

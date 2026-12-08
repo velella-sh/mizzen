@@ -1,0 +1,15 @@
+{
+  "note": "The committed budget. An advisory above its allowance, a tarball over its file, packed, or unpacked limit, a required entry missing, or a top-level entry the package must not carry is a finding. The size limits carry headroom over the measured 0.2.11 tarball so the gate guards a regression, not ordinary growth; the allowed set is exact.",
+  "method": "npm audit and npm pack --dry-run over the release candidate's own tarball, with the Node 24 toolchain the release pins.",
+  "audit": {
+    "max": { "info": 0, "low": 0, "moderate": 0, "high": 0, "critical": 0, "total": 0 }
+  },
+  "pack": {
+    "maxFiles": 2600,
+    "maxBytes": 3200000,
+    "maxUnpackedBytes": 13000000,
+    "required": ["bin", "dist", "schema"],
+    "allowed": ["(root)", "bin", "dist", "schema", "skills"],
+    "groupMaxFiles": { "dist": 2400, "schema": 80, "skills": 20 }
+  }
+}
