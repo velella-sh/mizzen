@@ -144,3 +144,6 @@ export const DOCS_TRUTH_VERSION = 1;
 
 /** The site configuration contract: `schema/config.schema.json`, its defaults, its resolution, and its diagnostic codes. */
 export const CONFIG_CONTRACT_VERSION = 1;
+
+/** The Unified Markdown Document: one page body, its blocks, and their exact source spans, read by rendering, twins, diffs, imports, and edits. */
+export const MARKDOWN_DOCUMENT_VERSION = 1;

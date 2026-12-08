@@ -3380,6 +3380,34 @@
       "epic": 2118,
       "issue": 2132,
       "release": "0.2.11"
+    },
+    {
+      "id": "markdown-unification-1",
+      "title": "Unified Markdown AST and Source Spans: public contract and fixtures",
+      "status": "shipped",
+      "test": "test/markdown-document-spec.test.ts",
+      "epic": 2119,
+      "issue": 2133,
+      "release": "0.2.11"
+    },
+    {
+      "id": "markdown-unification-2",
+      "title": "Unified Markdown AST and Source Spans: one model for render, twins, diffs, imports, and edits",
+      "status": "shipped",
+      "test": "test/markdown-document-twin.test.ts",
+      "epic": 2119,
+      "issue": 2134,
+      "release": "0.2.11"
+    },
+    {
+      "id": "markdown-unification-3",
+      "title": "Unified Markdown AST and Source Spans verified from the installed package",
+      "status": "shipped",
+      "case": "acc-0211-markdown-document",
+      "test": "test/verified-change/markdown-document.test.ts",
+      "epic": 2119,
+      "issue": 2135,
+      "release": "0.2.11"
     }
   ]
 }
