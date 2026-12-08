@@ -677,7 +677,7 @@ export const CLI_OPTIONS: readonly CliOptionDefinition[] = [
   },
   {
     flags: "--diagnose",
-    help: "  --diagnose           For build: write .mizzen/build-report.json, .mizzen/invalidation-plan.json, and .mizzen/build-stages.json after the build",
+    help: "  --diagnose           For build: write .mizzen/build-report.json, .mizzen/invalidation-plan.json, .mizzen/build-stages.json, and .mizzen/contents.json after the build",
   },
   {
     flags: "--format",

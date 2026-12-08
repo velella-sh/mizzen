@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "files": [
+    { "path": "../escape", "sha256": "NOT-A-HASH", "bytes": -1, "extra": true },
+    { "path": "index.html", "sha256": "3d4e5f60718293a4b5c6d7e8f90112233445566778899aabbccddeeff0011223", "bytes": 132 },
+    { "path": "index.html", "sha256": "3d4e5f60718293a4b5c6d7e8f90112233445566778899aabbccddeeff0011223", "bytes": 1.5 }
+  ],
+  "store": { "blobs": 1, "stored": 0, "reused": 1, "linked": 1, "copied": 0, "surprise": true },
+  "surprise": true
+}

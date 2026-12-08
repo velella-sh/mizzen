@@ -150,3 +150,6 @@ export const MARKDOWN_DOCUMENT_VERSION = 1;
 
 /** The Node and OS Compatibility matrix: what one `mizzen verify --runtime` run observed about a built folder. */
 export const RUNTIME_MATRIX_VERSION = 1;
+
+/** The content manifest contract: `schema/content-manifest.schema.json`, the `BuildResult.contents` document, and its diagnostic codes. */
+export const CONTENT_MANIFEST_VERSION = 1;

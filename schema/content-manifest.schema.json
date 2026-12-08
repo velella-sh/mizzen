@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Mizzen content manifest",
+  "description": "The versioned `ContentManifest` one build returns as `BuildResult.contents` and `mizzen build --diagnose` writes to `.mizzen/contents.json`. For every file the build wrote it names the path, the SHA-256 of the bytes that become the content-addressed store's key, and the size; `store` counts what one run did with the store, so a cold and a warm build of the same input agree on `files` and differ on `store`. Every list is sorted, so two builds of the same input serialize byte for byte alike.",
+  "type": "object",
+  "required": ["version", "files", "store"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "description": "The manifest format. Only 1 exists; Mizzen 0.2.11 reads it."
+    },
+    "files": {
+      "type": "array",
+      "description": "Every file the build wrote, sorted by path comparing code points; deterministic for an input.",
+      "items": { "$ref": "#/$defs/file" }
+    },
+    "store": { "$ref": "#/$defs/store" }
+  },
+  "$defs": {
+    "file": {
+      "type": "object",
+      "description": "One file the build wrote, as the content-addressed store names it.",
+      "required": ["path", "sha256", "bytes"],
+      "additionalProperties": false,
+      "properties": {
+        "path": { "$ref": "#/$defs/path" },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "SHA-256 of the file's bytes: the store's key for this content."
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The file's size in bytes."
+        }
+      }
+    },
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "not": {
+        "pattern": "^([a-zA-Z]:)?[\\\\/]|(^|/)\\.\\.(/|$)|\\\\|[\\u0000-\\u001f\\u007f]"
+      },
+      "description": "A path relative to the output folder, with forward slashes: no leading slash, drive letter, backslash, `..` segment, or control character."
+    },
+    "store": {
+      "type": "object",
+      "description": "What one run did with the content-addressed store, so reuse across builds is observable.",
+      "required": ["blobs", "stored", "reused", "linked", "copied"],
+      "additionalProperties": false,
+      "properties": {
+        "blobs": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Distinct blobs the manifest's files need: the store space this build occupies once, however many builds wrote it."
+        },
+        "stored": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Blobs this run wrote because the store did not hold them yet."
+        },
+        "reused": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Blobs this run found already in the store, so their bytes were not written again."
+        },
+        "linked": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Files this run restored by linking a stored blob, so their bytes were not copied."
+        },
+        "copied": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Files this run restored by copying a stored blob, because the filesystem refused a link across devices."
+        }
+      }
+    }
+  }
+}

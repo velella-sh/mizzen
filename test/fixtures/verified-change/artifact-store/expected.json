@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "cold",
+      "input": "contents-cold.json",
+      "manifest": true,
+      "files": [".mizzen/manifest.json", "assets/app.js", "guide/index.html", "index.html"],
+      "store": { "blobs": 4, "stored": 4, "reused": 0, "linked": 0, "copied": 0 }
+    },
+    {
+      "id": "warm",
+      "input": "contents-warm.json",
+      "manifest": true,
+      "files": [".mizzen/manifest.json", "assets/app.js", "guide/index.html", "index.html"],
+      "store": { "blobs": 4, "stored": 0, "reused": 4, "linked": 4, "copied": 0 }
+    },
+    {
+      "id": "invalid",
+      "input": "contents-invalid.json",
+      "manifest": false,
+      "codes": [
+        "content.unknown-key",
+        "content.bytes",
+        "content.path",
+        "content.hash",
+        "content.bytes",
+        "content.store",
+        "content.unknown-key",
+        "content.version"
+      ],
+      "paths": [
+        "/files/0",
+        "/files/0/bytes",
+        "/files/0/path",
+        "/files/0/sha256",
+        "/files/2/bytes",
+        "/store",
+        "/surprise",
+        "/version"
+      ]
+    }
+  ]
+}
