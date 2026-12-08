@@ -265,7 +265,7 @@ export async function createSnapshot(options: SnapshotOptions): Promise<Snapshot
   for (const file of files) {
     if (file.kind !== "doc") continue;
     if (VERSION_NAME.test(file.path.split("/")[0] ?? "")) continue;
-    const text = withLf(await readFile(join(sourceDir, file.path), "utf8"));
+    const text = withLf(await readFile(join(sourceDir, file.disk), "utf8"));
     const frontMatter = withDefaults(config.defaults, file.path, parseFrontMatter(text, file.path).data);
     if (frontMatter["published"] === false) continue;
     pages.push({

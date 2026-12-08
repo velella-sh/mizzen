@@ -3408,6 +3408,34 @@
       "epic": 2119,
       "issue": 2135,
       "release": "0.2.11"
+    },
+    {
+      "id": "runtime-matrix-1",
+      "title": "Node and OS Compatibility: public contract and fixtures",
+      "status": "shipped",
+      "test": "test/runtime-matrix-spec.test.ts",
+      "epic": 2124,
+      "issue": 2148,
+      "release": "0.2.11"
+    },
+    {
+      "id": "runtime-matrix-2",
+      "title": "Node and OS Compatibility: one matrix from the CI runtime matrix and mizzen verify",
+      "status": "shipped",
+      "test": "test/cli-verify-runtime.test.ts",
+      "epic": 2124,
+      "issue": 2149,
+      "release": "0.2.11"
+    },
+    {
+      "id": "runtime-matrix-3",
+      "title": "Node and OS Compatibility verified from the installed package",
+      "status": "shipped",
+      "case": "acc-0211-runtime-matrix",
+      "test": "test/verified-change/runtime-matrix.test.ts",
+      "epic": 2124,
+      "issue": 2150,
+      "release": "0.2.11"
     }
   ]
 }

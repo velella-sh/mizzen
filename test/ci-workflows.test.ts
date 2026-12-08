@@ -45,11 +45,29 @@ test("PR checks cover the full suite in two shards and cancel only superseded PR
   assert.ok(ci.jobs.test!.steps!.some((step) => step.run === 'node --test --test-concurrency=4 --test-shard=${{ matrix.shard }}/2 "test/**/*.test.ts"'));
   assert.equal(ci.concurrency!["cancel-in-progress"], "${{ github.event_name == 'pull_request' }}");
   assert.match(ci.concurrency!.group, /github\.run_id/);
-  assert.deepEqual(ci.jobs["ci-required"]!.needs, ["static", "test", "acceptance", "package", "social-images"]);
+  assert.deepEqual(ci.jobs["ci-required"]!.needs, ["static", "test", "acceptance", "package", "social-images", "runtime-matrix"]);
   assert.equal(ci.jobs["ci-required"]!.if, "always()");
   assert.equal(ci.jobs.coverage!.if, "github.event_name == 'push' && github.ref == 'refs/heads/main'");
   assert.ok(!("bench" in ci.jobs));
   assert.ok(ci.jobs.acceptance!.steps!.some((step) => /node scripts\/acceptance\.ts .*--mizzen bin\/mizzen\.ts/.test(step.run ?? "")));
+});
+
+test("the runtime matrix runs Node 24 and 26 on every OS and compares the recorded matrix", () => {
+  const job = workflow("ci").jobs["runtime-matrix"]!;
+  assert.deepEqual(job.strategy!.matrix, {
+    os: ["ubuntu-latest", "macos-latest", "windows-latest"],
+    node: ["24", "26"],
+  });
+  assert.deepEqual(job.needs, undefined, "it depends on nothing and gates ci-required instead");
+  const runs = job.steps!.map((step) => step.run ?? "").join("\n");
+  // It records the matrix twice, requires the two recordings to agree, and compares a run against the recording.
+  assert.match(runs, /mizzen\.ts verify "\$OUT" --runtime "\$RUNNER_TEMP\/rm-1\.json"/);
+  assert.match(runs, /mizzen\.ts verify "\$OUT" --runtime "\$RUNNER_TEMP\/rm-2\.json"/);
+  assert.match(runs, /cmp "\$RUNNER_TEMP\/rm-1\.json" "\$RUNNER_TEMP\/rm-2\.json"/);
+  const record = job.steps!.find((step) => step.run?.includes('mkdir -p "$SITE"'))!.run!.trim().split("\n");
+  // The last two commands are the check: the second recording must be bytes of the first, then a run compares against it.
+  assert.equal(record.at(-2), 'cmp "$RUNNER_TEMP/rm-1.json" "$RUNNER_TEMP/rm-2.json"');
+  assert.equal(record.at(-1), 'node bin/mizzen.ts verify "$OUT" --runtime "$RUNNER_TEMP/rm-1.json"');
 });
 
 test("the required check refuses failed, cancelled, or skipped dependencies", () => {

@@ -144,9 +144,72 @@ jobs:
       - name: Render the fixture images and compare their hashes
         run: node --test test/social-render.test.ts test/social-fonts.test.ts test/social-text.test.ts
 
+  # The Node and OS Compatibility matrix (docs/runtime-matrix.md, #2149): the same site is built once, its runtime matrix
+  # is recorded twice, and a comparison must agree on every path — on Node 24 and Node 26 across Linux, macOS, and
+  # Windows, including a Unicode name and a long path. The matrix prints what each leg wrote, so a difference names the
+  # file and the runtime it came from. It needs no Lateen: a committed minimal theme renders the site.
+  runtime-matrix:
+    name: runtime matrix (Node ${{ matrix.node }} on ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        node: ["24", "26"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Record the matrix twice and require both runs to agree
+        shell: bash
+        env:
+          SITE: ${{ runner.temp }}/rm-site
+          OUT: ${{ runner.temp }}/rm-out
+        run: |
+          set -euo pipefail
+          mkdir -p "$SITE"
+          node - "$SITE" <<'NODE'
+          // A site with a Unicode name and a long path, so the matrix exercises normalization and a deep path.
+          const { mkdirSync, writeFileSync } = require("node:fs");
+          const { join, dirname } = require("node:path");
+          const root = process.argv[2];
+          const long = "a".repeat(72);
+          const files = {
+            "mizzen.yml": "title: Runtime Matrix\nurl: https://example.org\n",
+            "index.md": "---\ntitle: Home\n---\n# Home\n",
+            "\u65e5\u672c\u8a9e.md": "---\ntitle: Japanese\n---\n# \u65e5\u672c\u8a9e\n",
+            [`long/${long}/${long}/${long}.md`]: "---\ntitle: Long\n---\n# Long\n",
+          };
+          for (const [path, text] of Object.entries(files)) {
+            mkdirSync(dirname(join(root, path)), { recursive: true });
+            writeFileSync(join(root, path), text);
+          }
+          NODE
+          node bin/mizzen.ts build "$SITE" --out "$OUT" --theme fixtures/readiness/theme
+          node bin/mizzen.ts verify "$OUT" --runtime "$RUNNER_TEMP/rm-1.json"
+          node bin/mizzen.ts verify "$OUT" --runtime "$RUNNER_TEMP/rm-2.json"
+          cmp "$RUNNER_TEMP/rm-1.json" "$RUNNER_TEMP/rm-2.json"
+          node bin/mizzen.ts verify "$OUT" --runtime "$RUNNER_TEMP/rm-1.json"
+      - name: Publish this leg's matrix
+        if: always()
+        shell: bash
+        run: |
+          echo "## Node ${{ matrix.node }} on ${{ matrix.os }}" >> "$GITHUB_STEP_SUMMARY"
+          if [ -f "$RUNNER_TEMP/rm-1.json" ]; then
+            node -e 'const m=require(process.argv[1]); console.log(`build \`${m.build}\` over ${m.paths.length} paths; runtime ${m.runtime.node}/${m.runtime.platform}/${m.runtime.arch}`)' "$RUNNER_TEMP/rm-1.json" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "no matrix was recorded" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   ci-required:
     if: always()
-    needs: [static, test, acceptance, package, social-images]
+    needs: [static, test, acceptance, package, social-images, runtime-matrix]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:

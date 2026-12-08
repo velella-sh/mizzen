@@ -57,9 +57,9 @@ test("it skips underscore folders (except _data), dotfiles, node_modules, and ex
   try {
     const files = await discover(root, { exclude: ["drafts"] });
     assert.deepEqual(files, [
-      { path: "_data/navigation.yml", kind: "data" },
-      { path: "a.md", kind: "doc" },
-      { path: "docs/d.md", kind: "doc" },
+      { path: "_data/navigation.yml", disk: "_data/navigation.yml", kind: "data" },
+      { path: "a.md", disk: "a.md", kind: "doc" },
+      { path: "docs/d.md", disk: "docs/d.md", kind: "doc" },
     ]);
   } finally {
     rmSync(root, { recursive: true });
@@ -106,6 +106,23 @@ test("order is by code point, not locale", async () => {
   const root = tree({ "b.md": "", "a.md": "", "Z/x.md": "", "é.md": "" });
   try {
     assert.deepEqual((await discover(root)).map((f) => f.path), ["Z/x.md", "a.md", "b.md", "é.md"]);
+  } finally {
+    rmSync(root, { recursive: true });
+  }
+});
+
+test("a name in either normalization form keeps one identity and its own disk name", async () => {
+  // NFC `café` is one code point; NFD spells the accent apart. A checkout may hold either form, so the identity is
+  // NFC and the disk name is what a read needs. Which form this filesystem stores depends on the platform.
+  const nfc = "caf\u00e9";
+  const nfd = "cafe\u0301";
+  const root = tree({ [`${nfd}.md`]: "# NFD", [`${nfc}-nfc.md`]: "# NFC" });
+  try {
+    const files = await discover(root);
+    assert.deepEqual(files.map((f) => f.path), [`${nfc}-nfc.md`, `${nfc}.md`], "identities, in code-point order");
+    const accented = files.find((f) => f.path === `${nfc}.md`)!;
+    assert.equal(accented.path.normalize("NFC"), accented.path, "the identity is NFC");
+    assert.equal(accented.disk.normalize("NFC"), accented.path, "the disk name is the same identity once normalized");
   } finally {
     rmSync(root, { recursive: true });
   }

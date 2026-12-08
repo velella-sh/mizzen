@@ -704,6 +704,10 @@ export const CLI_OPTIONS: readonly CliOptionDefinition[] = [
     help: "  --hash <hex>         Expected build hash for verify (default: the manifest's)",
   },
   {
+    flags: "--runtime",
+    help: "  --runtime <file>      For verify: write the Node/OS matrix here, or compare against the one already there",
+  },
+  {
     flags: "--site",
     help: "  --site <dir>         Site root for edit verify (default: .)",
   },

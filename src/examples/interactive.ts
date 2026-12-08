@@ -756,7 +756,7 @@ export async function collectExamples(root: string): Promise<{ readonly sourceDi
   const diagnostics: Diagnostic[] = [...loaded.diagnostics];
   for (const file of files) {
     if (file.kind !== "doc" || !/\.(md|markdown)$/i.test(file.path)) continue;
-    const text = await readFile(join(sourceDir, file.path), "utf8");
+    const text = await readFile(join(sourceDir, file.disk), "utf8");
     const frontMatter = parseFrontMatter(text, file.path);
     if (frontMatter.data.example === undefined) continue;
     diagnostics.push(...frontMatter.diagnostics);

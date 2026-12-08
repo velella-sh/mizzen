@@ -71,6 +71,15 @@ import { clientConfig, isClient, serveMcp, CLIENTS } from "./mcp.ts";
 import { readCredentialFile } from "../mcp/transport.ts";
 import { pack } from "./pack.ts";
 import { verify, verifyMessage } from "./verify.ts";
+import {
+  parseRuntimeMatrix,
+  readRuntimeMatrix,
+  runtimeDifferenceLine,
+  runtimeMatrixDifference,
+  runtimeMatrixMessage,
+  runtimeMatrixOf,
+  serializeRuntimeMatrix,
+} from "./runtime-matrix.ts";
 import { compareReports, reproduce } from "./reproduce.ts";
 import { BUILD_REPORT_PATH, buildReportOf, writeBuildReport } from "../reproduce/manifest.ts";
 import { DEFAULT_WATCH_OUT, watch as watchSite } from "./watch.ts";
@@ -213,6 +222,8 @@ type VerifyOpts = {
   readonly command: "verify";
   readonly root: string;
   readonly hash?: string;
+  /** The matrix file to write, or a baseline matrix to compare against. */
+  readonly runtime?: string;
 };
 
 type EditVerifyOpts = {
@@ -1698,6 +1709,7 @@ export function parseArgs(args: readonly string[]): Parsed {
   let theme: string | undefined;
   let format: Format = "text";
   let hash: string | undefined;
+  let runtimeFile: string | undefined;
   let port: number = DEFAULT_DEV_PORT;
   let host: string = DEFAULT_DEV_HOST;
   let workers: number | undefined;
@@ -1767,6 +1779,9 @@ export function parseArgs(args: readonly string[]): Parsed {
           return { error: `--hash must be 64 lowercase hexadecimal characters, not ${raw}` };
         }
         hash = raw;
+      } else if (arg === "--runtime") {
+        if (command !== "verify") return { error: "--runtime is only valid for verify" };
+        runtimeFile = value();
       } else if (arg === "--port") {
         if (command !== "dev") return { error: "--port is only valid for dev" };
         const raw = value();
@@ -1982,6 +1997,7 @@ export function parseArgs(args: readonly string[]): Parsed {
         command: "verify",
         root: dir,
         ...(hash === undefined ? {} : { hash }),
+        ...(runtimeFile === undefined ? {} : { runtime: runtimeFile }),
       },
     };
   }
@@ -2407,11 +2423,43 @@ export async function main(args: readonly string[], io: Io = {}): Promise<number
         dir: options.root,
         ...(options.hash === undefined ? {} : { hash: options.hash }),
       });
-      if (result.ok) {
+      if (!result.ok) {
+        error(`${NAME}: ${verifyMessage(result)}`);
+        return 1;
+      }
+      // A folder that does not match its own build cannot record compatibility with another runtime, so `--runtime`
+      // runs only once the hash matches. It then records the matrix, or compares it with a recording already there.
+      if (options.runtime === undefined) {
         log(verifyMessage(result));
         return 0;
       }
-      error(`${NAME}: ${verifyMessage(result)}`);
+      const matrix = await runtimeMatrixOf(options.root);
+      let baseline: string | undefined;
+      try {
+        baseline = await readRuntimeMatrix(options.runtime);
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
+      }
+      if (baseline === undefined) {
+        await mkdir(dirname(resolve(options.runtime)), { recursive: true });
+        await writeFile(options.runtime, serializeRuntimeMatrix(matrix));
+        log(`${verifyMessage(result)}; recorded ${options.runtime}`);
+        log(runtimeMatrixMessage(matrix));
+        return 0;
+      }
+      const parsed = parseRuntimeMatrix(JSON.parse(baseline));
+      if (parsed.matrix === undefined) {
+        for (const problem of parsed.problems) error(`${NAME}: ${options.runtime}${problem.path}: ${problem.code}: ${problem.message}`);
+        return 1;
+      }
+      const differences = runtimeMatrixDifference(parsed.matrix, matrix);
+      log(verifyMessage(result));
+      if (differences.length === 0) {
+        log(runtimeMatrixMessage(matrix, differences));
+        return 0;
+      }
+      for (const difference of differences) error(`${NAME}: ${runtimeDifferenceLine(difference)}`);
+      error(`${NAME}: ${runtimeMatrixMessage(matrix, differences)}`);
       return 1;
     } catch (err) {
       error(`${NAME}: ${err instanceof Error ? err.message : String(err)}`);

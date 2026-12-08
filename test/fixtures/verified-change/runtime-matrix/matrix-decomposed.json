@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "build": "c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00",
+  "paths": [
+    {
+      "path": "café/index.html",
+      "length": 15,
+      "normalization": "changed"
+    },
+    {
+      "path": "docs/guide/index.html",
+      "length": 21,
+      "normalization": "nfc"
+    }
+  ],
+  "runtime": {
+    "node": "24.22.3",
+    "platform": "darwin",
+    "arch": "arm64"
+  }
+}

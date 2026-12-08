@@ -164,7 +164,8 @@ export async function loadData(source: string, files: readonly DiscoveredFile[])
     if (file.kind !== "data") continue;
     const rel = file.path.replace(/\\/g, "/");
     if (!DATA_FILE.test(rel)) continue;
-    const parsed = await parseOne(join(source, rel), rel);
+    // Keys and diagnostics use the identity; the read uses the name the checkout actually stores.
+    const parsed = await parseOne(join(source, file.disk.replace(/\\/g, "/")), rel);
     diagnostics.push(...parsed.diagnostics);
     if (parsed.value !== undefined) insert(data, keysOf(rel), parsed.value);
   }
