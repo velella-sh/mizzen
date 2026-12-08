@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://velella.sh/mizzen/schema/data-iterators.schema.json",
+  "title": "Mizzen lazy data processing report",
+  "description": "Version 1 of the report `mizzen data transform --json` prints under `iterators`: how each collection's records were read and processed, and what each step held in memory.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "collections"],
+  "properties": {
+    "version": {
+      "const": 1,
+      "description": "The report format version. This release reads and writes version 1."
+    },
+    "collections": {
+      "type": "array",
+      "description": "One entry per collection the config declares, in config order.",
+      "items": { "$ref": "#/$defs/collection" }
+    }
+  },
+  "$defs": {
+    "collection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "source", "read", "records", "held", "materialized", "operators"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "description": "The collection's name, as the config key writes it." },
+        "source": { "type": "string", "description": "The source as the config writes it: a path, an https URL, an npm: address, or a database file." },
+        "read": {
+          "type": "string",
+          "enum": ["whole", "lines", "rows"],
+          "description": "How the source's bytes were read: the whole file at once, an NDJSON file line by line, or a database row by row."
+        },
+        "records": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["read", "kept"],
+          "description": "Records the source gave, and records the collection keeps after validation.",
+          "properties": {
+            "read": { "type": "integer", "minimum": 0 },
+            "kept": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "held": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["records"],
+          "description": "Records the finished collection holds.",
+          "properties": {
+            "records": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "materialized": { "type": "boolean", "description": "True when the collection's records are held as an array, which a build needs to read them more than once." },
+        "operators": {
+          "type": "array",
+          "description": "Every step that touched the records, in the order it ran.",
+          "items": { "$ref": "#/$defs/operator" }
+        }
+      }
+    },
+    "operator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "kind", "mode", "buffered"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "description": "Stable name: transform:<rule> for a rule, or the operator's own name such as join or aggregate." },
+        "kind": {
+          "type": "string",
+          "enum": ["transform", "filter", "select", "remove", "dedupe", "join", "aggregate"],
+          "description": "What the step is."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["streaming", "blocking"],
+          "description": "streaming when the step emits a record as it reads it; blocking when it must read ahead."
+        },
+        "buffered": { "type": "integer", "minimum": 0, "description": "Records the step holds at once while it works; 1 for a streaming step." }
+      }
+    }
+  }
+}

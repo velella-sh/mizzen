@@ -1,0 +1,18 @@
+{
+  "version": 2,
+  "collections": [
+    {
+      "name": "catalog",
+      "source": "data/catalog.yml",
+      "read": "bytes",
+      "records": { "read": -1 },
+      "held": { "records": 3 },
+      "materialized": "yes",
+      "operators": [
+        { "name": "transform:price", "kind": "map", "mode": "lazy", "buffered": 1.5, "extra": true }
+      ],
+      "unknown": 1
+    }
+  ],
+  "generated": "today"
+}

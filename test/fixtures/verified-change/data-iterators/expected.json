@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "streaming",
+      "input": "report-streaming.json",
+      "report": true,
+      "reads": ["whole", "lines"],
+      "blocking": [],
+      "codes": [],
+      "paths": []
+    },
+    {
+      "id": "blocking",
+      "input": "report-blocking.json",
+      "report": true,
+      "reads": ["whole", "whole", "whole"],
+      "blocking": [
+        { "collection": "summary", "mode": "blocking", "buffered": 2 },
+        { "collection": "orders", "mode": "blocking", "buffered": 5 }
+      ],
+      "codes": [],
+      "paths": []
+    },
+    {
+      "id": "invalid",
+      "input": "report-invalid.json",
+      "report": false,
+      "codes": [
+        "data-iterator.collection",
+        "data-iterator.collection",
+        "data-iterator.operator",
+        "data-iterator.operator",
+        "data-iterator.operator",
+        "data-iterator.operator",
+        "data-iterator.collection",
+        "data-iterator.collection",
+        "data-iterator.unknown-key",
+        "data-iterator.version"
+      ],
+      "paths": [
+        "/collections/0",
+        "/collections/0/materialized",
+        "/collections/0/operators/0",
+        "/collections/0/operators/0/buffered",
+        "/collections/0/operators/0/kind",
+        "/collections/0/operators/0/mode",
+        "/collections/0/read",
+        "/collections/0/records",
+        "/generated",
+        "/version"
+      ]
+    }
+  ]
+}

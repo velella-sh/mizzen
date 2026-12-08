@@ -24,7 +24,7 @@ import type {
 } from "../contracts/index.ts";
 import { normalizeDate, parseDate } from "../dates/parse.ts";
 import { sourcePosOf } from "./positions.ts";
-import { compareCodePoint, filterRows, parseQuery } from "./query.ts";
+import { compareCodePoint, matchesCondition, parseQuery } from "./query.ts";
 import { resolveIn } from "./record-context.ts";
 import { referenceDateOf } from "./reference-date.ts";
 import { slugOf } from "./slug.ts";
@@ -57,10 +57,34 @@ export interface AggregateResult {
 /** A typed key part; `missing` is a record without a value for that grouping field. */
 type KeyPart = { readonly kind: "value"; readonly value: string | number | boolean } | { readonly kind: "missing" };
 
-/** One group while it is built. */
+/**
+ * One group's running state. A group holds its key parts, the ids of the records in it, and one accumulator per
+ * metric, never the records themselves: a summary of ten thousand rows keeps ten thousand ids, not ten thousand
+ * records with their fields and positions.
+ */
 interface Group {
   readonly parts: readonly KeyPart[];
-  readonly records: DataRecord[];
+  readonly ids: string[];
+  readonly metrics: ReadonlyMap<string, Accumulator>;
+}
+
+/**
+ * What one metric holds so far. Every metric folds one record at a time, so a group's cost is one accumulator, not a
+ * list of the records it read. Each accumulator keeps the findings its records made, in the order it met them, so the
+ * report names the same positions the whole-list pass would have.
+ */
+interface Accumulator {
+  /** How many records the metric counts, for `count` and as the divisor of `average`. */
+  count: number;
+  /** The running total, for `sum` and `average`. */
+  total: number;
+  /** The values seen, for `count-distinct`. */
+  seen: Set<string>;
+  /** The bound so far and its type family, for `min` and `max`. */
+  bound?: string | number;
+  family?: "number" | "string";
+  /** Findings made while folding, in the order they were made. */
+  readonly errors: Diagnostic[];
 }
 
 const zoneFormatters = new Map<string, Intl.DateTimeFormat>();
@@ -242,88 +266,101 @@ function numberAt(
   return undefined;
 }
 
-/** Computes one metric for a group; null means the group held no value the metric could read. */
-function metricOf(
+/**
+ * One metric's empty accumulator. A group folds every record it meets into one of these, so it never keeps the
+ * records themselves.
+ */
+function emptyAccumulator(): Accumulator {
+  return { count: 0, total: 0, seen: new Set<string>(), errors: [] };
+}
+
+/**
+ * Folds one record into one metric's accumulator. This is the whole-list metric pass applied one record at a time, so
+ * it makes the same findings at the same positions in the same order; the findings wait in `accumulator.errors` until
+ * the group is written, which is when the whole-list pass would have made them.
+ */
+function foldMetric(
+  accumulator: Accumulator,
   metric: AggregateMetricConfig,
   metricName: string,
   name: string,
-  group: Group,
+  record: DataRecord,
   pos: SourcePos,
-  diagnostics: Diagnostic[],
-): string | number | boolean | null {
-  if (metric.op === "count") return group.records.length;
+): void {
+  if (metric.op === "count") {
+    accumulator.count += 1;
+    return;
+  }
   const field = metric.field!;
   if (metric.op === "count-distinct") {
-    const seen = new Set<string>();
-    for (const record of group.records) {
-      const found = resolveIn(record.fields, field);
-      if (!found.found || found.value === undefined || found.value === null) continue;
-      const key = distinctKey(found.value);
-      if (key === undefined) {
-        diagnostics.push({
-          id: "data.aggregate-distinct",
-          severity: "error",
-          message: `Metric "${metricName}" of "${name}" reads "${field}" = ${JSON.stringify(found.value)} from record "${record.id}", which is not text, a finite number, or a boolean.`,
-          pos: valuePos(record, field, pos),
-          help: `Count distinct values of a scalar field.`,
-        });
-        continue;
-      }
-      seen.add(key);
+    const found = resolveIn(record.fields, field);
+    if (!found.found || found.value === undefined || found.value === null) return;
+    const key = distinctKey(found.value);
+    if (key === undefined) {
+      accumulator.errors.push({
+        id: "data.aggregate-distinct",
+        severity: "error",
+        message: `Metric "${metricName}" of "${name}" reads "${field}" = ${JSON.stringify(found.value)} from record "${record.id}", which is not text, a finite number, or a boolean.`,
+        pos: valuePos(record, field, pos),
+        help: `Count distinct values of a scalar field.`,
+      });
+      return;
     }
-    return seen.size;
+    accumulator.seen.add(key);
+    return;
   }
 
   if (metric.op === "sum" || metric.op === "average") {
-    let total = 0;
-    let count = 0;
-    for (const record of group.records) {
-      const value = numberAt(record, name, metricName, field, pos, diagnostics);
-      if (value === undefined) continue;
-      total += value;
-      count += 1;
-    }
-    if (count === 0) return null;
-    return round(metric.op === "sum" ? total : total / count, metric.decimals ?? 2);
+    const value = numberAt(record, name, metricName, field, pos, accumulator.errors);
+    if (value === undefined) return;
+    accumulator.total += value;
+    accumulator.count += 1;
+    return;
   }
 
-  // min and max compare one type family: all numbers or all text. A mixed or unusable group is reported, not guessed.
-  let bound: string | number | undefined;
-  let family: "number" | "string" | undefined;
-  for (const record of group.records) {
-    const found = resolveIn(record.fields, field);
-    if (!found.found || found.value === undefined || found.value === null) continue;
-    const value = found.value;
-    const kind = typeof value === "number" && Number.isFinite(value) ? "number" : typeof value === "string" ? "string" : undefined;
-    if (kind === undefined) {
-      diagnostics.push({
-        id: "data.aggregate-bound",
-        severity: "error",
-        message: `Metric "${metricName}" of "${name}" reads "${field}" = ${JSON.stringify(value)} from record "${record.id}", which is not text or a finite number.`,
-        pos: valuePos(record, field, pos),
-        help: `Compute ${metric.op} over text or numbers, all of one kind.`,
-      });
-      continue;
-    }
-    if (family !== undefined && family !== kind) {
-      diagnostics.push({
-        id: "data.aggregate-bound",
-        severity: "error",
-        message: `Metric "${metricName}" of "${name}" compares a ${kind} with a ${family}; values in one group must be all text or all numbers.`,
-        pos: valuePos(record, field, pos),
-        help: `Cast "${field}" in the source collection's \`transform\` rules so the group holds one kind.`,
-      });
-      continue;
-    }
-    family = kind;
-    if (bound === undefined) {
-      bound = value as string | number;
-      continue;
-    }
-    const order = kind === "number" ? (value as number) - (bound as number) : compareCodePoint(value as string, bound as string);
-    if ((metric.op === "min" && order < 0) || (metric.op === "max" && order > 0)) bound = value as string | number;
+  // min and max compare one type family: all numbers or all text. A mixed or unusable value is reported, not guessed.
+  const found = resolveIn(record.fields, field);
+  if (!found.found || found.value === undefined || found.value === null) return;
+  const value = found.value;
+  const kind = typeof value === "number" && Number.isFinite(value) ? "number" : typeof value === "string" ? "string" : undefined;
+  if (kind === undefined) {
+    accumulator.errors.push({
+      id: "data.aggregate-bound",
+      severity: "error",
+      message: `Metric "${metricName}" of "${name}" reads "${field}" = ${JSON.stringify(value)} from record "${record.id}", which is not text or a finite number.`,
+      pos: valuePos(record, field, pos),
+      help: `Compute ${metric.op} over text or numbers, all of one kind.`,
+    });
+    return;
   }
-  return bound ?? null;
+  if (accumulator.family !== undefined && accumulator.family !== kind) {
+    accumulator.errors.push({
+      id: "data.aggregate-bound",
+      severity: "error",
+      message: `Metric "${metricName}" of "${name}" compares a ${kind} with a ${accumulator.family}; values in one group must be all text or all numbers.`,
+      pos: valuePos(record, field, pos),
+      help: `Cast "${field}" in the source collection's \`transform\` rules so the group holds one kind.`,
+    });
+    return;
+  }
+  accumulator.family = kind;
+  if (accumulator.bound === undefined) {
+    accumulator.bound = value as string | number;
+    return;
+  }
+  const order = kind === "number" ? (value as number) - (accumulator.bound as number) : compareCodePoint(value as string, accumulator.bound as string);
+  if ((metric.op === "min" && order < 0) || (metric.op === "max" && order > 0)) accumulator.bound = value as string | number;
+}
+
+/** The value a metric's accumulator holds once every record is folded; null means the metric read no value. */
+function metricValue(metric: AggregateMetricConfig, accumulator: Accumulator): string | number | boolean | null {
+  if (metric.op === "count") return accumulator.count;
+  if (metric.op === "count-distinct") return accumulator.seen.size;
+  if (metric.op === "sum" || metric.op === "average") {
+    if (accumulator.count === 0) return null;
+    return round(metric.op === "sum" ? accumulator.total : accumulator.total / accumulator.count, metric.decimals ?? 2);
+  }
+  return accumulator.bound ?? null;
 }
 
 /** Validates the parts of an aggregate the JSON Schema cannot know: the source, the zones, and the metric fields. */
@@ -398,8 +435,11 @@ export function buildAggregate(input: AggregateInput): AggregateResult {
   }
   if (diagnostics.some((finding) => finding.severity === "error")) return { diagnostics };
 
+  const metricNames = Object.keys(aggregate.metrics);
   const groups = new Map<string, Group>();
-  for (const record of filterRows(source.records, query.where)) {
+  // The `where` filter is applied to one record as it is read, so aggregation never builds the filtered list.
+  for (const record of source.records) {
+    if (!query.where.every((condition) => matchesCondition(record, condition))) continue;
     const parts: KeyPart[] = [];
     let usable = true;
     for (const group of aggregate.by) {
@@ -413,9 +453,15 @@ export function buildAggregate(input: AggregateInput): AggregateResult {
     if (!usable) continue;
     if (parts.some((part) => part.kind === "missing") && aggregate.missing !== "group") continue;
     const key = parts.map(keyText).join("\u0000");
-    const known = groups.get(key);
-    if (known === undefined) groups.set(key, { parts, records: [record] });
-    else known.records.push(record);
+    let group = groups.get(key);
+    if (group === undefined) {
+      group = { parts, ids: [], metrics: new Map(metricNames.map((metricName) => [metricName, emptyAccumulator()])) };
+      groups.set(key, group);
+    }
+    group.ids.push(record.id);
+    for (const metricName of metricNames) {
+      foldMetric(group.metrics.get(metricName)!, aggregate.metrics[metricName]!, metricName, name, record, pos);
+    }
   }
 
   const ordered = [...groups.values()].sort((a, b) => compareParts(a.parts, b.parts));
@@ -438,8 +484,11 @@ export function buildAggregate(input: AggregateInput): AggregateResult {
       fields[aggregate.by[part]!.field] = key.kind === "missing" ? null : key.value;
     }
     const values: Record<string, string | number | boolean | null> = {};
-    for (const [metricName, metric] of Object.entries(aggregate.metrics)) {
-      values[metricName] = metricOf(metric, metricName, name, group, pos, diagnostics);
+    for (const metricName of metricNames) {
+      const accumulator = group.metrics.get(metricName)!;
+      // A finding waits in the accumulator until its group is written, in the order the records met it.
+      diagnostics.push(...accumulator.errors);
+      values[metricName] = metricValue(aggregate.metrics[metricName]!, accumulator);
     }
     if (aggregate.empty !== "omit" || Object.values(values).some((value) => value !== null)) {
       Object.assign(fields, values);
@@ -449,7 +498,7 @@ export function buildAggregate(input: AggregateInput): AggregateResult {
         position: recordPosOf(pos),
         fieldPositions: { ...Object.fromEntries(Object.keys(fields).map((field) => [field, recordPosOf(pos)])) },
         keyPositions: { ...Object.fromEntries(Object.keys(fields).map((field) => [field, recordPosOf(pos)])) },
-        inputs: group.records.map((member) => member.id),
+        inputs: group.ids,
       };
       records.push(record);
     }
