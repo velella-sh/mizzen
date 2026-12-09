@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "cached": true,
+  "totalMs": 30,
+  "writeMs": 0,
+  "stages": [
+    { "id": "config", "ms": 30 },
+    { "id": "discover", "ms": 0 },
+    { "id": "front-matter", "ms": 0 },
+    { "id": "markdown", "ms": 0 },
+    { "id": "html", "ms": 0 },
+    { "id": "model", "ms": 0 },
+    { "id": "render", "ms": 0 },
+    { "id": "outputs", "ms": 0 }
+  ],
+  "outputs": [],
+  "bottlenecks": [
+    { "kind": "stage", "id": "config", "ms": 30, "share": 1 }
+  ],
+  "counts": { "pages": 0, "renderedPages": 0, "cachedPages": 0 }
+}

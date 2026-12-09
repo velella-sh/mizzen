@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "cached": false,
+  "totalMs": 900,
+  "writeMs": 40,
+  "stages": [
+    { "id": "config", "ms": 60 },
+    { "id": "discover", "ms": 10 },
+    { "id": "front-matter", "ms": 30 },
+    { "id": "markdown", "ms": 210 },
+    { "id": "html", "ms": 40 },
+    { "id": "model", "ms": 120 },
+    { "id": "render", "ms": 250 },
+    { "id": "outputs", "ms": 140 }
+  ],
+  "outputs": [
+    { "name": "related", "ms": 80 },
+    { "name": "search", "ms": 60 }
+  ],
+  "bottlenecks": [
+    { "kind": "stage", "id": "render", "ms": 250, "share": 0.278 },
+    { "kind": "stage", "id": "markdown", "ms": 210, "share": 0.233 },
+    { "kind": "output", "id": "related", "ms": 80, "share": 0.089 }
+  ],
+  "counts": { "pages": 10, "renderedPages": 10, "cachedPages": 0 }
+}

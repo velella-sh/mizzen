@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "format": "mizzen-profile-corpus",
+  "site": "fixtures/docs-site",
+  "pages": 598,
+  "budgets": {
+    "totalMs": 30000,
+    "stages": {
+      "config": 4000,
+      "discover": 100,
+      "front-matter": 600,
+      "markdown": 4000,
+      "html": 800,
+      "model": 12000,
+      "render": 12000,
+      "outputs": 12000
+    },
+    "outputs": {
+      "drift-report": 3000,
+      "related": 1000
+    }
+  }
+}

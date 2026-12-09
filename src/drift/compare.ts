@@ -227,7 +227,10 @@ export async function comparePages(
   const comparisons: ClaimComparison[] = [];
 
   for (const page of pages) {
-    const references = await codeRefsOf(page);
+    // One parse answers both the code references and the paragraph each reference is judged against: the drift report
+    // is the profile's largest output on a real site, and parsing the same page twice was most of its markdown cost.
+    const tree = await parseMarkdown(page.markdown, page.source.line);
+    const references = await codeRefsOf(page, tree);
     const sources = new Map<string, string>();
     for (const ref of references) {
       if (sources.has(ref.path)) continue;
@@ -237,7 +240,7 @@ export async function comparePages(
 
     const findings: ClaimFinding[] = [];
     if (references.length > 0) {
-      const paragraphs = paragraphsOf(await parseMarkdown(page.markdown, page.source.line), page.source.file);
+      const paragraphs = paragraphsOf(tree, page.source.file);
       for (const ref of references) {
         const target = await targetOf(ref.path, root, rootReal, targets);
         for (const diagnostic of judge(ref, target, paragraphFor(ref.pos, paragraphs), tolerance)) {

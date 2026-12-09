@@ -127,6 +127,9 @@ export const INVALIDATION_PLAN_VERSION = 1;
 /** The Explicit Build Stage Boundaries report: each stage's declared inputs and outputs, its status, and the codes it reported. */
 export const BUILD_STAGE_VERSION = 1;
 
+/** The Real-Profile Optimization report and corpus: where one build spent its wall time and the ceilings a later build is compared against. */
+export const BUILD_PROFILE_VERSION = 1;
+
 /** The Dependency and Package Footprint report and budget: what `npm audit` and `npm pack --dry-run` report and the limits it is checked against. */
 export const DEPENDENCY_FOOTPRINT_VERSION = 1;
 

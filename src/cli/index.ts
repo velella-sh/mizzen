@@ -1,5 +1,5 @@
 /** `mizzen build`, `mizzen check`, `mizzen dev`, `mizzen doctor`, `mizzen edit apply`, `mizzen edit verify`, `mizzen export`, `mizzen pack`, `mizzen readiness`, `mizzen verify`, and `mizzen watch`: build a site, report diagnostics, serve it while developing, preflight a site, apply or verify an agent patch, write an offline export, print a context pack, score a build for agents, check a build, or rebuild on change. */
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { availableParallelism, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,7 +9,9 @@ import { version } from "../index.ts";
 import { build } from "../pipeline/build.ts";
 import { INVALIDATION_PLAN_PATH, serializeInvalidationPlan } from "../pipeline/invalidation.ts";
 import { BUILD_STAGES_PATH, serializeBuildStageReport } from "../pipeline/stages.ts";
+import { BUILD_PROFILE_PATH, profileCorpusDiagnostics, serializeBuildProfileReport } from "../pipeline/profile.ts";
 import { CONTENT_MANIFEST_PATH, serializeContentManifest } from "../pipeline/contents.ts";
+import type { Diagnostic } from "../contracts/index.ts";
 import { formatJson, formatSarif, formatText } from "../pipeline/diagnostics.ts";
 import { DEFAULT_DEV_HOST, DEFAULT_DEV_OUT, DEFAULT_DEV_PORT, dev } from "./dev.ts";
 import { doctor } from "./doctor.ts";
@@ -156,6 +158,7 @@ type BuildOpts = {
   readonly baseline?: string;
   readonly commit?: string;
   readonly diagnose?: boolean;
+  readonly profileCorpus?: string;
   readonly audience?: readonly string[];
 };
 
@@ -1710,6 +1713,7 @@ export function parseArgs(args: readonly string[]): Parsed {
   let asOf: string | undefined;
   let report = false;
   let diagnose = false;
+  let profileCorpus: string | undefined;
   let basePath: string | undefined;
   let previewCanonical: string | undefined;
   let baseline: string | undefined;
@@ -1813,6 +1817,9 @@ export function parseArgs(args: readonly string[]): Parsed {
       } else if (arg === "--diagnose") {
         if (command !== "build") return { error: "--diagnose is only valid for build" };
         diagnose = true;
+      } else if (arg === "--profile-corpus") {
+        if (command !== "build") return { error: "--profile-corpus is only valid for build" };
+        profileCorpus = value();
       } else if (arg === "--update-blocks") {
         if (command !== "build") return { error: "--update-blocks is only valid for build" };
         updateBlocks = true;
@@ -1907,6 +1914,9 @@ export function parseArgs(args: readonly string[]): Parsed {
   if (baseline !== undefined && previewCanonical === undefined) {
     return { error: "--baseline is only valid with --preview-canonical" };
   }
+  if (profileCorpus !== undefined && !diagnose) {
+    return { error: "--profile-corpus needs --diagnose, because the profile it compares is the one --diagnose writes" };
+  }
   if (command === "export") {
     return {
       options: {
@@ -1933,6 +1943,7 @@ export function parseArgs(args: readonly string[]): Parsed {
         ...(updateUrls ? { updateUrls: true } : {}),
         ...(report ? { report: true } : {}),
         ...(diagnose ? { diagnose: true } : {}),
+        ...(profileCorpus === undefined ? {} : { profileCorpus }),
         ...(updateBlocks ? { updateBlocks: true } : {}),
         ...(asOf === undefined ? {} : { asOf }),
         ...(basePath === undefined ? {} : { basePath }),
@@ -2997,6 +3008,7 @@ export async function main(args: readonly string[], io: Io = {}): Promise<number
         ...(options.audience === undefined ? {} : { audience: options.audience }),
       });
       if (result.report !== undefined) write(result.report);
+      const comparison: Diagnostic[] = [];
       if (options.diagnose === true) {
         const report = await buildReportOf({
           root,
@@ -3016,9 +3028,16 @@ export async function main(args: readonly string[], io: Io = {}): Promise<number
         }
         await mkdir(join(root, ".mizzen"), { recursive: true });
         await writeFile(join(root, CONTENT_MANIFEST_PATH), serializeContentManifest(result.contents));
+        if (result.profile !== undefined) {
+          await writeFile(join(root, BUILD_PROFILE_PATH), serializeBuildProfileReport(result.profile));
+          if (options.profileCorpus !== undefined) {
+            comparison.push(...profileCorpusDiagnostics(result.profile, options.profileCorpus, await readFile(resolve(options.profileCorpus), "utf8")));
+          }
+        }
       }
-      if (result.diagnostics.length > 0) printDiagnostics(result.diagnostics, "text", log);
-      return result.diagnostics.some((d) => d.severity === "error") ? 1 : 0;
+      const findings = [...result.diagnostics, ...comparison];
+      if (findings.length > 0) printDiagnostics(findings, "text", log);
+      return findings.some((d) => d.severity === "error") ? 1 : 0;
     } catch (err) {
       error(`${NAME}: ${err instanceof Error ? err.message : String(err)}`);
       return 2;
