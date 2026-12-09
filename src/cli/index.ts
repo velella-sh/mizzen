@@ -48,14 +48,7 @@ import { runInputs } from "./inputs.ts";
 import { runTool } from "./tool.ts";
 import { runWorkflow } from "./workflow.ts";
 import { staleDiagnostics } from "../stale/diagnostics.ts";
-import { docsTruthDiagnostics } from "../docs-truth/check.ts";
-import { docsAcceptanceDiagnostics } from "../docs-acceptance/diagnostics.ts";
-import {
-  DOCS_ACCEPTANCE_MANIFEST,
-  DOCS_ACCEPTANCE_REPORT_PATH,
-  readDocsAcceptanceManifest,
-  readDocsAcceptanceReport,
-} from "../docs-acceptance/manifest.ts";
+import { docsSiteDiagnostics } from "../docs-acceptance/site.ts";
 import { buildModel } from "../model/build.ts";
 import { urlsReport } from "./urls.ts";
 import { apiCheck } from "./api.ts";
@@ -2994,26 +2987,7 @@ export async function main(args: readonly string[], io: Io = {}): Promise<number
       ...(options.workers === undefined ? {} : { workers: options.workers }),
       ...(asOf === undefined ? {} : { asOf }),
     });
-    const acceptance = readDocsAcceptanceManifest(root);
-    const acceptanceReport = readDocsAcceptanceReport(root);
-    const diagnostics = [
-      ...result.diagnostics,
-      ...(await staleDiagnostics(root)),
-      ...(await docsTruthDiagnostics(root)),
-      ...(await docsAcceptanceDiagnostics(root, acceptance.manifest, acceptanceReport.report)),
-      ...acceptance.problems.map((problem) => ({
-        id: problem.code,
-        severity: "error" as const,
-        message: problem.message,
-        pos: { file: DOCS_ACCEPTANCE_MANIFEST, line: 1, column: 1, endLine: 1, endColumn: 1 },
-      })),
-      ...acceptanceReport.problems.map((problem) => ({
-        id: problem.code,
-        severity: "error" as const,
-        message: problem.message,
-        pos: { file: DOCS_ACCEPTANCE_REPORT_PATH, line: 1, column: 1, endLine: 1, endColumn: 1 },
-      })),
-    ];
+    const diagnostics = [...result.diagnostics, ...(await staleDiagnostics(root)), ...(await docsSiteDiagnostics(root))];
     printDiagnostics(diagnostics, options.format, log);
     if (options.agents) {
       const report = readinessReport(await scanBuild(out));
