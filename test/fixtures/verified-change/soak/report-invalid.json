@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "digest": "not-a-digest",
+  "extra": true,
+  "scenarios": [
+    { "id": "cosmic-rays", "status": "maybe", "cycles": 0, "digest": "nope", "surprise": true, "pos": { "file": "", "line": 0, "column": 1, "endLine": 1, "endColumn": 1 } },
+    { "id": "repeated-builds", "status": "failed", "cycles": 1, "leaks": [{ "kind": "ghost", "count": 0 }] },
+    { "id": "watch-session", "status": "skipped" },
+    { "id": "concurrent-gateway", "status": "passed", "cycles": 1 }
+  ]
+}

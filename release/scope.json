@@ -3741,6 +3741,34 @@
       "epic": 2160,
       "issue": 2178,
       "release": "0.2.12"
+    },
+    {
+      "id": "soak-reliability-1",
+      "title": "Long-Running Reliability: public contract and fixtures",
+      "status": "shipped",
+      "test": "test/soak-spec.test.ts",
+      "epic": 2159,
+      "issue": 2173,
+      "release": "0.2.12"
+    },
+    {
+      "id": "soak-reliability-2",
+      "title": "Long-Running Reliability: repeated builds, watch sessions, concurrent gateway calls, and crash recovery leak nothing",
+      "status": "shipped",
+      "test": "test/soak-diagnose.test.ts",
+      "epic": 2159,
+      "issue": 2174,
+      "release": "0.2.12"
+    },
+    {
+      "id": "soak-reliability-3",
+      "title": "Long-Running Reliability verified from the installed package",
+      "status": "shipped",
+      "case": "acc-0212-soak-reliability",
+      "test": "test/verified-change/soak-reliability.test.ts",
+      "epic": 2159,
+      "issue": 2175,
+      "release": "0.2.12"
     }
   ]
 }

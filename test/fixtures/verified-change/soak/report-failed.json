@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "digest": "3333333333333333333333333333333333333333333333333333333333333333",
+  "scenarios": [
+    {
+      "id": "repeated-builds",
+      "status": "failed",
+      "cycles": 3,
+      "leaks": [{ "kind": "staging", "count": 2 }],
+      "pos": { "file": ".", "line": 1, "column": 1, "endLine": 1, "endColumn": 1 }
+    },
+    {
+      "id": "watch-session",
+      "status": "passed",
+      "cycles": 3,
+      "digest": "3333333333333333333333333333333333333333333333333333333333333333",
+      "files": 95
+    },
+    {
+      "id": "concurrent-gateway",
+      "status": "failed",
+      "cycles": 24,
+      "leaks": [
+        { "kind": "resource", "count": 1 },
+        { "kind": "lock", "count": 1 }
+      ],
+      "pos": { "file": ".mizzen/mcp/runtime", "line": 1, "column": 1, "endLine": 1, "endColumn": 1 }
+    },
+    {
+      "id": "crash-recovery",
+      "status": "passed",
+      "cycles": 3,
+      "digest": "3333333333333333333333333333333333333333333333333333333333333333",
+      "files": 95
+    }
+  ]
+}

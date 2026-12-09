@@ -1,0 +1,228 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Mizzen soak report",
+  "description": "`.mizzen/soak.json`: the versioned `SoakReport` that `mizzen soak` writes. It names the reference output's digest and the outcome of every long-running situation — repeated builds, a long-running watch session, concurrent gateway calls, and crash recovery. Every scenario either reproduces the reference bytes exactly and leaks no state, process, or memory, or names the leak it found; a scenario whose status is `failed` is a run that left something behind.",
+  "type": "object",
+  "required": [
+    "version",
+    "digest",
+    "scenarios"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "description": "The report format. Only 1 exists; Mizzen 0.2.12 reads it."
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "SHA-256 of the reference output: `path\\0sha256` of every file, sorted by path, hashed once more."
+    },
+    "scenarios": {
+      "type": "array",
+      "description": "Every long-running situation, one per scenario id, in canonical order.",
+      "items": {
+        "$ref": "#/$defs/scenario"
+      }
+    }
+  },
+  "$defs": {
+    "scenarioId": {
+      "enum": [
+        "repeated-builds",
+        "watch-session",
+        "concurrent-gateway",
+        "crash-recovery"
+      ],
+      "description": "One of the four long-running situations a soak exercises, in the order a report lists them."
+    },
+    "leakKind": {
+      "enum": [
+        "staging",
+        "temporary",
+        "lock",
+        "resource"
+      ],
+      "description": "What a scenario left behind: a build staging folder, a cache temporary or backup folder, a cache lock, or an open resource."
+    },
+    "pos": {
+      "type": "object",
+      "description": "Where a failed scenario points: one output or state file, 1-based, with the end not before the start.",
+      "required": [
+        "file",
+        "line",
+        "column",
+        "endLine",
+        "endColumn"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The output or state file, relative to the site root."
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "column": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "endLine": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "endColumn": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "leak": {
+      "type": "object",
+      "description": "One kind of leak and how many of it were found after the scenario stopped.",
+      "required": [
+        "kind",
+        "count"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/leakKind"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "How many of this kind were found; always at least 1."
+        }
+      }
+    },
+    "scenario": {
+      "type": "object",
+      "description": "One long-running situation and what it produced: the reference bytes and no leak, the leaks it found, or a situation the platform cannot run.",
+      "required": [
+        "id",
+        "status",
+        "cycles"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/scenarioId"
+        },
+        "status": {
+          "enum": [
+            "passed",
+            "failed",
+            "skipped"
+          ],
+          "description": "`passed` when the reference bytes came back and nothing leaked, `skipped` when the platform cannot run it, `failed` otherwise."
+        },
+        "cycles": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "How many times the scenario repeated its operation: builds, rebuilds, calls, or recovery attempts."
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "SHA-256 of the output the scenario left; required when status is `passed`."
+        },
+        "files": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "How many output files the scenario verified; present only when status is `passed`."
+        },
+        "leaks": {
+          "type": "array",
+          "description": "What the scenario left behind; required non-empty when status is `failed`.",
+          "items": {
+            "$ref": "#/$defs/leak"
+          }
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Why the platform cannot run the scenario; required when status is `skipped`."
+        },
+        "pos": {
+          "$ref": "#/$defs/pos",
+          "description": "Where the state a `failed` scenario found sits."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "passed"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "digest": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            },
+            "required": [
+              "digest"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "failed"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "pos": {
+                "$ref": "#/$defs/pos"
+              }
+            },
+            "required": [
+              "pos"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "skipped"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "note": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "note"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

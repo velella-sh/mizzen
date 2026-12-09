@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "scenarios": [
+    "repeated-builds",
+    "watch-session",
+    "concurrent-gateway",
+    "crash-recovery"
+  ],
+  "leaks": [
+    "staging",
+    "temporary",
+    "lock",
+    "resource"
+  ],
+  "cases": [
+    {
+      "id": "ok",
+      "input": "report-ok.json",
+      "report": true,
+      "passes": true,
+      "statuses": ["passed", "passed", "passed", "passed"],
+      "codes": [],
+      "paths": []
+    },
+    {
+      "id": "skipped",
+      "input": "report-skipped.json",
+      "report": true,
+      "passes": true,
+      "statuses": ["passed", "skipped", "passed", "passed"],
+      "codes": [],
+      "paths": []
+    },
+    {
+      "id": "failed",
+      "input": "report-failed.json",
+      "report": true,
+      "passes": false,
+      "statuses": ["failed", "passed", "failed", "passed"],
+      "codes": [],
+      "paths": []
+    },
+    {
+      "id": "invalid",
+      "input": "report-invalid.json",
+      "report": false,
+      "codes": [
+        "soak.digest",
+        "soak.unknown-key",
+        "soak.scenario",
+        "soak.scenario",
+        "soak.scenario",
+        "soak.scenario",
+        "soak.pos",
+        "soak.scenario",
+        "soak.scenario",
+        "soak.scenario",
+        "soak.scenario",
+        "soak.scenario",
+        "soak.scenario",
+        "soak.scenario",
+        "soak.version"
+      ],
+      "paths": [
+        "/digest",
+        "/extra",
+        "/scenarios/0",
+        "/scenarios/0/cycles",
+        "/scenarios/0/digest",
+        "/scenarios/0/id",
+        "/scenarios/0/pos",
+        "/scenarios/0/status",
+        "/scenarios/1/leaks/0/count",
+        "/scenarios/1/leaks/0/kind",
+        "/scenarios/1/pos",
+        "/scenarios/2/cycles",
+        "/scenarios/2/note",
+        "/scenarios/3/digest",
+        "/version"
+      ]
+    }
+  ]
+}

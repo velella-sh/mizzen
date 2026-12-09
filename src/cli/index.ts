@@ -2,6 +2,7 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { availableParallelism, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { loadConfig } from "../config/load.ts";
 import { readAsOfFlag, todayOf } from "../dates/as-of.ts";
 import { version } from "../index.ts";
@@ -77,6 +78,7 @@ import { traceEditApply, traceVerification } from "../trace/instrument.ts";
 import { runEval } from "./eval.ts";
 import { runAgent } from "../agent-cli/index.ts";
 import { readinessCommand, type ReadinessCommandOptions } from "./readiness.ts";
+import { soakCommand, parseSoakArgs, type SoakArgs } from "./soak.ts";
 import { formatReadiness, formatReadinessJson, readinessReport } from "../readiness/report.ts";
 import { scanBuild } from "../readiness/scan.ts";
 import { RUBRIC } from "../readiness/rubric.ts";
@@ -111,6 +113,9 @@ function editFormat(raw: string): EditFormat | undefined {
 const DEFAULT_LAYOUT = "doc";
 
 export { resolveThemeRoot, siblingThemeRoot } from "./theme-root.ts";
+/** Folder of the MCP tool modules the gateway soak scenario serves. */
+const GATEWAY_TOOLS = fileURLToPath(new URL("../mcp/tools/", import.meta.url));
+
 
 export const usage = renderUsage();
 export type Io = {
@@ -365,6 +370,8 @@ type StaleOpts = {
   readonly args: readonly string[];
 };
 
+type SoakOpts = { readonly command: "soak" } & SoakArgs;
+
 type ReferencesOpts = {
   readonly command: "references";
   readonly args: readonly string[];
@@ -590,6 +597,7 @@ type Parsed =
         | GraphOpts
         | KnowledgeOpts
         | StaleOpts
+        | SoakOpts
         | TraceOpts
         | EvalOpts
         | AgentOpts
@@ -1526,6 +1534,16 @@ function parseReadiness(args: readonly string[]): Parsed {
   };
 }
 
+/** Parses `soak` arguments through the command's own reader; an empty error is the help request. */
+function parseSoak(args: readonly string[]): Parsed {
+  const parsed = parseSoakArgs(args, (raw) => {
+    const read = readAsOfFlag(raw, () => "0001-01-01");
+    return read.ok ? raw : { error: `--as-of ${read.message}` };
+  });
+  if ("error" in parsed) return parsed.error === "" ? { help: true } : { error: parsed.error };
+  return { options: { command: "soak", ...parsed.values } };
+}
+
 /** Parses `argv` after the process name. */
 export function parseArgs(args: readonly string[]): Parsed {
   const [command, ...rest] = args;
@@ -1664,6 +1682,7 @@ export function parseArgs(args: readonly string[]): Parsed {
   if (command === "reproduce") return parseReproduce(rest);
   if (command === "compare") return parseCompare(rest);
   if (command === "readiness") return parseReadiness(rest);
+  if (command === "soak") return parseSoak(rest);
   if (command === "api") return parseApi(rest);
   if (command === "mcp") return parseMcp(rest);
   // Every other registered command is dispatched above; a command missing from the registry is unknown here.
@@ -2047,7 +2066,7 @@ export async function main(args: readonly string[], io: Io = {}): Promise<number
 
   // `--as-of today` is the only place the clock is read: once, here, printed, and passed on as a plain date.
   let asOf: string | undefined;
-  if ((options.command === "build" || options.command === "check" || options.command === "watch" || options.command === "export" || options.command === "data-quality") && options.asOf !== undefined) {
+  if ((options.command === "build" || options.command === "check" || options.command === "watch" || options.command === "export" || options.command === "data-quality" || options.command === "soak") && options.asOf !== undefined) {
     const read = readAsOfFlag(options.asOf, () => todayOf((io.now ?? (() => new Date()))()));
     if (!read.ok) {
       error(`${NAME}: --as-of ${read.message}`);
@@ -2059,6 +2078,36 @@ export async function main(args: readonly string[], io: Io = {}): Promise<number
 
   if (options.command === "readiness") {
     return await readinessCommand(options, { log, error });
+  }
+
+  if (options.command === "soak") {
+    const root = resolve(options.root);
+    // A default --out stays inside the site (and hidden, so discovery skips it); an explicit one is from the cwd.
+    const out = options.out === undefined ? join(root, ".mizzen", "soak") : resolve(options.out);
+    const themeRoot = await resolveThemeRoot(root, options.theme);
+    if (themeRoot === undefined) {
+      error(`${NAME}: no theme found; set theme.name in the config or pass --theme`);
+      return 2;
+    }
+    try {
+      const result = await soakCommand({
+        root,
+        out,
+        themeRoot,
+        gatewayTools: GATEWAY_TOOLS,
+        format: options.format,
+        defaultLayout: DEFAULT_LAYOUT,
+        ...(asOf === undefined ? {} : { asOf }),
+        ...(options.cycles === undefined ? {} : { cycles: options.cycles }),
+        ...(options.concurrency === undefined ? {} : { concurrency: options.concurrency }),
+      });
+      for (const problem of result.problems) error(`${NAME}: ${problem}`);
+      if (result.output !== "") write(result.output);
+      return result.code;
+    } catch (err) {
+      error(`${NAME}: ${err instanceof Error ? err.message : String(err)}`);
+      return 2;
+    }
   }
 
   if (options.command === "mcp") {

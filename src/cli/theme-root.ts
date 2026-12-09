@@ -1,9 +1,7 @@
 /**
- * Finding the theme a build should render with: `--theme`, then `theme.name` in the site config (a path or a package),
- * then the `lateen` checkout beside this package in a development tree.
- *
- * It lives apart from the parser so `src/cli/index.ts` stays the dispatcher and the theme lookup is one module a build,
- * a preview, or an author command can read on its own.
+ * Resolving a site's theme root: `--theme`, then `theme.name` in the config (a path or a package), then a `lateen`
+ * checkout beside this package when one is there. Split out of `index.ts` so the dispatcher stays inside its line
+ * budget and the rule has one home a test can reach.
  */
 import { access } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -11,7 +9,21 @@ import { dirname, isAbsolute, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadConfig } from "../config/load.ts";
 
-/** True when `path` exists and is readable. */
+/**
+ * The `lateen` checkout beside a source tree, used when a site configures no theme while developing this repository.
+ * A packed CLI must not inherit it: from `dist/` the same relative path lands in `node_modules/@velella/lateen`, which
+ * would make the engine depend on a theme it does not ship. So a fallback that resolves inside any `node_modules` tree
+ * is refused, while the checkout beside a developer's source tree still works.
+ */
+export function siblingThemeRoot(moduleUrl: string): string | undefined {
+  const path = fileURLToPath(new URL("../../../lateen", moduleUrl));
+  return path.split(sep).includes("node_modules") ? undefined : path;
+}
+
+/** Folder of a `lateen` checkout beside this package, or `undefined` in a packed install. */
+const SIBLING_THEME = siblingThemeRoot(import.meta.url);
+
+/** True when `path` exists. */
 async function exists(path: string): Promise<boolean> {
   try {
     await access(path);
@@ -35,20 +47,6 @@ function resolvePackage(name: string, from: string): string | undefined {
     }
   }
 }
-
-/**
- * The `lateen` checkout beside a source tree, used when a site configures no theme while developing this repository.
- * A packed CLI must not inherit it: from `dist/` the same relative path lands in `node_modules/@velella/lateen`, which
- * would make the engine depend on a theme it does not ship. So a fallback that resolves inside any `node_modules` tree
- * is refused, while the checkout beside a developer's source tree still works.
- */
-export function siblingThemeRoot(moduleUrl: string): string | undefined {
-  const path = fileURLToPath(new URL("../../../lateen", moduleUrl));
-  return path.split(sep).includes("node_modules") ? undefined : path;
-}
-
-/** Folder of a `lateen` checkout beside this package, or `undefined` in a packed install. */
-const SIBLING_THEME = siblingThemeRoot(import.meta.url);
 
 /**
  * Picks the theme root: `--theme`, then `theme.name` in the site config (path or package),

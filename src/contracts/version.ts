@@ -181,3 +181,6 @@ export const DOCS_ACCEPTANCE_VERSION = 1;
 
 /** The API Stability and Deprecation snapshot: the exports one release publishes and its compatibility with a baseline. */
 export const API_SNAPSHOT_VERSION = 1;
+
+/** The Long-Running Reliability soak report: the reference output's digest and the outcome of every repeated build, watch session, concurrent gateway call, and crash recovery. */
+export const SOAK_REPORT_VERSION = 1;

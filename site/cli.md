@@ -94,6 +94,7 @@ Commands:
   references check <file|-> [dir]
                             Resolve a JSON array of stored block references: resolved, removed, or unknown
   reproduce <report> [dir]  Preflight a recorded build, rebuild it, and compare the reports (--check: preflight only, --cache-proof: prove the cache)
+  soak [dir]                Repeat builds, a watch session, concurrent gateway calls, and a crash recovery; report leaks (--cycles, --concurrency)
   stale [dir]               List pages whose covered files changed since review (--json, --fail, --changed <files…>, --git-diff <base>)
   stale mark <page…>        Record a page's covered files as reviewed (--all for every page)
   trace show <trace.json>   Print a recorded agent trace: task, snapshot, stages, and evidence
@@ -137,6 +138,8 @@ Options:
   --workers <n|auto>   Render pages in n worker threads; auto is the CPU count minus one (default: 1)
   --check              For data fetch: compare with mizzen.lock.json without writing; for data transform-diff: exit 1 on a change, 2 on a failure; for reproduce: preflight only
   --cache-proof        For reproduce: build the site and prove its cache output under every hazard; writes .mizzen/cache-proof.json
+  --cycles <n>         For soak: how many times each scenario repeats its operation (default: 3)
+  --concurrency <n>    For soak: how many gateway calls run at once (default: 8)
   --allow-dirty        For data snapshot: record the last commit although the file has uncommitted changes
   --json               For data quality: print the findings and scopes as JSON; for data refresh: print the report; for data explain: print the versioned lineage report; for inputs inspect: print the report as JSON; for author: print the task list, validation, preview, verification, proposal, or write result
   --field <path>       For data explain: the field to trace, such as title or author.name
@@ -275,6 +278,7 @@ From a site that installed the package, run it as `mizzen` (or `npx mizzen`). Fr
 | `mizzen network sitemap [dir]` | Writes the organization's sitemap index; `--url <origin>` names the host and `--out <dir>` the folder. |
 | `mizzen stale [dir]` | Lists pages whose covered files changed since they were reviewed. `--json`, `--fail` (exit `1` when any page is stale), `--changed <files…>`, and `--git-diff <base>` choose what counts as changed. |
 | `mizzen stale mark <page…>` | Records a page's covered files as reviewed; `--all` marks every page. |
+| `mizzen soak [dir]` | Repeats a build, drives one long-running watch session, runs concurrent gateway calls, and recovers from a planted crash. Writes `.mizzen/soak.json` (the versioned `SoakReport`) and exits `1` when any scenario left state, a process, or a resource behind. `--cycles <n>` sets how often each scenario repeats; `--concurrency <n>` sets how many gateway calls run at once; `--format json` prints the report file. See [Long-running reliability](https://github.com/velella-sh/mizzen/blob/main/docs/soak.md). |
 | `mizzen trace show <trace.json>` | Prints a recorded trace's task, snapshot, stages, statuses, and evidence references; `--json` prints the summary. |
 | `mizzen trace search <trace.json>` | Filters events by `--stage`, `--file`, `--task`, and `--status`; `--json` prints the events. |
 | `mizzen trace replay <trace.json>` | Checks the recorded order, input hashes, and results against an optional `--snapshot` and `--expect` trace. `--chain <chain.json>` also verifies a change-to-publish receipt chain against the trace and reports a missing phase, a check, or a publish path that disagrees. Writes and calls nothing. |

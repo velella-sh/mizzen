@@ -37,6 +37,7 @@ import { acceptRealWorldCorpus } from "./real-world-corpus.ts";
 import { acceptReceiptChain } from "./receipt-chain.ts";
 import { acceptIndependentConformance } from "./independent-conformance.ts";
 import { acceptProductionProof } from "./production-proof.ts";
+import { acceptSoakReliability } from "./soak-reliability.ts";
 
 /** Runs one CLI command and returns its exit status and output. */
 export interface RunResult {
@@ -2308,6 +2309,7 @@ export const CASES: readonly AcceptanceCase[] = [
   { id: "acc-0211-runtime-matrix", title: "Record the Node and OS compatibility matrix twice from the installed package and compare a run against it", run: acceptRuntimeMatrix },
   { id: "acc-0211-artifact-store", title: "Reuse unchanged artifacts between builds from the installed package", run: acceptArtifactStore },
   { id: "acc-0211-cache-proof", title: "Prove the whole-build cache restores the reference bytes under every hazard from the installed package", run: acceptCacheProof },
+  { id: "acc-0212-soak-reliability", title: "Repeat builds, a watch session, concurrent gateway calls, and a crash recovery from the installed package and leak nothing", run: acceptSoakReliability },
   { id: "acc-0211-data-iterators", title: "Report each collection's lazy processing and prove an aggregate keeps one accumulator per group from the installed package", run: acceptDataIterators },
   { id: "acc-0212-migration-assurance", title: "Prove an upgrade and a site migration are lossless through mizzen diff and mizzen import from the installed package", run: acceptMigrationAssurance },
   { id: "acc-0210-adoption-recipes", title: "Set up a basic site, a data-driven site, and a verified change from the installed package", run: acceptAdoptionRecipes },
