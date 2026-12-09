@@ -127,22 +127,26 @@ async function measure(
 ): Promise<SessionBenchmarkReport> {
   // Startup: open the site `runs` times. The first open's output is the digest the acceptance compares.
   let digest = "";
-  const startupBefore = { fingerprints: 0, rebuilds: 0 };
-  const startupAfter = { fingerprints: 0, rebuilds: 0 };
+  let startupFingerprints = 0;
+  let startupRebuilds = 0;
   const startupTimes: number[] = [];
   for (let index = 0; index < runs; index++) {
     const started = performance.now();
     const state = await SiteState.open(site);
     startupTimes.push(performance.now() - started);
-    if (index === 0) {
-      digest = (await outputDigest(state.out)).digest;
-      const stats = state.stats;
-      startupAfter.fingerprints = stats.fingerprints;
-      startupAfter.rebuilds = stats.rebuilds;
-    }
+    const stats = state.stats;
+    startupFingerprints += stats.fingerprints;
+    startupRebuilds += stats.rebuilds;
+    if (index === 0) digest = (await outputDigest(state.out)).digest;
     await state.close();
   }
-  const startup = measurement("startup", startupTimes.reduce((sum, ms) => sum + ms, 0), runs, startupBefore, startupAfter);
+  const startup = measurement(
+    "startup",
+    startupTimes.reduce((sum, ms) => sum + ms, 0),
+    runs,
+    { fingerprints: 0, rebuilds: 0 },
+    { fingerprints: startupFingerprints, rebuilds: startupRebuilds },
+  );
 
   // Snapshot: add one page, force one rebuild, `runs` times. One walk and one build per cycle.
   const snap = await SiteState.open(site);
