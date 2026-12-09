@@ -48,7 +48,7 @@ import { runInputs } from "./inputs.ts";
 import { runTool } from "./tool.ts";
 import { runWorkflow } from "./workflow.ts";
 import { staleDiagnostics } from "../stale/diagnostics.ts";
-import { docsTruthDiagnostics } from "../docs-truth/check.ts";
+import { docsSiteDiagnostics } from "../docs-acceptance/site.ts";
 import { buildModel } from "../model/build.ts";
 import { urlsReport } from "./urls.ts";
 import { apiCheck } from "./api.ts";
@@ -2987,7 +2987,7 @@ export async function main(args: readonly string[], io: Io = {}): Promise<number
       ...(options.workers === undefined ? {} : { workers: options.workers }),
       ...(asOf === undefined ? {} : { asOf }),
     });
-    const diagnostics = [...result.diagnostics, ...(await staleDiagnostics(root)), ...(await docsTruthDiagnostics(root))];
+    const diagnostics = [...result.diagnostics, ...(await staleDiagnostics(root)), ...(await docsSiteDiagnostics(root))];
     printDiagnostics(diagnostics, options.format, log);
     if (options.agents) {
       const report = readinessReport(await scanBuild(out));

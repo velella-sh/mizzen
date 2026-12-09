@@ -1,11 +1,11 @@
 # Copy to .github/workflows/docs-command-check.yml.
 #
-# Runs the repository tests that prove the commands in the docs, then builds the site with
-# `examples: { failOnFailure: true }`, so a command that no longer works is an error at its fence and
-# `mizzen check` exits 1. Without that key a failed example is only a warning.
+# Runs the documentation acceptance: `docs-acceptance.json` names each guide fence and the repository test that proves
+# its command, `node scripts/docs-acceptance.ts` runs those tests and writes `.mizzen/docs-acceptance.json`, and then
+# `mizzen check site` fails on any block whose test failed, at the block's own line. See docs/docs-acceptance.md.
 #
-# Replace the test path with the tests that prove your guide's commands, and SITE with your site folder. The command
-# and its test are defined by the guide's consumer; this sample uses this repository's own acceptance test and site.
+# Replace the checks in docs-acceptance.json with the fences and tests that prove your own guide, and SITE with your
+# site folder. This sample uses this repository's own site and acceptance scripts.
 name: docs-command-check
 
 on:
@@ -34,7 +34,7 @@ jobs:
         with:
           node-version: 24
       - run: npm ci
-      - name: Run the tests that prove the documented commands
-        run: node --test test/docs-command-check/acceptance.test.ts
-      - name: Fail on a broken example
+      - name: Run the acceptance and write its report
+        run: node scripts/docs-acceptance.ts --root "$SITE"
+      - name: Fail on a broken block
         run: npx mizzen check "$SITE"
