@@ -7,6 +7,8 @@
  * differ between runs, which is why the corpus holds ceilings rather than byte-identical numbers. A comparison names
  * the corpus value it broke, at that value's own line and column, so a regression is actionable instead of a shrug.
  */
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { BUILD_STAGE_ORDER } from "./stages.ts";
 import type {
   BuildProfileBottleneck,
@@ -454,4 +456,18 @@ export function profileCorpusDiagnostics(profile: BuildProfileReport, file: stri
     message: `${problem.path === "" ? "/" : problem.path}: ${problem.message}`,
     ...(problem.pos === undefined ? {} : { pos: problem.pos }),
   }));
+}
+
+/**
+ * Writes one build's profile and, when a corpus is named, returns the comparison's diagnostics.
+ *
+ * `mizzen build --diagnose` calls this once: the profile goes to `.mizzen/build-profile.json` beside the site, and a
+ * named corpus is read and compared in the same place, so the build's own findings and the corpus's are printed
+ * together. An ordinary build carries no profile, so it writes nothing.
+ */
+export async function recordProfile(root: string, profile: BuildProfileReport | undefined, corpusPath?: string): Promise<Diagnostic[]> {
+  if (profile === undefined) return [];
+  await writeFile(join(root, BUILD_PROFILE_PATH), serializeBuildProfileReport(profile));
+  if (corpusPath === undefined) return [];
+  return profileCorpusDiagnostics(profile, corpusPath, await readFile(corpusPath, "utf8"));
 }

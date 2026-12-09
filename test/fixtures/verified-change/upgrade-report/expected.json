@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "scopes": ["package", "config", "content", "theme", "outputs", "contracts"],
+  "cases": [
+    {
+      "id": "current",
+      "input": "report-current.json",
+      "status": "current",
+      "required": [],
+      "diagnostics": []
+    },
+    {
+      "id": "behind",
+      "input": "report-behind.json",
+      "status": "upgrade",
+      "required": ["package"],
+      "diagnostics": ["upgrade.package-behind"]
+    }
+  ],
+  "invalid": {
+    "input": "invalid.json",
+    "codes": [
+      "upgrade-report.code",
+      "upgrade-report.type",
+      "upgrade-report.type",
+      "upgrade-report.severity",
+      "upgrade-report.unknown-key",
+      "upgrade-report.source",
+      "upgrade-report.version",
+      "upgrade-report.status",
+      "upgrade-report.code",
+      "upgrade-report.type",
+      "upgrade-report.scope",
+      "upgrade-report.status",
+      "upgrade-report.unknown-key",
+      "upgrade-report.version",
+      "upgrade-report.version"
+    ],
+    "paths": [
+      "/diagnostics/0/code",
+      "/diagnostics/0/help",
+      "/diagnostics/0/message",
+      "/diagnostics/0/severity",
+      "/from",
+      "/from/source",
+      "/from/version",
+      "/status",
+      "/steps/0/code",
+      "/steps/0/detail",
+      "/steps/0/scope",
+      "/steps/0/status",
+      "/surprise",
+      "/to/version",
+      "/version"
+    ]
+  }
+}

@@ -1,5 +1,5 @@
 /** `mizzen build`, `mizzen check`, `mizzen dev`, `mizzen doctor`, `mizzen edit apply`, `mizzen edit verify`, `mizzen export`, `mizzen pack`, `mizzen readiness`, `mizzen verify`, and `mizzen watch`: build a site, report diagnostics, serve it while developing, preflight a site, apply or verify an agent patch, write an offline export, print a context pack, score a build for agents, check a build, or rebuild on change. */
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { availableParallelism, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,12 +9,12 @@ import { version } from "../index.ts";
 import { build } from "../pipeline/build.ts";
 import { INVALIDATION_PLAN_PATH, serializeInvalidationPlan } from "../pipeline/invalidation.ts";
 import { BUILD_STAGES_PATH, serializeBuildStageReport } from "../pipeline/stages.ts";
-import { BUILD_PROFILE_PATH, profileCorpusDiagnostics, serializeBuildProfileReport } from "../pipeline/profile.ts";
+import { recordProfile } from "../pipeline/profile.ts";
 import { CONTENT_MANIFEST_PATH, serializeContentManifest } from "../pipeline/contents.ts";
 import type { Diagnostic } from "../contracts/index.ts";
-import { formatJson, formatSarif, formatText } from "../pipeline/diagnostics.ts";
+import { diagnosticsReport, formatJson, formatSarif, formatText } from "../pipeline/diagnostics.ts";
 import { DEFAULT_DEV_HOST, DEFAULT_DEV_OUT, DEFAULT_DEV_PORT, dev } from "./dev.ts";
-import { doctor } from "./doctor.ts";
+import { doctorReport } from "./doctor.ts";
 import { dataExplain, dataExtract, dataFetch, dataSnapshot, dataTransform } from "./data.ts";
 import { diffRuleVersions } from "../data/rule-diff.ts";
 import { dataRefresh } from "./refresh.ts";
@@ -2849,17 +2849,23 @@ export async function main(args: readonly string[], io: Io = {}): Promise<number
   if (options.command === "doctor") {
     try {
       const themeRoot = await resolveThemeRoot(root, options.theme);
-      const diagnostics = [
-        ...(await doctor({
-          root,
-          defaultLayout: DEFAULT_LAYOUT,
-          today: new Date().toISOString().slice(0, 10),
-          ...(options.out === undefined ? {} : { out: options.out }),
-          ...(themeRoot === undefined ? {} : { themeRoot }),
-        })),
-        ...(await staleDiagnostics(root)),
-      ];
-      printDiagnostics(diagnostics, options.format, log);
+      const report = await doctorReport({
+        root,
+        defaultLayout: DEFAULT_LAYOUT,
+        today: new Date().toISOString().slice(0, 10),
+        ...(options.out === undefined ? {} : { out: options.out }),
+        ...(themeRoot === undefined ? {} : { themeRoot }),
+      });
+      const diagnostics = [...report.diagnostics, ...(await staleDiagnostics(root))];
+      if (options.format === "json") {
+        // The JSON report carries the upgrade window for a site that pins a version, so the same document that lists the
+        // findings also says what the upgrade needs and where. A site that pins nothing keeps the plain envelope.
+        const envelope = {
+          ...diagnosticsReport(diagnostics),
+          ...(report.upgrade === undefined ? {} : { upgrade: report.upgrade }),
+        };
+        log(JSON.stringify(envelope, null, 2).replace(/\n$/, ""));
+      } else printDiagnostics(diagnostics, options.format, log);
       return diagnostics.some((d) => d.severity === "error") ? 1 : 0;
     } catch (err) {
       error(`${NAME}: ${err instanceof Error ? err.message : String(err)}`);
@@ -3028,12 +3034,7 @@ export async function main(args: readonly string[], io: Io = {}): Promise<number
         }
         await mkdir(join(root, ".mizzen"), { recursive: true });
         await writeFile(join(root, CONTENT_MANIFEST_PATH), serializeContentManifest(result.contents));
-        if (result.profile !== undefined) {
-          await writeFile(join(root, BUILD_PROFILE_PATH), serializeBuildProfileReport(result.profile));
-          if (options.profileCorpus !== undefined) {
-            comparison.push(...profileCorpusDiagnostics(result.profile, options.profileCorpus, await readFile(resolve(options.profileCorpus), "utf8")));
-          }
-        }
+        comparison.push(...(await recordProfile(root, result.profile, options.profileCorpus)));
       }
       const findings = [...result.diagnostics, ...comparison];
       if (findings.length > 0) printDiagnostics(findings, "text", log);

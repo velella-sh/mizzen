@@ -190,3 +190,6 @@ export const SOAK_REPORT_VERSION = 1;
 
 /** The Comprehensive Security Review: the threat model a release commits to and the outcome of every defense that model rests on. */
 export const SECURITY_REVIEW_VERSION = 1;
+
+/** The Low-Touch Upgrades report: the version a site starts at, the version it ends at, and what each area needs. */
+export const UPGRADE_REPORT_VERSION = 1;
