@@ -133,6 +133,13 @@ Record pages are cached under their own record's hash and the hashes of the reco
 record renders one page. The dependency graph has a node for every record and collection, and the invalidation plan
 names the records that moved and the collections whose lists, feeds, and indexes they reach.
 
+A warm build at scale also writes only what changed. A file whose bytes the previous output already holds is linked into
+the new output instead of being written again, so a one-record edit writes one page and reuses every other file, and its
+inode does not change. The graph itself is replayed from the slices the previous build stored: a page whose render key is
+unchanged is not read or parsed again, and only the pages that changed are. Both are recorded in the invalidation plan's
+`writes` and `dependencies` blocks and in the benchmark's `writtenFiles`, `reusedFiles`, and `persistedDeps` columns; the
+contract is in [incremental builds at large scale](incremental-large-site.md).
+
 Each build times its own stages — data processing, page generation, running the outputs, and writing — so the report
 says which one dominates instead of only how long the whole build took. The budgets are in `bench/budget.json` next to
 the method that measures them: the median of three runs per case, each run in its own process, wall time for time and

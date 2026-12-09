@@ -26,7 +26,7 @@ test("the benchmark prints one measurement per record count and case, as JSON", 
     report.measurements.map((m: { records: number; case: string }) => [m.records, m.case]),
     [30, 60].flatMap((records) => CASES.map((name) => [records, name])),
   );
-  const fields = ["cachedPages", "case", "cpuMs", "indexKb", "ms", "peakMb", "records", "renderedPages", "systemMs", "userMs"];
+  const fields = ["cachedPages", "case", "cpuMs", "indexKb", "ms", "peakMb", "persistedDeps", "records", "renderedPages", "reusedFiles", "systemMs", "userMs", "writtenFiles"];
   for (const m of report.measurements) {
     const ran = m.case === "cold" || m.case === "one-record";
     assert.deepEqual(Object.keys(m).sort(), ran ? [...fields, "timings"].sort() : fields);

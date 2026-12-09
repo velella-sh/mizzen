@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import type { Ajv2020 as Ajv2020Class } from "ajv/dist/2020.js";
 import { INVALIDATION_PLAN_VERSION } from "../src/contracts/version.ts";
 import type { InvalidationPlan } from "../src/contracts/invalidation.ts";
-import { formatInvalidationReport, parseInvalidationPlan, planInvalidation } from "../src/pipeline/invalidation.ts";
+import { formatInvalidationReport, parseInvalidationPlan, planInvalidation, serializeInvalidationPlan } from "../src/pipeline/invalidation.ts";
 
 const DIR = fileURLToPath(new URL("./fixtures/verified-change/incremental-outputs/", import.meta.url));
 
@@ -27,6 +27,8 @@ interface ExpectedCase {
   readonly outputs?: readonly string[];
   readonly actions?: readonly string[];
   readonly collections?: readonly string[];
+  readonly dependencies?: { readonly parsed: number; readonly persisted: number; readonly edges: number };
+  readonly writes?: { readonly written: number; readonly reused: number; readonly deleted: number };
   readonly codes: readonly string[];
   readonly paths: readonly string[];
 }
@@ -69,6 +71,9 @@ test("each valid fixture parses to exactly the plan it records", () => {
     assert.deepEqual(plan.outputs.map((output) => output.id), entry.outputs, `${entry.input}: outputs`);
     assert.deepEqual(plan.outputs.map((output) => output.action), entry.actions, `${entry.input}: actions`);
     assert.deepEqual(plan.collections.map((collection) => collection.id), entry.collections, `${entry.input}: collections`);
+    // The additive blocks (#2220): a plan that carries them reads them back exactly, and a plan that omits them has none.
+    assert.deepEqual(plan.dependencies, entry.dependencies, `${entry.input}: dependencies`);
+    assert.deepEqual(plan.writes, entry.writes, `${entry.input}: writes`);
     // Every cause chain runs from its output to the changed input, and its one-line explanation says the same.
     for (const output of plan.outputs) {
       for (const cause of [...output.direct, ...output.transitive]) {
@@ -94,6 +99,36 @@ test("the invalid fixture gives one positioned problem for every shape this vers
 function validPlan(): Record<string, unknown> {
   return JSON.parse(readFileSync(join(DIR, "plan-complete.json"), "utf8")) as Record<string, unknown>;
 }
+
+test("the additive dependency and write blocks are read back and round-trip through the serializer", () => {
+  const parsed = parseInvalidationPlan(fixture("plan-narrow.json"));
+  assert.deepEqual(parsed.problems, []);
+  const plan = parsed.plan as InvalidationPlan;
+  assert.deepEqual(plan.dependencies, { parsed: 1, persisted: 2, edges: 5 });
+  assert.deepEqual(plan.writes, { written: 1, reused: 2, deleted: 0 });
+  // The serializer writes the same blocks in a fixed order, so the bytes are the fixture's own.
+  const round = parseInvalidationPlan(JSON.parse(serializeInvalidationPlan(plan)));
+  assert.deepEqual(round.problems, []);
+  assert.deepEqual(round.plan!.writes, plan.writes);
+  assert.deepEqual(round.plan!.dependencies, plan.dependencies);
+
+  // A plan without the blocks reads none, so a document written before they existed still parses.
+  const older = validPlan();
+  assert.deepEqual(parseInvalidationPlan(older).plan!.writes, undefined);
+  assert.deepEqual(parseInvalidationPlan(older).plan!.dependencies, undefined);
+});
+
+test("the reader refuses a dependency or write block with an unknown key or a value that is not a count", () => {
+  const badWrite = validPlan();
+  badWrite["writes"] = { written: 1, reused: 2, deleted: 0, overwritten: 3 };
+  const writeProblems = parseInvalidationPlan(badWrite).problems;
+  assert.ok(writeProblems.some((problem) => problem.code === "invalidation-plan.writes" && problem.path === "/writes"), JSON.stringify(writeProblems));
+
+  const badCount = validPlan();
+  badCount["dependencies"] = { parsed: -1, persisted: 2, edges: 5 };
+  const countProblems = parseInvalidationPlan(badCount).problems;
+  assert.deepEqual(countProblems.map((problem) => [problem.code, problem.path]), [["invalidation-plan.dependencies", "/dependencies/parsed"]]);
+});
 
 test("the reader refuses a bad cause kind, a malformed reason or change, and a complete plan that says nothing", () => {
   // A cause whose kind is not one of the vocabulary is refused at its step.

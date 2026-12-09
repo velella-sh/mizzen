@@ -13,10 +13,10 @@ import { buildModel, repositoryFolder } from "../model/build.ts";
 import { listCalendarsOf } from "../calendar/links.ts";
 import { writeUrlsLock } from "../data/urls-lock.ts";
 import { writeBlocksLock } from "../blocks/lock.ts";
-import { diffReadBuilds, type SiteDiff } from "../diff/index.ts";
+import { diffReadBuilds } from "../diff/index.ts";
 import { readBuild, type Build } from "../diff/builds.ts";
 import { MANIFEST_PATH, PREVIEW_DIFF_PATH, recordBuildHash } from "../outputs/build-hash.ts";
-import { underBase } from "../outputs/manifest.ts";
+import { atPublicBase, PREVIEW_REPORT_PATH, previewDiffReport, previewReport } from "./preview.ts";
 import { driftPagesOf, driftRoot } from "../outputs/drift-report.ts";
 import { trustAsOf, trustPagesOf, trustRoot } from "../outputs/trust.ts";
 import { CODE_CONFIG_FILE, loadCodeConfig, runModelHooks, runOutputsHooks } from "../plugins/hooks.ts";
@@ -27,10 +27,11 @@ import { resolveThemeSocial } from "../render/theme-social.ts";
 import { copyAssets } from "./assets.ts";
 import { buildIslandModules, islandUrl } from "../render/islands.ts";
 import { cacheKey, cacheRootOf, includedSnippets, renderSettingsKey, restoreCache, writeCache, type CacheEntryFile } from "./cache.ts";
-import { createDiagnostics, diagnosticsReport, sortDiagnostics, type Diagnostics } from "./diagnostics.ts";
+import { createDiagnostics, sortDiagnostics, type Diagnostics } from "./diagnostics.ts";
 import { stalePageStates } from "../stale/diagnostics.ts";
 import { applyVersionRouting } from "../versions/apply.ts";
 import { buildDependencyGraph } from "./dependency-graph.ts";
+import { dependencySliceStore, type DependencySliceStoreWithPrune } from "./dependency-slices.ts";
 import { planInvalidation, formatInvalidationReport, type InvalidationPlan } from "./invalidation.ts";
 import { pruneRenderCache, pruneRenderEntries, readRenderInputs, recordKeyOf, recordShapeOf, renderCache, renderPageKey, writeRenderInputs, type RenderCache, type RenderCacheEntry } from "./render-cache.ts";
 import { moduleName } from "../runtime/modules.ts";
@@ -41,6 +42,7 @@ import { buildPageTools, TOOL_ISLANDS_KEY } from "../tools/props.ts";
 import { placeholderDiagnostics } from "./placeholder-diagnostic.ts";
 import { buildStageReport, themeDigest, type BuildStageFacts } from "./stages.ts";
 import { contentManifestOf } from "./contents.ts";
+import { previousOutput, selectiveWriter, withDependencyCounts, withWriteCounts, type PreviousOutput, type WriteCounts } from "./writes.ts";
 import type { ContentManifest } from "../contracts/content-manifest.ts";
 import { CONTENT_MANIFEST_VERSION } from "../contracts/version.ts";
 import { persistSearchIndex, searchBuildOf } from "../search-efficiency/build.ts";
@@ -200,57 +202,6 @@ function isOutput(value: unknown): value is Output {
   if (typeof value !== "object" || value === null) return false;
   const { name, run } = value as { name?: unknown; run?: unknown };
   return typeof name === "string" && typeof run === "function";
-}
-
-/** Where a preview build publishes its result, relative to the output folder. */
-const PREVIEW_REPORT_PATH = ".mizzen/doctor.json";
-
-/**
- * The result of one preview build: the version 1 diagnostics report `mizzen doctor --format json` prints, plus the
- * counts and the base and canonical that name the preview. The build owns this path, so a preview always describes
- * itself; a normal build writes no report at all. A preview compared with the public build also names the baseline
- * and the diff report beside this one.
- */
-function previewReport(
-  site: Site,
-  preview: PreviewPolicy,
-  findings: readonly Diagnostic[],
-  baseline: string | undefined,
-): string {
-  const { version, diagnostics } = diagnosticsReport(findings);
-  const counts = { error: 0, warning: 0, info: 0 };
-  for (const finding of findings) counts[finding.severity] += 1;
-  return `${JSON.stringify(
-    {
-      version,
-      preview: {
-        base: site.config.base,
-        canonicalBase: preview.canonicalBase,
-        ...(preview.commit === undefined ? {} : { commit: preview.commit }),
-        ...(baseline === undefined ? {} : { baseline, diff: PREVIEW_DIFF_PATH }),
-      },
-      counts,
-      diagnostics,
-    },
-    null,
-    2,
-  )}\n`;
-}
-
-/**
- * The difference between the public baseline and this preview: the report `mizzen diff` prints, plus the build hash
- * that names the baseline it compared.
- */
-function previewDiffReport(baseline: Build, diff: SiteDiff): string {
-  return `${JSON.stringify({ version: 1, baseline: { hash: baseline.hash }, diff }, null, 2)}\n`;
-}
-
-/**
- * The preview's pages read at the public base, so a page is compared with the page it replaces rather than reported as
- * moved by the preview's own base path. Every other file is already relative to the folder that deploys under the base.
- */
-function atPublicBase(head: Build, base: string): Build {
-  return base === "" ? head : { ...head, pages: head.pages.map((page) => ({ ...page, url: underBase(page.url, base) })) };
 }
 
 /**
@@ -756,13 +707,21 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
   // With the settings unchanged, the pages whose render key missed and the snippets whose bytes changed are the
   // changed inputs; the graph turns them into the outputs that must rebuild and the causal chain for each. With
   // `diagnose`, a build always records a plan, even one that rebuilt nothing, so the file says what happened.
+  // Precise dependencies for a large site (#2220): a page whose render key matches is replayed from the slice the previous
+  // build stored, so the graph does not read or parse it again. The key is the page's own render key, which already covers
+  // the config, data, theme, and the page's whole model, so an unchanged page's analysis is unchanged. Only a warm build
+  // with a cache root has slices; a cold build analyzes every page, as before.
+  const slices: { keyOf: (page: Page) => string; store: DependencySliceStoreWithPrune } | undefined =
+    cacheRoot === undefined || renderStore === undefined || settingsKey === undefined
+      ? undefined
+      : { keyOf: (page: Page): string => pageKeyOf(page), store: dependencySliceStore(join(cacheRoot, "deps")) };
   const narrowable = renderStore !== undefined && cachedRenders.size > 0 && retiredSettings.length === 0;
   let invalidation: InvalidationPlan | undefined;
   if (narrowable) {
     const changedPages = site.pages.filter((page) => page.kind === "doc" && !cachedRenders.has(page.url));
     const changedSnippets = Object.keys(includeInputs).filter((path) => previousInputs[path] !== includeInputs[path]);
     if (changedPages.length + changedSnippets.length > 0) {
-      const graph = await buildDependencyGraph({ root, site, files }).catch(() => undefined);
+      const graph = await buildDependencyGraph({ root, site, files, ...(slices === undefined ? {} : { slices }) }).catch(() => undefined);
       if (graph !== undefined) {
         invalidation = planInvalidation({
           graph: graph.graph,
@@ -771,6 +730,7 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
             ...changedSnippets.map((path) => ({ kind: "changed" as const, path })),
           ],
         });
+        if (graph.slices !== undefined) invalidation = withDependencyCounts(invalidation, graph.slices, graph.graph.edges.length);
       }
     } else if (options.diagnose === true) {
       // Every render was reused and no input changed, so nothing rebuilt: the honest plan is narrow with no outputs.
@@ -778,7 +738,7 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
     }
   }
   if (options.diagnose === true && invalidation === undefined) {
-    const graph = await buildDependencyGraph({ root, site, files }).catch(() => undefined);
+    const graph = await buildDependencyGraph({ root, site, files, ...(slices === undefined ? {} : { slices }) }).catch(() => undefined);
     if (graph !== undefined) {
       invalidation = planInvalidation({
         graph: graph.graph,
@@ -787,6 +747,7 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
             ? { kind: "unknown", detail: "A build setting changed, so every output was rebuilt from scratch." }
             : { kind: "unknown", detail: "This build had no reusable render, so every output was rebuilt from scratch." },
       });
+      if (graph.slices !== undefined) invalidation = withDependencyCounts(invalidation, graph.slices, graph.graph.edges.length);
     }
   }
 
@@ -962,12 +923,18 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
   await mkdir(parent, { recursive: true });
   const staging = await mkdtemp(join(parent, `.${basename(out)}-build-`));
   try {
+    // Selective writes (#2220): a file the previous output already holds, byte for byte, is linked into staging instead of
+    // written again, so a warm build touches only what changed. The previous manifest names each file's hash, so nothing
+    // under the old output is read. A build with no previous output, or a mismatched one, writes every file, as before.
+    const previous: PreviousOutput | undefined = await previousOutput(out);
+    const writer = selectiveWriter(staging, previous);
     const assets = await copyAssets({
       source: sourceDir,
       out: staging,
       files,
       themeRoot,
       themeFiles: [...new Set([...(options.themeFiles ?? []), ...bundler.assets()])],
+      place: writer.put,
     });
     const assetPaths = new Set(assets.files.map((f) => f.path));
     const written = assets.files.map((f) => f.path);
@@ -977,17 +944,13 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
       unit.client !== undefined && usedIslands.has(islandUrl(site.config.base, unit.client)) ? [unit.client] : [],
     );
     for (const [path, js] of await buildIslandModules(themeRoot, clients)) {
-      const abs = join(staging, path);
-      await mkdir(dirname(abs), { recursive: true });
-      await writeFile(abs, js);
+      await writer.put(path, js);
       assetPaths.add(path);
       written.push(path);
     }
 
     for (const bundle of bundles.values()) {
-      const abs = join(staging, bundle.path);
-      await mkdir(dirname(abs), { recursive: true });
-      await writeFile(abs, bundle.css);
+      await writer.put(bundle.path, bundle.css);
       assetPaths.add(bundle.path);
       written.push(bundle.path);
     }
@@ -998,9 +961,7 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
       waiting[i] = undefined;
       // A site's own file wins over a generated one at the same path, silently: a site `llms.txt` replaces the output's.
       if (assetPaths.has(file.path)) continue;
-      const abs = join(staging, file.path);
-      await mkdir(dirname(abs), { recursive: true });
-      await writeFile(abs, file.contents);
+      await writer.put(file.path, file.contents);
       written.push(file.path);
     }
 
@@ -1061,6 +1022,13 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
     }
     if (settingsDir !== undefined) await writeRenderInputs(settingsDir, includeInputs);
     if (renderRoot !== undefined && settingsKey !== undefined) await pruneRenderCache(renderRoot, settingsKey);
+    // A page this build no longer has leaves a slice nothing will read again: drop it, so the store only grows with the
+    // site (#2220). The key is every doc page's path, which is what the graph analyzed.
+    if (slices !== undefined) {
+      await slices.store.prune(
+        site.pages.filter((page) => page.kind === "doc").map((page) => page.source.file.replace(/\\/g, "/").replace(/^(\.\/)+/, "")),
+      );
+    }
     // An entry no page of this build asked for belongs to a record that changed or went away.
     if (settingsDir !== undefined) {
       await pruneRenderEntries(
@@ -1070,6 +1038,10 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
     }
     const report =
       options.report === true && invalidation !== undefined ? formatInvalidationReport(invalidation) : "";
+    // What the write actually did (#2220): files written because their bytes changed, files linked from the previous
+    // output because they did not, and files the previous output held that this one drops. The counts are read after the
+    // manifest and a preview's reports are in place, so `deleted` names only content the output no longer holds.
+    const writes = writer.counts();
     // The stage record is derived from the build's own values, never a second read: each stage names the ports it read
     // and wrote. It is carried only with `--diagnose`, so an ordinary build pays for no record it never writes (#2127).
     const search = searchState.report;
@@ -1106,7 +1078,7 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
       renderedPages,
       cachedPages,
       timings: { dataMs, renderMs, outputsMs, writeMs: performance.now() - writeStartedAt },
-      ...(invalidation === undefined ? {} : { invalidation }),
+      ...(invalidation === undefined ? {} : { invalidation: withWriteCounts(invalidation, writes) }),
       ...(report === "" ? {} : { report }),
       ...(stages === undefined ? {} : { stages }),
       ...(search === undefined ? {} : { search }),

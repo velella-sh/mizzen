@@ -33,9 +33,39 @@
       "type": "array",
       "description": "Affected collections only, sorted by id: the ones whose lists, feeds, and indexes must be rebuilt.",
       "items": { "$ref": "#/$defs/collection" }
+    },
+    "dependencies": {
+      "$ref": "#/$defs/dependencies",
+      "description": "How the dependency graph was resolved (#2220): pages read and parsed again, pages served from a persisted slice, and the graph's edge count. Absent from a whole-build cache hit, where no graph ran."
+    },
+    "writes": {
+      "$ref": "#/$defs/writes",
+      "description": "What the build wrote and reused (#2220): files written because their bytes changed, files linked from the previous output because they did not, and files the previous output held that this one dropped. Absent from a whole-build cache hit."
     }
   },
   "$defs": {
+    "dependencies": {
+      "type": "object",
+      "description": "The resolution of a warm build's dependency graph: precise dependencies served from a persisted slice and the pages read again.",
+      "required": ["parsed", "persisted", "edges"],
+      "additionalProperties": false,
+      "properties": {
+        "parsed": { "type": "integer", "minimum": 0, "description": "Pages and includes whose dependencies this build read and parsed again." },
+        "persisted": { "type": "integer", "minimum": 0, "description": "Pages and includes whose dependencies came from the slice the previous build stored." },
+        "edges": { "type": "integer", "minimum": 0, "description": "Every dependency edge the resolved graph holds." }
+      }
+    },
+    "writes": {
+      "type": "object",
+      "description": "Selective writes: a warm build writes only the files whose bytes changed and links the rest from the previous output.",
+      "required": ["written", "reused", "deleted"],
+      "additionalProperties": false,
+      "properties": {
+        "written": { "type": "integer", "minimum": 0, "description": "Files whose bytes were written, because their content differs from the previous output." },
+        "reused": { "type": "integer", "minimum": 0, "description": "Files linked from the previous output, because their bytes did not change." },
+        "deleted": { "type": "integer", "minimum": 0, "description": "Files the previous output held that this build's output does not." }
+      }
+    },
     "reason": {
       "type": "object",
       "description": "One conservative full-build reason, with the detail a person can act on.",

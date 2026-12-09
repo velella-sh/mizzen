@@ -3880,6 +3880,34 @@
       "epic": 2240,
       "issue": 2243,
       "release": "0.2.13"
+    },
+    {
+      "id": "large-site-incremental-1",
+      "title": "Incremental Builds at Large Scale: public contract and fixtures",
+      "status": "shipped",
+      "test": "test/incremental-outputs-spec.test.ts",
+      "epic": 2220,
+      "issue": 2221,
+      "release": "0.2.13"
+    },
+    {
+      "id": "large-site-incremental-2",
+      "title": "Incremental Builds at Large Scale: precise dependencies and selective writes",
+      "status": "shipped",
+      "test": "test/incremental-large.test.ts",
+      "epic": 2220,
+      "issue": 2222,
+      "release": "0.2.13"
+    },
+    {
+      "id": "large-site-incremental-3",
+      "title": "Incremental Builds at Large Scale verified from the installed package",
+      "status": "shipped",
+      "case": "acc-0213-large-site-incremental",
+      "test": "test/verified-change/large-site-incremental.test.ts",
+      "epic": 2220,
+      "issue": 2223,
+      "release": "0.2.13"
     }
   ]
 }
