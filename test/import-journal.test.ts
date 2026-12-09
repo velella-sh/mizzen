@@ -50,7 +50,7 @@ test("a completed generation removes its journal and the empty folder it made", 
   }
 });
 
-test("a journal that cannot be written stops generation before any target", () => {
+test("a journal that cannot be written stops generation before any target", { skip: process.platform === "win32" ? "chmod does not deny folder writes on Windows" : false }, () => {
   const destination = scratch("import-journal-readonly-");
   try {
     chmodSync(destination, 0o500);
