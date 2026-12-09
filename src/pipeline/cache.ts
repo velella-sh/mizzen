@@ -251,6 +251,66 @@ function isInside(path: string): boolean {
   return path.split("/").every((segment) => segment !== "" && segment !== "." && segment !== "..");
 }
 
+/** What an entry folder holds: a usable entry, no entry, unreadable state, or an entry this engine must not read. */
+export type CacheEntryState = "valid" | "missing" | "corrupt" | "incompatible";
+
+function isCacheRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** A SHA-256 as an entry records it. */
+function isCacheHash(value: unknown): value is string {
+  return typeof value === "string" && /^[0-9a-f]{64}$/.test(value);
+}
+
+/** One recorded file: a safe path, its blob key, and the size that makes a truncated store detectable. */
+function isEntryFile(value: unknown): value is CacheEntryFile {
+  if (!isCacheRecord(value)) return false;
+  return typeof value["path"] === "string" && isInside(value["path"]) && isCacheHash(value["sha256"]) &&
+    typeof value["bytes"] === "number" && Number.isInteger(value["bytes"]) && value["bytes"] >= 0;
+}
+
+/**
+ * Reads one entry folder without restoring it. A missing manifest is `missing`, unreadable bytes are `corrupt`, another
+ * format version is `incompatible`, and an entry that names anything it cannot prove is `corrupt`. This is the same
+ * test {@link restoreCache} applies before it links a single blob, exposed so a recovery pass can name the entry it
+ * moves aside.
+ */
+export async function cacheEntryState(cacheRoot: string, key: string): Promise<CacheEntryState> {
+  const entry = join(cacheRoot, key);
+  const text = await readFile(join(entry, "manifest.json"), "utf8").catch(() => undefined);
+  if (text === undefined) return (await stat(entry).catch(() => undefined)) === undefined ? "missing" : "corrupt";
+  let manifest: unknown;
+  try {
+    manifest = JSON.parse(text);
+  } catch {
+    return "corrupt";
+  }
+  if (!isCacheRecord(manifest)) return "corrupt";
+  if (typeof manifest["version"] !== "number" || !Number.isInteger(manifest["version"])) return "corrupt";
+  if (manifest["version"] !== CACHE_FORMAT) return "incompatible";
+  if (manifest["key"] !== key || typeof manifest["engine"] !== "string" || !Array.isArray(manifest["files"]) || !Array.isArray(manifest["diagnostics"])) {
+    return "corrupt";
+  }
+  if (!manifest["files"].every(isEntryFile)) return "corrupt";
+  const files = manifest["files"] as CacheEntryFile[];
+  const payload: CachePayload = {
+    version: manifest["version"] as number,
+    key: manifest["key"] as string,
+    engine: manifest["engine"] as string,
+    files,
+    diagnostics: manifest["diagnostics"] as readonly Diagnostic[],
+  };
+  if (manifest["checksum"] !== checksumOf(payload)) return "corrupt";
+  const sizes = new Map<string, number>();
+  for (const file of files) sizes.set(file.sha256, file.bytes);
+  for (const [blob, bytes] of sizes) {
+    const info = await stat(join(artifactsDir(cacheRoot), blob)).catch(() => undefined);
+    if (info === undefined || info.size !== bytes) return "corrupt";
+  }
+  return "valid";
+}
+
 /** A file found under a walked folder, and whether it is a symbolic link. */
 interface WalkedFile {
   readonly path: string;
@@ -405,6 +465,45 @@ async function breakAbandonedLock(lock: string, probe: CacheLockProbe): Promise<
 }
 
 /**
+ * Moves an abandoned lock to `target` instead of deleting it, under the same guard and inode proof a break uses. A
+ * recovery pass keeps the bytes it displaced, so a person can inspect them and a receipt can put them back.
+ */
+async function quarantineAbandonedLock(lock: string, target: string): Promise<boolean> {
+  const probe = await probeAbandonedLock(lock);
+  if (probe === undefined || !probe.abandoned) return false;
+  const guard = await acquireBreakGuard(lock);
+  if (guard === undefined) return false;
+  try {
+    const info = await stat(lock).catch(() => undefined);
+    const owner = await readFile(join(lock, "owner"), "utf8").catch(() => undefined);
+    if (info === undefined || info.ino !== probe.ino || owner !== probe.owner) return false;
+    await mkdir(dirname(target), { recursive: true });
+    await rename(lock, target);
+    return true;
+  } catch {
+    return false;
+  } finally {
+    await rm(guard, { force: true }).catch(() => undefined);
+  }
+}
+
+/** Moves a break guard left by a dead or long-gone breaker to `target`; a live one is left alone. */
+async function quarantineAbandonedGuard(lock: string, target: string): Promise<boolean> {
+  const guard = `${lock}.recover`;
+  const info = await stat(guard).catch(() => undefined);
+  if (info === undefined || Date.now() - info.mtimeMs < STALE_MS) return false;
+  const owner = await readFile(guard, "utf8").catch(() => undefined);
+  if (owner !== undefined && !ownerIsDead(owner)) return false;
+  try {
+    await mkdir(dirname(target), { recursive: true });
+    await rename(guard, target);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Takes the cache lock, waiting a bounded time for another operation. A missing cache root is a miss, and any other
  * failure means the cache is unusable this run: both leave the caller to build cold rather than hang.
  */
@@ -458,6 +557,8 @@ async function unlockCache(cacheRoot: string, token: string): Promise<void> {
 export const cacheLockInternals = {
   probeAbandonedLock,
   breakAbandonedLock,
+  quarantineAbandonedLock,
+  quarantineAbandonedGuard,
   lockCache,
   unlockCache,
   ownsLock,

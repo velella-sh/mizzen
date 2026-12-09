@@ -3,11 +3,17 @@
  * destination must be empty, stay outside the source folder, and hold no two files at one path. Text is written with
  * LF and in code-point order, so two runs produce the same folder.
  */
-import { existsSync, mkdirSync, readdirSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, realpathSync, rmdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import type { Diagnostic } from "../contracts/index.ts";
 import type { ImportedAsset, ImportedConfig, ImportedOutput, ImportedPage, ImportSource } from "./contract.ts";
 import { CONFIG_DESTINATION, MAPPING_DESTINATION, NAVIGATION_DESTINATION, mappingRecord, safeDestination, type ImportMapping, type ImportRecordSections } from "./mapping.ts";
+
+/** The journal a generation writes before its first file, so a crash leaves a recoverable record instead of a silent partial project. */
+export const IMPORT_JOURNAL_PATH = ".mizzen/import-journal.json";
+
+/** The journal format this release writes. */
+const IMPORT_JOURNAL_VERSION = 1;
 
 /** Everything the generator may write, in the destinations the mapping chose. */
 export interface GenerateRequest {
@@ -192,6 +198,22 @@ export function generateProject(request: GenerateRequest): GenerateResult {
 
   const ordered = [...checked].sort((a, b) => byCodePoint(a.destination, b.destination));
   mkdirSync(destination, { recursive: true });
+  const journal = join(destination, IMPORT_JOURNAL_PATH);
+  try {
+    mkdirSync(dirname(journal), { recursive: true });
+    writeFileSync(
+      journal,
+      `${JSON.stringify({ version: IMPORT_JOURNAL_VERSION, pid: process.pid, files: ordered.map((target) => target.destination) }, null, 2)}\n`,
+    );
+  } catch (error) {
+    diagnostics.push(
+      finding(
+        "import.journal-failed",
+        `\`${journal}\` cannot be written, so nothing was generated: ${error instanceof Error ? error.message : String(error)}.`,
+      ),
+    );
+    return { files: [], diagnostics };
+  }
   const files: string[] = [];
   for (const target of ordered) {
     const path = join(destination, target.destination);
@@ -199,6 +221,13 @@ export function generateProject(request: GenerateRequest): GenerateResult {
     if (target.kind === "text") writeFileSync(path, target.contents.replace(/\r\n?/g, "\n"), "utf8");
     else writeFileSync(path, target.contents);
     files.push(target.destination);
+  }
+  // The journal marks an incomplete project; only a complete one removes it and the empty folder it made.
+  rmSync(journal, { force: true });
+  try {
+    rmdirSync(join(destination, ".mizzen"));
+  } catch {
+    // A generated project that wrote its own `.mizzen` keeps it.
   }
   return { files, diagnostics };
 }

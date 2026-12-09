@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "outcome": "failed",
+  "actions": [
+    {
+      "id": "migration-journal:.mizzen/import-journal.json",
+      "hazard": "migration-journal",
+      "status": "failed",
+      "path": ".mizzen/import-journal.json",
+      "code": "recovery.migration-invalid",
+      "pos": {
+        "file": ".mizzen/import-journal.json",
+        "line": 1,
+        "column": 1,
+        "endLine": 1,
+        "endColumn": 1
+      }
+    }
+  ]
+}
