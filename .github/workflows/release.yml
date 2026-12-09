@@ -219,7 +219,7 @@ jobs:
     needs: [verify, publish]
     if: needs.verify.outputs.published != 'true' && needs.publish.result == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     permissions:
       contents: read
     steps:
