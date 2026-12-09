@@ -1,0 +1,18 @@
+{
+  "note": "The performance budget ratchet (#2170, #2171): the highest number `bench/budget.json` may carry for each case and metric. A change that makes a build faster lowers a budget, and this file is lowered with it, so the next checkout can only tighten further. A change that raises a budget above its ceiling — or drops a case or metric the ratchet names — is a regression and is refused by `node scripts/bench-data.ts --check bench/budget.json --ratchet bench/ratchet.json`, with a `benchmark.ratchet-loosened` or `benchmark.ratchet-dropped` finding at the budget key's line and column. The ceilings start at the 0.2.11 budget's numbers; every one is lowered to the measured value as the numbers come down.",
+  "method": "Each ceiling is the largest value the corresponding `bench/budget.json` row may hold: `cpuMs` is the gated time, `ms` is the wall-time information row, and `peakMb` and `indexKb` are the sizes. It is read beside the budget and gates the committed limits, never a live measurement, so a loosened budget fails before CI spends a build. `--write-ratchet <file>` lowers the ceilings to a budget's own lower numbers after a change that speeds a build up.",
+  "budgets": {
+    "1000": {
+      "cold": { "ms": 13000, "cpuMs": 24000, "peakMb": 650 },
+      "warm": { "ms": 2000, "cpuMs": 5000, "peakMb": 420 },
+      "one-record": { "ms": 16000, "cpuMs": 21000, "peakMb": 900 },
+      "search": { "ms": 1000, "cpuMs": 6000, "peakMb": 400, "indexKb": 2000 }
+    },
+    "10000": {
+      "cold": { "ms": 140000, "cpuMs": 756000, "peakMb": 8000 },
+      "warm": { "ms": 10000, "cpuMs": 29000, "peakMb": 800 },
+      "one-record": { "ms": 165000, "cpuMs": 252000, "peakMb": 8000 },
+      "search": { "ms": 8000, "cpuMs": 33000, "peakMb": 1000, "indexKb": 8000 }
+    }
+  }
+}

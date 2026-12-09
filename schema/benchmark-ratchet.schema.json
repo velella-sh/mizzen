@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Mizzen performance budget ratchet",
+  "description": "The ceilings a committed `bench/budget.json` may only tighten toward (#2170, #2171). A budget row above its ceiling is a regression (`benchmark.ratchet-loosened`); a case or metric the ratchet names that the budget dropped is a quiet loosening (`benchmark.ratchet-dropped`). Mizzen 0.2.12 reads this document beside the budget through `readDataBenchmarkRatchet` and `checkRatchet`, so a loosened limit fails before a build runs and blocks a release.",
+  "type": "object",
+  "required": ["budgets"],
+  "additionalProperties": false,
+  "properties": {
+    "note": {
+      "type": "string",
+      "description": "Prose on where the ceilings came from. Never read by the check."
+    },
+    "method": {
+      "type": "string",
+      "description": "Prose on the tightening rule. Never read by the check."
+    },
+    "budgets": {
+      "type": "object",
+      "description": "Ceilings keyed by record count (a decimal string), then by case, then by metric.",
+      "propertyNames": { "$ref": "#/$defs/records" },
+      "additionalProperties": { "$ref": "#/$defs/cases" }
+    }
+  },
+  "$defs": {
+    "records": {
+      "description": "A whole number of at least 1, written as a decimal string such as \"10000\".",
+      "type": "string",
+      "pattern": "^[1-9][0-9]*$"
+    },
+    "cases": {
+      "type": "object",
+      "description": "The ceilings for one record count, one per case name.",
+      "propertyNames": { "$ref": "#/$defs/case" },
+      "additionalProperties": { "$ref": "#/$defs/ceiling" },
+      "minProperties": 1
+    },
+    "case": {
+      "description": "One of the four cases the benchmark measures.",
+      "enum": ["cold", "warm", "one-record", "search"]
+    },
+    "ceiling": {
+      "type": "object",
+      "description": "The ceilings for one case: the highest number the matching budget row may hold for each metric.",
+      "additionalProperties": false,
+      "properties": {
+        "ms": { "$ref": "#/$defs/count", "description": "Wall-time ceiling in milliseconds; information once a budget gates CPU time." },
+        "cpuMs": { "$ref": "#/$defs/count", "description": "CPU-time ceiling in milliseconds; the gated time." },
+        "peakMb": { "$ref": "#/$defs/count", "description": "Peak-memory ceiling in megabytes." },
+        "indexKb": { "$ref": "#/$defs/count", "description": "Search-index size ceiling in kilobytes, for the `search` case." }
+      },
+      "minProperties": 1
+    },
+    "count": {
+      "type": "number",
+      "minimum": 0
+    }
+  }
+}

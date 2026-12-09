@@ -48,7 +48,7 @@ The source is TypeScript that Node runs directly through type stripping (Node 24
 
 - `npm test` runs the suite in three tiers — unit, contract, and package — and writes `.mizzen/test-suites.json` with each tier's outcome and measured time; see [docs/test-architecture.md](docs/test-architecture.md).
 - `npm run typecheck` runs `tsc --noEmit`.
-- `node scripts/bench-data.ts` measures a site of thousands of records; the numbers, the budgets CI enforces, and what makes a build start over are in [docs/performance.md](docs/performance.md).
+- `node scripts/bench-data.ts` measures a site of thousands of records; the numbers, the budgets CI enforces, and what makes a build start over are in [docs/performance.md](docs/performance.md). `node scripts/bench-data.ts --check bench/budget.json --ratchet bench/ratchet.json` gates the budget against its ratchet, so a limit may only tighten; the rule and its codes are in [docs/performance-ratchet.md](docs/performance-ratchet.md).
 - `npm run footprint` runs `npm audit` and `npm pack --dry-run`, then checks the package's advisories and published files against `footprint/budget.json`; the contract and its diagnostic codes are in [docs/dependency-diet.md](docs/dependency-diet.md).
 
 Many tests build the fixtures in `fixtures/` with the theme, so check out [Lateen](https://github.com/velella-sh/lateen) next to this repository (`../lateen`) and run `npm ci` in both.

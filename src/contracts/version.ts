@@ -139,6 +139,9 @@ export const STARTER_CONTRACT_VERSION = 1;
 /** The data benchmark report and budget: the document `scripts/bench-data.ts` prints and the limits it is checked against. */
 export const DATA_BENCHMARK_VERSION = 1;
 
+/** The performance budget ratchet: the per-case ceilings a committed budget may only tighten toward, and the codes a loosened or dropped limit is reported with. */
+export const DATA_BENCHMARK_RATCHET_VERSION = 1;
+
 /** The real-world corpus baseline: how the shipped importers carry a set of pinned public sites, and what `mizzen import --corpus` compares against. */
 export const REAL_WORLD_CORPUS_VERSION = 1;
 

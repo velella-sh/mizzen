@@ -1,0 +1,12 @@
+{
+  "note": "A ratchet with one ceiling below the committed budget, so the budget row above it is `benchmark.ratchet-loosened`, and one row the budget dropped, so it is `benchmark.ratchet-dropped`.",
+  "budgets": {
+    "1000": {
+      "cold": { "cpuMs": 20000, "peakMb": 650 }
+    },
+    "10000": {
+      "cold": { "cpuMs": 756000, "peakMb": 8000 },
+      "warm": { "cpuMs": 29000, "peakMb": 800 }
+    }
+  }
+}

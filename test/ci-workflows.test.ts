@@ -88,11 +88,12 @@ test("the required check refuses failed, cancelled, or skipped dependencies", ()
 test("full benchmarks are scheduled, manual, and gate publishing at the exact release ref", () => {
   const bench = workflow("benchmark");
   assert.deepEqual(Object.keys(bench.on).sort(), ["schedule", "workflow_call", "workflow_dispatch"]);
-  assert.ok(bench.jobs.bench!.steps!.some((step) => step.run === "node scripts/bench-data.ts --check bench/budget.json > bench-data.json"));
+  assert.ok(bench.jobs.bench!.steps!.some((step) => step.run === "node scripts/bench-data.ts --check bench/budget.json --ratchet bench/ratchet.json > bench-data.json"));
   assert.equal(bench.jobs.bench!.steps![0]!.with!.ref, "${{ inputs.ref || github.sha }}");
-  // The 50,000-record case runs once, as its own longer job, and is skipped when a release calls the workflow.
+  // The 50,000-record case runs once, as its own longer job, gates memory and its ratchet, and is skipped when a release
+  // calls the workflow.
   const large = bench.jobs["bench-large"]!;
-  assert.ok(large.steps!.some((step) => step.run === "node scripts/bench-data.ts --records 50000 --cases cold --runs 1 --check bench/budget-large.json > bench-data-large.json"));
+  assert.ok(large.steps!.some((step) => step.run === "node scripts/bench-data.ts --records 50000 --cases cold --runs 1 --check bench/budget-large.json --ratchet bench/ratchet-large.json > bench-data-large.json"));
   assert.match(large.if!, /schedule/);
   assert.match(large.if!, /workflow_dispatch/);
   assert.doesNotMatch(large.if!, /workflow_call/);
