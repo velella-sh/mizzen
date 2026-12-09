@@ -66,7 +66,9 @@ jobs:
   # than a median time. It is skipped on `workflow_call` so a release run keeps the duration it had; the schedule and a
   # manual dispatch run it, and its budget lives in `bench/budget-large.json`.
   bench-large:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    # A release calls this workflow with an explicit `ref`, and keeps the duration it had; a nightly or a manual
+    # dispatch of this workflow alone leaves `ref` empty and runs the large case.
+    if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && !inputs.ref
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
