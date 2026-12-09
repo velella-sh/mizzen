@@ -70,7 +70,7 @@ Commands:
   init [dir]                Start a site from a theme starter: --starter <name> copies it, --list names them
   knowledge [dir]           Report explicit unknowns, documentation gaps, and unsupported cases (--json, --baseline)
   decisions [dir]           Report versioned decisions and answer why a behavior or page exists (why <subject>, --json)
-  mcp [dir]                 Serve the site to an AI client over MCP on stdio (read-only; --allow-edits adds apply_edit)
+  mcp [dir]                 Serve the site to an AI client over MCP on stdio (read-only; --allow-edits adds apply_edit; --benchmark measures a session)
   network check <file>      Check the shared network file: ids, paths, titles
   network update [dir]      Fetch the network and write network.lock.json (--check, --accept)
   network sitemap [dir]     Write the organization's sitemap index (--url <origin>, --out <dir>)
@@ -169,6 +169,8 @@ Options:
   --bind <host>        For mcp: serve over HTTP on this address instead of stdio; a non-loopback host also needs --credentials
   --port <n>           For mcp: the HTTP port for --bind (default: 7331)
   --credentials <file> For mcp: "credential agent client" lines that authenticate callers of a remote HTTP bind
+  --benchmark          For mcp: measure startup, a snapshot rebuild, a long session, and concurrent calls; print the versioned JSON report and exit
+  --runs <n>           For mcp --benchmark: how many times the startup and snapshot cases run (default: 3)
   --starter <name>     For init: the theme starter to copy into the folder (default folder: .)
   --collections <a,b>  For inputs export: collections to carry; their references targets are added. For data refresh: collections to fetch (default: every collection)
   --collection <name>  For data transform-diff: the collection to compare when both configs declare several

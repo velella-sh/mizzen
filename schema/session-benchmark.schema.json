@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Mizzen session benchmark report",
+  "description": "The versioned document `mizzen mcp --benchmark` prints. It measures MCP startup, a snapshot rebuild after a source change, a long read-only session, and a batch of concurrent calls. Each measurement names its median time and the work it did: full source-tree fingerprints and full builds. A coalesced concurrent batch runs one source walk, not one per call, so two runs over the same input agree on the counts and the output digest even though their times differ.",
+  "type": "object",
+  "required": [
+    "version",
+    "node",
+    "platform",
+    "arch",
+    "runs",
+    "digest",
+    "measurements"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "description": "The report format. Only 1 exists."
+    },
+    "node": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The Node version the benchmark ran on."
+    },
+    "platform": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The platform, such as `linux`."
+    },
+    "arch": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The architecture, such as `x64`."
+    },
+    "runs": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "How many times the startup and snapshot cases ran."
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "SHA-256 of the measured build's output: `path\\0sha256` per file, sorted by path, hashed once more."
+    },
+    "measurements": {
+      "type": "array",
+      "description": "Every case, one per case id, in canonical order.",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": {
+        "$ref": "#/$defs/measurement"
+      }
+    }
+  },
+  "$defs": {
+    "case": {
+      "enum": [
+        "startup",
+        "snapshot",
+        "session",
+        "concurrent"
+      ],
+      "description": "The cost this measurement is about, in report order."
+    },
+    "measurement": {
+      "type": "object",
+      "required": [
+        "case",
+        "ms",
+        "calls",
+        "perCallMs",
+        "fingerprints",
+        "rebuilds"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "case": {
+          "$ref": "#/$defs/case"
+        },
+        "ms": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Total wall time of the case's operations, in milliseconds."
+        },
+        "calls": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Operations the case performed: site opens, snapshot rebuilds, or tool calls."
+        },
+        "perCallMs": {
+          "type": "number",
+          "minimum": 0,
+          "description": "`ms` divided by `calls`."
+        },
+        "fingerprints": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Full source-tree fingerprints the case ran. A coalesced concurrent batch runs one."
+        },
+        "rebuilds": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Full builds the case ran."
+        }
+      }
+    }
+  }
+}

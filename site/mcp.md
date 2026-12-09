@@ -13,6 +13,16 @@ mizzen mcp [dir] [--theme <dir>] [--allow-edits] [--print-config <client>]
 
 Protocol messages go to stdout. Logs go to stderr.
 
+## Measure a session
+
+`--benchmark` serves nothing: it copies the site, measures startup, a snapshot rebuild, a long read-only session, and a batch of concurrent calls, prints one versioned JSON report to stdout, and exits. A human line goes to stderr. `--runs <n>` sets how many times the startup and snapshot cases run (default 3).
+
+```bash
+mizzen mcp . --benchmark
+```
+
+The report is `SessionBenchmarkReport` version 1: each case's total time, its call count, and the source-tree walks and builds it did. A concurrent batch shares one refresh, so it reports one walk rather than one per call. See [MCP and session efficiency](https://github.com/velella-sh/mizzen/blob/main/docs/session-benchmark.md) for the contract, the diagnostics, and `schema/session-benchmark.schema.json`.
+
 ## Set up a client
 
 `--print-config` prints the configuration a client needs, for `claude-code`, `claude-desktop`, `cursor`, or `vscode`:

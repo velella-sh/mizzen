@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "node": "v24.11.0",
+  "platform": "linux",
+  "arch": "x64",
+  "runs": 3,
+  "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "measurements": [
+    {
+      "case": "startup",
+      "ms": 42.5,
+      "calls": 1,
+      "perCallMs": 42.5,
+      "fingerprints": 1,
+      "rebuilds": 1
+    },
+    {
+      "case": "snapshot",
+      "ms": 30,
+      "calls": 1,
+      "perCallMs": 30,
+      "fingerprints": 1,
+      "rebuilds": 1
+    },
+    {
+      "case": "session",
+      "ms": 12,
+      "calls": 4,
+      "perCallMs": 3,
+      "fingerprints": 4,
+      "rebuilds": 0
+    },
+    {
+      "case": "concurrent",
+      "ms": 8,
+      "calls": 4,
+      "perCallMs": 2,
+      "fingerprints": 1,
+      "rebuilds": 0
+    }
+  ]
+}
