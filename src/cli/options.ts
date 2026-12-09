@@ -246,6 +246,14 @@ export const CLI_OPTIONS: readonly CliOptionDefinition[] = [
     help: "  --credentials <file> For mcp: \"credential agent client\" lines that authenticate callers of a remote HTTP bind",
   },
   {
+    flags: "--benchmark",
+    help: "  --benchmark          For mcp: measure startup, a snapshot rebuild, a long session, and concurrent calls; print the versioned JSON report and exit",
+  },
+  {
+    flags: "--runs",
+    help: "  --runs <n>           For mcp --benchmark: how many times the startup and snapshot cases run (default: 3)",
+  },
+  {
     flags: "--starter",
     help: "  --starter <name>     For init: the theme starter to copy into the folder (default folder: .)",
   },

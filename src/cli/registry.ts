@@ -457,8 +457,8 @@ export const CLI_COMMANDS: readonly CliCommandDefinition[] = [
     phrase: "mcp",
     command: "mcp",
     args: ["[dir]"],
-    summary: "Serve the site to an AI client over MCP on stdio (read-only; --allow-edits adds apply_edit)",
-    help: "  mcp [dir]                 Serve the site to an AI client over MCP on stdio (read-only; --allow-edits adds apply_edit)",
+    summary: "Serve the site to an AI client over MCP on stdio (read-only; --allow-edits adds apply_edit; --benchmark measures a session)",
+    help: "  mcp [dir]                 Serve the site to an AI client over MCP on stdio (read-only; --allow-edits adds apply_edit; --benchmark measures a session)",
   },
   {
     phrase: "network check",
