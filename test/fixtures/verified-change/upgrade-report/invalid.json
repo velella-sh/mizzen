@@ -1,0 +1,42 @@
+{
+  "version": 2,
+  "surprise": true,
+  "from": {
+    "version": "next",
+    "source": "lockfile",
+    "surprise": 1
+  },
+  "to": {
+    "version": "",
+    "source": "package.json"
+  },
+  "status": "sideways",
+  "steps": [
+    {
+      "code": "Upgrade",
+      "scope": "runtime",
+      "status": "maybe",
+      "detail": ""
+    },
+    {
+      "code": "upgrade.package",
+      "scope": "package",
+      "status": "none",
+      "detail": "The site pins the engine."
+    },
+    {
+      "code": "upgrade.package",
+      "scope": "package",
+      "status": "none",
+      "detail": "The site pins the engine twice."
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "boom",
+      "severity": "fatal",
+      "message": "",
+      "help": ""
+    }
+  ]
+}

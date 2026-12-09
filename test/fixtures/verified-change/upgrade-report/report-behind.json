@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "from": {
+    "version": "0.2.12",
+    "source": "package.json",
+    "pos": {
+      "file": "package.json",
+      "line": 12,
+      "column": 23,
+      "endLine": 12,
+      "endColumn": 30
+    }
+  },
+  "to": {
+    "version": "0.2.13",
+    "source": "engine"
+  },
+  "status": "upgrade",
+  "steps": [
+    {
+      "code": "upgrade.package",
+      "scope": "package",
+      "status": "required",
+      "detail": "Upgrade @velella/mizzen from 0.2.12 to 0.2.13.",
+      "pos": {
+        "file": "package.json",
+        "line": 12,
+        "column": 23,
+        "endLine": 12,
+        "endColumn": 30
+      }
+    },
+    {
+      "code": "upgrade.config",
+      "scope": "config",
+      "status": "none",
+      "detail": "0.2.13 records no required config change; the running engine reads mizzen.yml unchanged."
+    },
+    {
+      "code": "upgrade.content",
+      "scope": "content",
+      "status": "none",
+      "detail": "0.2.13 records no required content change; existing pages build unchanged."
+    },
+    {
+      "code": "upgrade.theme",
+      "scope": "theme",
+      "status": "none",
+      "detail": "0.2.13 records no required theme change; the theme stays as it is."
+    },
+    {
+      "code": "upgrade.outputs",
+      "scope": "outputs",
+      "status": "none",
+      "detail": "0.2.13 records no required output change; every output writes the same files."
+    },
+    {
+      "code": "upgrade.contracts",
+      "scope": "contracts",
+      "status": "none",
+      "detail": "0.2.13 records no required contract change; the package exports are unchanged."
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "upgrade.package-behind",
+      "severity": "warning",
+      "message": "The site pins @velella/mizzen 0.2.12, older than the running engine 0.2.13.",
+      "help": "Install @velella/mizzen@0.2.13, then run `mizzen doctor` again.",
+      "pos": {
+        "file": "package.json",
+        "line": 12,
+        "column": 23,
+        "endLine": 12,
+        "endColumn": 30
+      }
+    }
+  ]
+}
