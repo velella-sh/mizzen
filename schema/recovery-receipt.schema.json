@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Mizzen recovery rollback receipt",
+  "description": "`.mizzen/recovery-receipt.json`: the versioned `RecoveryReceipt` that `mizzen reproduce` writes when a recovery pass moved state. It names the pass id, the action ids it belongs to, and every move from its original site-relative path to the quarantine that now holds those bytes. `mizzen reproduce --rollback` reverses the moves, preserving any original path that has since become healthy.",
+  "type": "object",
+  "required": ["version", "id", "actions", "moves"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "description": "The receipt format. Only 1 exists; Mizzen 0.2.13 reads it."
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "SHA-256 over the action ids and moves, so an equivalent pass has the same id."
+    },
+    "actions": {
+      "type": "array",
+      "description": "The action ids this receipt belongs to, sorted.",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "moves": {
+      "type": "array",
+      "description": "Every move recovery made, in order.",
+      "items": { "$ref": "#/$defs/move" }
+    }
+  },
+  "$defs": {
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!/)(?!.*\\\\)(?!.*(^|/)\\.{1,2}($|/)).+$",
+      "description": "A path relative to the site root, with forward slashes and no `..` segment."
+    },
+    "move": {
+      "type": "object",
+      "description": "One path recovery moved, and where it moved it to.",
+      "required": ["from", "to", "kind"],
+      "additionalProperties": false,
+      "properties": {
+        "from": { "$ref": "#/$defs/path", "description": "The path before the move." },
+        "to": { "$ref": "#/$defs/path", "description": "The path after the move." },
+        "kind": {
+          "enum": ["quarantine", "restore"],
+          "description": "`quarantine` moves a damaged artifact aside; `restore` puts a healthy replaced output back."
+        }
+      }
+    }
+  }
+}

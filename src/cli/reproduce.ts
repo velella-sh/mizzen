@@ -2,6 +2,9 @@
 import { join } from "node:path";
 import { cacheProofCommand } from "./cache-proof.ts";
 import { build } from "../pipeline/build.ts";
+import { rollbackRecovery, RecoveryReceiptError } from "../recovery/rollback.ts";
+import { recoveryPasses, recoveryText } from "../recovery/report.ts";
+import { runRecovery } from "../recovery/run.ts";
 import {
   BUILD_REPORT_PATH,
   buildReportOf,
@@ -17,7 +20,7 @@ import {
 } from "../reproduce/manifest.ts";
 
 export interface ReproduceOptions {
-  /** The report to reproduce. */
+  /** The report to reproduce; empty for `--cache-proof`, `--recover`, and `--rollback`. */
   readonly manifest: string;
   /** Site root. */
   readonly root: string;
@@ -28,6 +31,10 @@ export interface ReproduceOptions {
   readonly check: boolean;
   /** Run a cache proof over the output folder instead of reproducing the report. */
   readonly cacheProof?: boolean;
+  /** Run recovery only, then stop; no report is read and nothing is built. */
+  readonly recover?: boolean;
+  /** Undo one recovery pass from this rollback receipt. */
+  readonly rollback?: string;
   readonly format: "text" | "json";
   readonly asOf?: string;
   readonly base?: string;
@@ -44,6 +51,32 @@ function preflightJson(preflight: Preflight): unknown {
   return { ok: preflight.ok, problems: preflight.problems };
 }
 
+/** Undoes one recovery pass; a receipt this version cannot read is a usage error, never a silent no-op. */
+async function rollback(options: ReproduceOptions): Promise<ReproduceResult> {
+  try {
+    const result = await rollbackRecovery({ root: options.root, receipt: options.rollback! });
+    if (options.format === "json") return { code: 0, output: `${JSON.stringify(result, null, 2)}\n`, problems: [] };
+    const lines = [
+      ...result.restored.map((path) => `recovery rollback: restored ${path}`),
+      ...result.preserved.map((path) => `recovery rollback: preserved ${path}`),
+    ];
+    return { code: 0, output: `${lines.join("\n")}\n`, problems: [] };
+  } catch (error) {
+    if (error instanceof RecoveryReceiptError) return { code: 2, output: "", problems: [error.message] };
+    throw error;
+  }
+}
+
+/** Runs recovery alone, so a project whose migration died can be cleaned before it has a build report. */
+async function recoverOnly(options: ReproduceOptions): Promise<ReproduceResult> {
+  const recovery = await runRecovery({ root: options.root, out: options.out });
+  return {
+    code: recoveryPasses(recovery.report) ? 0 : 1,
+    output: options.format === "json" ? `${JSON.stringify(recovery.report, null, 2)}\n` : recoveryText(recovery.report),
+    problems: [],
+  };
+}
+
 /**
  * Reads `options.manifest`, names every missing input or incompatible version, then builds without the cache and
  * compares the fresh report with the recorded one. A fatal preflight problem stops before the build.
@@ -51,10 +84,18 @@ function preflightJson(preflight: Preflight): unknown {
  * With `cacheProof`, the build runs and the cache proof restores its finished output under every hazard instead of
  * comparing reports. The proof writes `.mizzen/cache-proof.json` and exits `1` when any hazard published bytes that
  * differ from the build, so a cache that would hand a build wrong output fails the run.
+ *
+ * Every mode first runs one recovery pass: abandoned locks and staging folders move aside, and a corrupt cache entry
+ * or interrupted migration journal is quarantined instead of deleted. The pass writes `.mizzen/recovery.json` and,
+ * when it moved something, `.mizzen/recovery-receipt.json`; `--rollback` reads that receipt.
  */
 export async function reproduce(options: ReproduceOptions): Promise<ReproduceResult> {
+  if (options.rollback !== undefined) return rollback(options);
+  if (options.recover === true) return recoverOnly(options);
+
+  const recovery = await runRecovery({ root: options.root, out: options.out });
   if (options.cacheProof === true) {
-    return cacheProofCommand({
+    const proof = await cacheProofCommand({
       root: options.root,
       out: options.out,
       themeRoot: options.themeRoot,
@@ -62,6 +103,7 @@ export async function reproduce(options: ReproduceOptions): Promise<ReproduceRes
       ...(options.asOf === undefined ? {} : { asOf: options.asOf }),
       ...(options.base === undefined ? {} : { base: options.base }),
     });
+    return recoveryPasses(recovery.report) ? proof : { code: 1, output: proof.output, problems: proof.problems };
   }
 
   const read = await readBuildReport(options.manifest);
@@ -74,11 +116,15 @@ export async function reproduce(options: ReproduceOptions): Promise<ReproduceRes
     ...(asOf === undefined ? {} : { asOf }),
     ...(options.base === undefined ? {} : { base: options.base }),
   });
+  const passed = recoveryPasses(recovery.report);
 
   if (options.check) {
     return {
-      code: preflight.ok ? 0 : 1,
-      output: options.format === "json" ? `${JSON.stringify(preflightJson(preflight), null, 2)}\n` : preflightText(preflight),
+      code: passed && preflight.ok ? 0 : 1,
+      output:
+        options.format === "json"
+          ? `${JSON.stringify({ recovery: recovery.report, ...(preflightJson(preflight) as object) }, null, 2)}\n`
+          : `${recoveryText(recovery.report)}${preflightText(preflight)}`,
       problems: [],
     };
   }
@@ -111,11 +157,11 @@ export async function reproduce(options: ReproduceOptions): Promise<ReproduceRes
 
   const output =
     options.format === "json"
-      ? `${JSON.stringify({ preflight: preflightJson(preflight), comparison }, null, 2)}\n`
-      : `${preflightText(preflight)}${comparisonText(comparison)}`;
+      ? `${JSON.stringify({ recovery: recovery.report, preflight: preflightJson(preflight), comparison }, null, 2)}\n`
+      : `${recoveryText(recovery.report)}${preflightText(preflight)}${comparisonText(comparison)}`;
   const errors = result.diagnostics.filter((finding) => finding.severity === "error");
   return {
-    code: errors.length === 0 && read.report.outputs.hash === report.outputs.hash ? 0 : 1,
+    code: passed && errors.length === 0 && read.report.outputs.hash === report.outputs.hash ? 0 : 1,
     output,
     problems: [],
   };

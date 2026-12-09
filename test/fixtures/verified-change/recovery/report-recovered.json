@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "outcome": "recovered",
+  "actions": [
+    {
+      "id": "cache-lock:.mizzen/cache/.lock",
+      "hazard": "cache-lock",
+      "status": "recovered",
+      "path": ".mizzen/cache/.lock",
+      "quarantine": ".mizzen/recovery/1111111111111111/.mizzen/cache/.lock",
+      "code": "recovery.cache-lock-abandoned"
+    },
+    {
+      "id": "cache-staging:.mizzen/cache/.tmp-entry",
+      "hazard": "cache-staging",
+      "status": "recovered",
+      "path": ".mizzen/cache/.tmp-entry",
+      "quarantine": ".mizzen/recovery/2222222222222222/.mizzen/cache/.tmp-entry",
+      "code": "recovery.cache-staging-abandoned"
+    },
+    {
+      "id": "cache-entry:.mizzen/cache/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "hazard": "cache-entry",
+      "status": "recovered",
+      "path": ".mizzen/cache/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "quarantine": ".mizzen/recovery/3333333333333333/.mizzen/cache/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "code": "recovery.cache-entry-corrupt"
+    },
+    {
+      "id": "build-staging:.dist-build-abc",
+      "hazard": "build-staging",
+      "status": "recovered",
+      "path": ".dist-build-abc",
+      "quarantine": ".mizzen/recovery/4444444444444444/.dist-build-abc",
+      "code": "recovery.build-interrupted"
+    },
+    {
+      "id": "build-replaced:.dist-build-abc-replaced",
+      "hazard": "build-replaced",
+      "status": "recovered",
+      "path": ".dist-build-abc-replaced",
+      "quarantine": "dist",
+      "code": "recovery.build-restored"
+    },
+    {
+      "id": "migration-journal:.mizzen/import-journal.json",
+      "hazard": "migration-journal",
+      "status": "recovered",
+      "path": ".mizzen/import-journal.json",
+      "quarantine": ".mizzen/recovery/5555555555555555/.mizzen/import-journal.json",
+      "code": "recovery.migration-interrupted"
+    }
+  ],
+  "receipt": ".mizzen/recovery-receipt.json"
+}
