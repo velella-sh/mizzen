@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "source": "import",
+  "before": {
+    "label": "source",
+    "urls": [
+      "/",
+      "/guide/"
+    ],
+    "hashes": {
+      "/": "1111111111111111111111111111111111111111111111111111111111111111",
+      "/guide/": "2222222222222222222222222222222222222222222222222222222222222222"
+    },
+    "redirects": [],
+    "fingerprint": "a58461812f736199fd2d91fad25eb245bc923a822e549d742f51771a9dbfab2c"
+  },
+  "after": {
+    "label": "generated",
+    "urls": [
+      "/",
+      "/guide/"
+    ],
+    "hashes": {
+      "/": "1111111111111111111111111111111111111111111111111111111111111111",
+      "/guide/": "2222222222222222222222222222222222222222222222222222222222222222"
+    },
+    "redirects": [
+      "/old/ /guide/ 301"
+    ],
+    "fingerprint": "6803f193753d3a828db26ed050db22872737a3497114fad62bd94582524f4a45"
+  },
+  "categories": [
+    {
+      "category": "urls",
+      "status": "preserved",
+      "before": 2,
+      "after": 2,
+      "changed": 0
+    },
+    {
+      "category": "content",
+      "status": "preserved",
+      "before": 2,
+      "after": 2,
+      "changed": 0
+    },
+    {
+      "category": "order",
+      "status": "preserved",
+      "before": 2,
+      "after": 2,
+      "changed": 0
+    },
+    {
+      "category": "rollback",
+      "status": "preserved",
+      "before": 2,
+      "after": 2,
+      "changed": 0
+    }
+  ],
+  "findings": [],
+  "passed": true
+}

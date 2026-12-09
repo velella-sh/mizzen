@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { test } from "node:test";
 import type { Ajv2020 as Ajv2020Class, ValidateFunction } from "ajv/dist/2020.js";
-import { cliSchemaDocument } from "../src/cli/registry.ts";
+import { cliSchemaDocument } from "../src/cli/schema.ts";
 
 // ajv is CommonJS: its default export is the class at run time, but its types name it.
 const Ajv2020 = createRequire(import.meta.url)("ajv/dist/2020.js") as typeof Ajv2020Class;

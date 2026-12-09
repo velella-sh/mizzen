@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Mizzen migration assurance",
+  "description": "The versioned `MigrationAssurance` record `mizzen diff --assurance` writes for two builds and `mizzen import --assurance` writes for a migration. It answers one question in four parts — did the change keep every address, the content behind it, the order a reader meets them in, and a way back to the state before the change? The two surfaces are fingerprinted, so a saved record proves which state it compared, and `passed` is true exactly when every category is preserved.",
+  "type": "object",
+  "required": ["version", "source", "before", "after", "categories", "findings", "passed"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "description": "The record format. Only 1 exists; Mizzen 0.2.12 reads it."
+    },
+    "source": {
+      "enum": ["diff", "import"],
+      "description": "The entry point that produced the record: two built folders, or one migration."
+    },
+    "before": { "$ref": "#/$defs/surface" },
+    "after": { "$ref": "#/$defs/surface" },
+    "categories": {
+      "type": "array",
+      "description": "Exactly the four categories, in the order `urls`, `content`, `order`, `rollback`.",
+      "minItems": 4,
+      "maxItems": 4,
+      "prefixItems": [
+        { "allOf": [{ "$ref": "#/$defs/category" }, { "type": "object", "properties": { "category": { "const": "urls" } } }] },
+        { "allOf": [{ "$ref": "#/$defs/category" }, { "type": "object", "properties": { "category": { "const": "content" } } }] },
+        { "allOf": [{ "$ref": "#/$defs/category" }, { "type": "object", "properties": { "category": { "const": "order" } } }] },
+        { "allOf": [{ "$ref": "#/$defs/category" }, { "type": "object", "properties": { "category": { "const": "rollback" } } }] }
+      ],
+      "items": false
+    },
+    "findings": {
+      "type": "array",
+      "description": "Every reason a category is not preserved, sorted by category, then path, then code.",
+      "items": { "$ref": "#/$defs/finding" }
+    },
+    "passed": {
+      "type": "boolean",
+      "description": "True exactly when every category's status is `preserved`."
+    }
+  },
+  "allOf": [
+    {
+      "if": { "required": ["passed"], "properties": { "passed": { "const": true } } },
+      "then": { "properties": { "findings": { "type": "array", "maxItems": 0 } } }
+    }
+  ],
+  "$defs": {
+    "surface": {
+      "type": "object",
+      "description": "One side of the comparison: what a build or a source project published.",
+      "required": ["label", "urls", "hashes", "redirects", "fingerprint"],
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What the report shows for this side; never an absolute folder path."
+        },
+        "urls": {
+          "type": "array",
+          "description": "Every address this side answers, in published order, each once.",
+          "uniqueItems": true,
+          "items": { "type": "string" }
+        },
+        "hashes": {
+          "type": "object",
+          "description": "Each address's content hash, keyed by the address itself.",
+          "additionalProperties": { "$ref": "#/$defs/hash" }
+        },
+        "redirects": {
+          "type": "array",
+          "description": "The redirect rules this side carries, normalized to `from target 301` and sorted.",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "fingerprint": {
+          "$ref": "#/$defs/hash",
+          "description": "SHA-256 of the surface's addresses, hashes, and redirects as canonical JSON."
+        }
+      }
+    },
+    "hash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "A SHA-256 as 64 lowercase hexadecimal characters."
+    },
+    "category": {
+      "type": "object",
+      "description": "One category's counts and the status they imply.",
+      "required": ["category", "status", "before", "after", "changed"],
+      "additionalProperties": false,
+      "properties": {
+        "category": { "enum": ["urls", "content", "order", "rollback"] },
+        "status": {
+          "enum": ["preserved", "changed", "lost"],
+          "description": "`lost` for any loss, else `changed` for any difference, else `preserved`."
+        },
+        "before": { "$ref": "#/$defs/count", "description": "How many items the before side held." },
+        "after": { "$ref": "#/$defs/count", "description": "How many items the after side holds." },
+        "changed": { "$ref": "#/$defs/count", "description": "How many items differ between the two sides." }
+      }
+    },
+    "count": { "type": "integer", "minimum": 0 },
+    "finding": {
+      "type": "object",
+      "description": "One positioned reason a category is not preserved.",
+      "required": ["category", "code", "path", "message"],
+      "additionalProperties": false,
+      "properties": {
+        "category": { "enum": ["urls", "content", "order", "rollback"] },
+        "code": {
+          "type": "string",
+          "pattern": "^assurance\\.[a-z]+(?:-[a-z]+)*$",
+          "description": "A stable code such as `assurance.url-lost`; a code is never reused for another meaning."
+        },
+        "path": { "type": "string", "minLength": 1, "description": "The address, source file, or path the finding names." },
+        "message": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

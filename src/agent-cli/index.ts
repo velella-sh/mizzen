@@ -21,7 +21,8 @@ import {
   statusCommand,
 } from "./run.ts";
 import { commandSchema, schemaList, SCHEMA_VERSION, unknownSchema } from "./schema.ts";
-import { cliCommandNames, cliOptionFlags, cliSchemaDocument } from "../cli/registry.ts";
+import { cliCommandNames } from "../cli/registry.ts";
+import { cliOptionFlags, cliSchemaDocument } from "../cli/schema.ts";
 
 /** The agent subcommands, for help and errors. */
 export const AGENT_COMMANDS = ["capabilities", "schema", "session", "task"] as const;

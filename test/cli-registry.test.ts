@@ -13,10 +13,9 @@ import {
   CLI_CONTRACT_VERSION,
   CLI_OPTIONS,
   cliCommandNames,
-  cliOptionFlags,
-  cliSchemaDocument,
   renderUsage,
 } from "../src/cli/registry.ts";
+import { cliOptionFlags, cliSchemaDocument } from "../src/cli/schema.ts";
 
 const HELP_FIXTURE = readFileSync(new URL("./fixtures/cli-foundation/help.txt", import.meta.url), "utf8").replace(/\n$/, "");
 

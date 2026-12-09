@@ -157,6 +157,7 @@ Options:
   --allow <ids>        For import: comma-separated manual-item ids recorded as reviewed, with --fail-on-manual
   --previous <file>   For import algolia: compare a complete export with a previous search-migration.json
   --proof-card <file>  For import: also write the public migration proof card to this file
+  --assurance <file>   For diff and import: write the lossless-upgrade record (URLs, content, order, rollback) and fail when it is not lossless
   --corpus <manifest>  For import: evaluate the pinned public sites and compare with the recorded baseline
   --max-entries <n>    For diff --format markdown: table rows before "N more" (default: 50)
   --link-base <url>    For diff --format markdown: link page URLs under this base

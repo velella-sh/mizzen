@@ -1,9 +1,7 @@
 /** `mizzen build`, `mizzen check`, `mizzen dev`, `mizzen doctor`, `mizzen edit apply`, `mizzen edit verify`, `mizzen export`, `mizzen pack`, `mizzen readiness`, `mizzen verify`, and `mizzen watch`: build a site, report diagnostics, serve it while developing, preflight a site, apply or verify an agent patch, write an offline export, print a context pack, score a build for agents, check a build, or rebuild on change. */
-import { access, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { createRequire } from "node:module";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { availableParallelism, tmpdir } from "node:os";
-import { dirname, isAbsolute, join, resolve, sep } from "node:path";
-import { fileURLToPath } from "node:url";
+import { dirname, join, resolve } from "node:path";
 import { loadConfig } from "../config/load.ts";
 import { readAsOfFlag, todayOf } from "../dates/as-of.ts";
 import { version } from "../index.ts";
@@ -85,6 +83,7 @@ import { RUBRIC } from "../readiness/rubric.ts";
 import type { ReadinessDimension } from "../contracts/readiness.ts";
 import type { OfflineExportFormat } from "../contracts/output.ts";
 import { CLI_NAME, cliCommandNames, renderUsage } from "./registry.ts";
+import { resolveThemeRoot } from "./theme-root.ts";
 
 /** The command name on the PATH. */
 export const NAME = CLI_NAME;
@@ -111,19 +110,7 @@ function editFormat(raw: string): EditFormat | undefined {
 /** Layout used when a page names none and the site's defaults name none. */
 const DEFAULT_LAYOUT = "doc";
 
-/**
- * The `lateen` checkout beside a source tree, used when a site configures no theme while developing this repository.
- * A packed CLI must not inherit it: from `dist/` the same relative path lands in `node_modules/@velella/lateen`, which
- * would make the engine depend on a theme it does not ship. So a fallback that resolves inside any `node_modules` tree
- * is refused, while the checkout beside a developer's source tree still works.
- */
-export function siblingThemeRoot(moduleUrl: string): string | undefined {
-  const path = fileURLToPath(new URL("../../../lateen", moduleUrl));
-  return path.split(sep).includes("node_modules") ? undefined : path;
-}
-
-/** Folder of a `lateen` checkout beside this package, or `undefined` in a packed install. */
-const SIBLING_THEME = siblingThemeRoot(import.meta.url);
+export { resolveThemeRoot, siblingThemeRoot } from "./theme-root.ts";
 
 export const usage = renderUsage();
 export type Io = {
@@ -490,6 +477,8 @@ type DiffOpts = {
   readonly maxEntries?: number;
   readonly linkBase?: string;
   readonly theme?: string;
+  /** `--assurance <file>`: write the lossless-upgrade record for the two builds. */
+  readonly assurance?: string;
 };
 
 type ReproduceOpts = {
@@ -542,6 +531,8 @@ type ImportOpts = {
   readonly corpus?: string;
   /** `--proof-card <file>`: also write the public migration proof card for this import. */
   readonly proofCard?: string;
+  /** `--assurance <file>`: also write the lossless-migration record for this import. */
+  readonly assurance?: string;
 };
 
 type ConformanceOpts = ChangeConformanceOptions & { readonly command: "conformance" };
@@ -610,55 +601,6 @@ type Parsed =
         | PropagationOpts
         | AuthorOpts;
     };
-
-async function exists(path: string): Promise<boolean> {
-  try {
-    await access(path);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/** Resolves a theme package name from `from` (a folder that may hold node_modules). */
-function resolvePackage(name: string, from: string): string | undefined {
-  try {
-    const require = createRequire(join(from, "package.json"));
-    return dirname(require.resolve(`${name}/package.json`));
-  } catch {
-    try {
-      const require = createRequire(join(from, "noop.js"));
-      return dirname(require.resolve(`${name}/package.json`));
-    } catch {
-      return undefined;
-    }
-  }
-}
-
-/**
- * Picks the theme root: `--theme`, then `theme.name` in the site config (path or package),
- * then a `lateen` checkout beside this package when it exists.
- */
-export async function resolveThemeRoot(siteRoot: string, themeFlag: string | undefined): Promise<string | undefined> {
-  if (themeFlag !== undefined) return resolve(themeFlag);
-
-  const { config } = loadConfig(siteRoot);
-  const name = config.theme.name;
-  if (name !== undefined && name.length > 0) {
-    if (name.startsWith(".") || name.startsWith("/") || isAbsolute(name)) {
-      return resolve(siteRoot, name);
-    }
-    if (await exists(resolve(siteRoot, name))) return resolve(siteRoot, name);
-    const fromSite = resolvePackage(name, siteRoot);
-    if (fromSite !== undefined) return fromSite;
-    const fromCwd = resolvePackage(name, process.cwd());
-    if (fromCwd !== undefined) return fromCwd;
-    return undefined;
-  }
-
-  if (SIBLING_THEME !== undefined && (await exists(SIBLING_THEME))) return SIBLING_THEME;
-  return undefined;
-}
 
 /**
  * Parses `mizzen edit apply ...`. A two-word command keeps room for the other subcommands an
@@ -1239,6 +1181,7 @@ function parseDiff(args: readonly string[]): Parsed {
   let maxEntries: number | undefined;
   let linkBase: string | undefined;
   let theme: string | undefined;
+  let assurance: string | undefined;
   for (let i = 0; i < args.length; i++) {
     const arg = args[i]!;
     const value = (): string => {
@@ -1253,6 +1196,7 @@ function parseDiff(args: readonly string[]): Parsed {
         if (!(DIFF_FORMATS as readonly string[]).includes(raw)) return { error: `--format for diff must be text, json, or markdown, not ${raw}` };
         format = raw as DiffFormat;
       } else if (arg === "--base") base = value();
+      else if (arg === "--assurance") assurance = value();
       else if (arg === "--fail-on") {
         const kinds = parseFailOn(value());
         if (typeof kinds === "string") return { error: kinds };
@@ -1276,6 +1220,7 @@ function parseDiff(args: readonly string[]): Parsed {
   }
   if (base === undefined && dirs.length !== 2) return { error: "diff needs two built folders: mizzen diff <a> <b>" };
   if (base !== undefined && dirs.length > 1) return { error: "diff --base takes at most one site folder" };
+  if (assurance !== undefined && base !== undefined) return { error: "--assurance compares two built folders; it is not valid with --base" };
   return {
     options: {
       command: "diff",
@@ -1287,6 +1232,7 @@ function parseDiff(args: readonly string[]): Parsed {
       ...(maxEntries === undefined ? {} : { maxEntries }),
       ...(linkBase === undefined ? {} : { linkBase }),
       ...(theme === undefined ? {} : { theme }),
+      ...(assurance === undefined ? {} : { assurance }),
     },
   };
 }
@@ -1443,18 +1389,20 @@ function parseImport(args: readonly string[]): Parsed {
   let previous: string | undefined;
   let corpus: string | undefined;
   let proofCard: string | undefined;
+  let assurance: string | undefined;
   let failOnManual = false;
   const allow: string[] = [];
   for (let i = 0; i < args.length; i++) {
     const arg = args[i]!;
     if (arg === "-h" || arg === "--help") return { help: true };
-    if (arg === "--out" || arg === "--previous" || arg === "--corpus" || arg === "--proof-card") {
+    if (arg === "--out" || arg === "--previous" || arg === "--corpus" || arg === "--proof-card" || arg === "--assurance") {
       const next = args[++i];
       if (next === undefined || next.startsWith("-")) return { error: `${arg} needs a value` };
       if (arg === "--out") out = next;
       else if (arg === "--previous") previous = next;
       else if (arg === "--corpus") corpus = next;
-      else proofCard = next;
+      else if (arg === "--proof-card") proofCard = next;
+      else assurance = next;
     } else if (arg === "--fail-on-manual") {
       failOnManual = true;
     } else if (arg === "--allow") {
@@ -1474,6 +1422,7 @@ function parseImport(args: readonly string[]): Parsed {
     if (previous !== undefined) return { error: "--previous is only supported by the algolia importer" };
     if (failOnManual || allow.length > 0) return { error: "--fail-on-manual and --allow are not valid with --corpus" };
     if (proofCard !== undefined) return { error: "--proof-card is not valid with --corpus" };
+    if (assurance !== undefined) return { error: "--assurance is not valid with --corpus" };
     return { options: { command: "import", root: root ?? ".", corpus, ...(out === undefined ? {} : { out }) } };
   }
   if (name === undefined) return { error: "import needs an importer name: mizzen import <name> [dir]" };
@@ -1487,6 +1436,7 @@ function parseImport(args: readonly string[]): Parsed {
       ...(allow.length === 0 ? {} : { allow }),
       ...(previous === undefined ? {} : { previous }),
       ...(proofCard === undefined ? {} : { proofCard }),
+      ...(assurance === undefined ? {} : { assurance }),
     },
   };
 }
@@ -2381,7 +2331,7 @@ export async function main(args: readonly string[], io: Io = {}): Promise<number
       return await runImport(options.name!, options.root, { log, error }, options.out, {
         ...(options.failOnManual === undefined ? {} : { failOnManual: options.failOnManual }),
         ...(options.allow === undefined ? {} : { allow: options.allow }),
-      }, options.previous, options.proofCard);
+      }, options.previous, options.proofCard, options.assurance);
     } catch (err) {
       error(`${NAME}: ${err instanceof Error ? err.message : String(err)}`);
       return 2;
@@ -2438,6 +2388,7 @@ export async function main(args: readonly string[], io: Io = {}): Promise<number
         ...(options.maxEntries === undefined ? {} : { maxEntries: options.maxEntries }),
         ...(options.linkBase === undefined ? {} : { linkBase: options.linkBase }),
         ...(themeRoot === undefined ? {} : { themeRoot }),
+        ...(options.assurance === undefined ? {} : { assurance: options.assurance }),
       },
       { write, error },
     );

@@ -855,6 +855,10 @@ export const CLI_OPTIONS: readonly CliOptionDefinition[] = [
     help: "  --proof-card <file>  For import: also write the public migration proof card to this file",
   },
   {
+    flags: "--assurance",
+    help: "  --assurance <file>   For diff and import: write the lossless-upgrade record (URLs, content, order, rollback) and fail when it is not lossless",
+  },
+  {
     flags: "--corpus",
     help: "  --corpus <manifest>  For import: evaluate the pinned public sites and compare with the recorded baseline",
   },
@@ -1047,30 +1051,4 @@ export function cliCommandNames(): readonly string[] {
   const seen = new Set<string>();
   for (const entry of CLI_COMMANDS) seen.add(entry.command);
   return [...seen];
-}
-
-/** Every `--flag` the help documents, in order and without duplicates. */
-export function cliOptionFlags(): readonly string[] {
-  const seen = new Set<string>();
-  for (const match of renderUsage().matchAll(/(--[A-Za-z][\w-]*)/g)) seen.add(match[1]!);
-  return [...seen];
-}
-
-/**
- * The versioned schema of the whole CLI surface, generated from the same registry that renders the help and gates the
- * parser. `mizzen agent schema cli` prints this document: a client reads the commands, their arguments, and the
- * options without parsing help text, and the document cannot name a command the binary does not dispatch.
- */
-export function cliSchemaDocument(packageVersion: string): Record<string, unknown> {
-  return {
-    version: CLI_CONTRACT_VERSION,
-    package: packageVersion,
-    commands: CLI_COMMANDS.map((entry) => ({
-      phrase: entry.phrase,
-      command: entry.command,
-      args: entry.args,
-      summary: entry.summary,
-    })),
-    options: CLI_OPTIONS.map((entry) => entry.flags),
-  };
 }

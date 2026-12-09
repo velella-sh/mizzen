@@ -1,0 +1,120 @@
+{
+  "version": 1,
+  "problems": [
+    {
+      "id": "version",
+      "code": "assurance.version",
+      "path": "/version"
+    },
+    {
+      "id": "unknown-key",
+      "code": "assurance.unknown-key",
+      "path": "/surprise"
+    },
+    {
+      "id": "source",
+      "code": "assurance.type",
+      "path": "/source"
+    },
+    {
+      "id": "surface-unknown-key",
+      "code": "assurance.unknown-key",
+      "path": "/before/surprise"
+    },
+    {
+      "id": "surface-label",
+      "code": "assurance.type",
+      "path": "/after/label"
+    },
+    {
+      "id": "surface-urls",
+      "code": "assurance.type",
+      "path": "/before/urls"
+    },
+    {
+      "id": "duplicate-url",
+      "code": "assurance.duplicate-url",
+      "path": "/before/urls/3"
+    },
+    {
+      "id": "surface-hashes",
+      "code": "assurance.type",
+      "path": "/before/hashes"
+    },
+    {
+      "id": "hash",
+      "code": "assurance.hash",
+      "path": "/before/hashes/~1"
+    },
+    {
+      "id": "path",
+      "code": "assurance.path",
+      "path": "/before/hashes/~1ghost~1"
+    },
+    {
+      "id": "surface-redirects",
+      "code": "assurance.type",
+      "path": "/after/redirects"
+    },
+    {
+      "id": "fingerprint-shape",
+      "code": "assurance.hash",
+      "path": "/after/fingerprint"
+    },
+    {
+      "id": "fingerprint",
+      "code": "assurance.fingerprint",
+      "path": "/after/fingerprint"
+    },
+    {
+      "id": "categories-length",
+      "code": "assurance.type",
+      "path": "/categories"
+    },
+    {
+      "id": "category-order",
+      "code": "assurance.category",
+      "path": "/categories/1/category"
+    },
+    {
+      "id": "status",
+      "code": "assurance.type",
+      "path": "/categories/0/status"
+    },
+    {
+      "id": "count",
+      "code": "assurance.type",
+      "path": "/categories/0/before"
+    },
+    {
+      "id": "findings",
+      "code": "assurance.type",
+      "path": "/findings"
+    },
+    {
+      "id": "finding-category",
+      "code": "assurance.category",
+      "path": "/findings/0/category"
+    },
+    {
+      "id": "finding-field",
+      "code": "assurance.type",
+      "path": "/findings/0/code"
+    },
+    {
+      "id": "passed-type",
+      "code": "assurance.type",
+      "path": "/passed"
+    },
+    {
+      "id": "inconsistent",
+      "code": "assurance.inconsistent",
+      "path": "/passed"
+    },
+    {
+      "id": "invalid",
+      "code": "assurance.invalid",
+      "path": ""
+    }
+  ]
+}

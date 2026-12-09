@@ -171,3 +171,6 @@ export const MAINTAINABILITY_GATES_VERSION = 1;
 
 /** The production validation report: the pinned sites and workflows a release candidate reproduces, and what `mizzen verify --validation` compares against. */
 export const PRODUCTION_VALIDATION_VERSION = 1;
+
+/** The Lossless Upgrades and Migrations record: the four facts one change must preserve, for two builds or one import. */
+export const MIGRATION_ASSURANCE_VERSION = 1;

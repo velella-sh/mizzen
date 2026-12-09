@@ -2,15 +2,19 @@
  * `mizzen diff <a> <b>` and `mizzen diff --base <ref> [dir]`: compare two builds and print what changed.
  *
  * The command exits 0 whenever it ran, whatever it found. `--fail-on` names the kinds of finding that make it exit 1
- * instead (see {@link FAIL_KINDS}); there is no default failure on any difference. A usage problem, such as a folder
- * without a manifest, exits 2.
+ * instead (see {@link FAIL_KINDS}); there is no default failure on any difference. `--assurance <file>` also writes the
+ * lossless-upgrade record and exits 1 when the change is not lossless. A usage problem, such as a folder without a
+ * manifest, exits 2.
  */
+import { writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { DiffUsageError, diffBuilds } from "../diff/index.ts";
 import { DEFAULT_MAX_ENTRIES, formatDiff, type DiffFormat } from "../diff/format.ts";
 import { pendingChanges } from "../diff/changes.ts";
 import { diffAgainstRef } from "../diff/ref.ts";
 import type { BlockKind, SiteDiff } from "../diff/types.ts";
+import { assuranceOf, migrationAssuranceJson, migrationAssuranceText } from "../migration/assurance.ts";
+import { buildSurface } from "../migration/surface.ts";
 
 /** The change types `--change-type` can name, one per kind the report emits. */
 export const CHANGE_TYPES = [
@@ -51,6 +55,8 @@ export interface DiffCommand {
   readonly linkBase?: string;
   readonly themeRoot?: string;
   readonly defaultLayout?: string;
+  /** `--assurance <file>`: write the lossless-upgrade record for the two built folders. */
+  readonly assurance?: string;
 }
 
 export interface DiffIo {
@@ -137,6 +143,19 @@ export async function diffCommand(command: DiffCommand, io: DiffIo): Promise<num
         ...(command.linkBase === undefined ? {} : { linkBase: command.linkBase }),
       }),
     );
+    if (command.assurance !== undefined) {
+      const [a, b] = command.dirs;
+      if (a === undefined || b === undefined) throw new DiffUsageError("diff --assurance needs two built folders: mizzen diff <a> <b> --assurance <file>");
+      const before = await buildSurface(a, "before");
+      const after = await buildSurface(b, "after");
+      const assurance = assuranceOf({ source: "diff", before, after });
+      await writeFile(resolve(command.assurance), migrationAssuranceJson(assurance), { flag: "wx" });
+      io.write(migrationAssuranceText(assurance));
+      if (!assurance.passed) {
+        io.error(`mizzen: the change is not lossless; see ${command.assurance}.`);
+        return 1;
+      }
+    }
     const failed = failedKinds(diff, command.failOn);
     if (failed.length > 0) {
       io.error(`mizzen: diff failed on ${failed.join(", ")}.`);

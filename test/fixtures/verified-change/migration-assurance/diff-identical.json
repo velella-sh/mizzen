@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "source": "diff",
+  "before": {
+    "label": "build",
+    "urls": [
+      "/",
+      "/guide/a/",
+      "/guide/b/"
+    ],
+    "hashes": {
+      "/": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "/guide/a/": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "/guide/b/": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    },
+    "redirects": [],
+    "fingerprint": "14505a1bdc4579d95e6fa080ccaf2901d15c51272efb5f149ecb89150b0a28d0"
+  },
+  "after": {
+    "label": "build",
+    "urls": [
+      "/",
+      "/guide/a/",
+      "/guide/b/"
+    ],
+    "hashes": {
+      "/": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "/guide/a/": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "/guide/b/": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    },
+    "redirects": [],
+    "fingerprint": "14505a1bdc4579d95e6fa080ccaf2901d15c51272efb5f149ecb89150b0a28d0"
+  },
+  "categories": [
+    {
+      "category": "urls",
+      "status": "preserved",
+      "before": 3,
+      "after": 3,
+      "changed": 0
+    },
+    {
+      "category": "content",
+      "status": "preserved",
+      "before": 3,
+      "after": 3,
+      "changed": 0
+    },
+    {
+      "category": "order",
+      "status": "preserved",
+      "before": 3,
+      "after": 3,
+      "changed": 0
+    },
+    {
+      "category": "rollback",
+      "status": "preserved",
+      "before": 3,
+      "after": 3,
+      "changed": 0
+    }
+  ],
+  "findings": [],
+  "passed": true
+}
