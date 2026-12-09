@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "audience": [],
+  "digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "documents": [
+    {
+      "id": "en:index.md",
+      "url": "/",
+      "block": null,
+      "lang": "en",
+      "version": null,
+      "visibility": "public",
+      "title": "Home",
+      "text": "Welcome.",
+      "facets": { "section": ["Pages"] }
+    },
+    {
+      "id": "en:guide/install.md",
+      "url": "/guide/install/",
+      "block": "install",
+      "lang": "en",
+      "version": "1",
+      "visibility": ["staff"],
+      "title": "Install",
+      "text": "Install the package.",
+      "facets": { "section": ["guide"], "collection": ["guides"] }
+    }
+  ]
+}
