@@ -19,6 +19,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import type { AuditAlertRules, AuditDocument, AuditEvent, AuditFilter, AuditOutcome, TraceDocument, TraceEventStatus, TraceStage } from "../contracts/trace.ts";
 import { auditAlerts, auditJson, auditMarkdown, exportAudit, exportAuditJson, parseAudit, queryAudit, retainAudit, verifyAudit } from "../trace/audit.ts";
+import { formatActionableReport } from "../actionable/format.ts";
 import { exportJson, exportTrace } from "../trace/export.ts";
 import { handoffOf } from "../trace/handoff.ts";
 import { parseTrace } from "../trace/parse.ts";
@@ -510,7 +511,7 @@ function showText(trace: TraceDocument): string {
     ...summary.evidence.map((reference) => `evidence ${reference}`),
     ...(summary.truncation === undefined ? [] : [`truncation ${summary.truncation.summary}`]),
   ];
-  return `${lines.join("\n")}\n`;
+  return `${lines.join("\n")}\n${formatActionableReport(summary.actionable)}`;
 }
 
 /** The text `handoff` prints. */

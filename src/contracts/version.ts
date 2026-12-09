@@ -188,6 +188,9 @@ export const SOAK_REPORT_VERSION = 1;
 /** The Comprehensive Security Review: the threat model a release commits to and the outcome of every defense that model rests on. */
 export const SECURITY_REVIEW_VERSION = 1;
 
+/** The Actionable Observability report: one bottleneck, the rebuild causes, the next fixes, and located failures for `mizzen build --report` and `mizzen trace show`. */
+export const ACTIONABLE_REPORT_VERSION = 1;
+
 /** The Recovery Without State Loss report: the hazards one `mizzen reproduce` pass found and what it did with each. */
 export const RECOVERY_VERSION = 1;
 

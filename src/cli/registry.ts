@@ -555,8 +555,8 @@ export const CLI_COMMANDS: readonly CliCommandDefinition[] = [
     phrase: "trace show",
     command: "trace",
     args: ["<trace.json>"],
-    summary: "Print a recorded agent trace: task, snapshot, stages, and evidence",
-    help: "  trace show <trace.json>   Print a recorded agent trace: task, snapshot, stages, and evidence",
+    summary: "Print a recorded trace and its bottleneck, rebuild causes, failures, and fixes",
+    help: "  trace show <trace.json>   Print a recorded trace and its bottleneck, rebuild causes, failures, and fixes",
   },
   {
     phrase: "trace search",

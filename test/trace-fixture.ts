@@ -73,6 +73,7 @@ export function traceFixture(): TraceDocument {
     result: "install.proof.json",
     file: "docs/install.md",
     subtask: "verify",
+    links: { span: { line: 4, column: 1, endLine: 4, endColumn: 9 } },
     reason: "The doctor found one error.",
     cost: { contextTokens: 10, refillTokens: 5, toolCalls: 1 },
     durationMs: 8,
