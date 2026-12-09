@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "surfaces": ["cli", "schema", "sdk"],
+  "cases": [
+    {
+      "id": "compatible",
+      "input": "candidate-compatible.json",
+      "report": true,
+      "snapshot": true,
+      "passed": true,
+      "changes": [
+        ["sdk", "producer:readKnowledgeSnapshot", "added"],
+        ["sdk", "producer:readLegacySnapshot", "removed"]
+      ],
+      "codes": [],
+      "paths": []
+    },
+    {
+      "id": "announced",
+      "input": "candidate-announced.json",
+      "report": true,
+      "snapshot": true,
+      "passed": true,
+      "changes": [
+        ["sdk", "producer:readLegacySnapshot", "removed"]
+      ],
+      "codes": [],
+      "paths": []
+    },
+    {
+      "id": "breaking",
+      "input": "candidate-breaking.json",
+      "report": true,
+      "snapshot": true,
+      "passed": false,
+      "changes": [
+        ["cli", "doctor", "removed"]
+      ],
+      "codes": ["api.unannounced-breaking"],
+      "paths": ["/entries/2"]
+    },
+    {
+      "id": "early",
+      "input": "candidate-early.json",
+      "report": true,
+      "snapshot": true,
+      "passed": false,
+      "changes": [
+        ["sdk", "producer:readLegacySnapshot", "removed"]
+      ],
+      "codes": ["api.early-removal"],
+      "paths": ["/entries/6"]
+    },
+    {
+      "id": "changed",
+      "input": "candidate-changed.json",
+      "report": true,
+      "snapshot": true,
+      "passed": false,
+      "changes": [
+        ["sdk", "consumer:readKnowledgeSnapshot", "changed"]
+      ],
+      "codes": ["api.unannounced-breaking"],
+      "paths": ["/entries/5"]
+    },
+    {
+      "id": "missing-replacement",
+      "input": "candidate-missing-replacement.json",
+      "report": true,
+      "snapshot": true,
+      "passed": false,
+      "changes": [
+        ["schema", "legacy-schema", "removed"]
+      ],
+      "codes": ["api.missing-replacement"],
+      "paths": ["/entries/4"]
+    },
+    {
+      "id": "invalid",
+      "input": "snapshot-invalid.json",
+      "report": false,
+      "snapshot": false,
+      "codes": [
+        "api.id",
+        "api.kind",
+        "api.surface",
+        "api.signature",
+        "api.unknown-key",
+        "api.package",
+        "api.version"
+      ],
+      "paths": [
+        "/entries/2/id",
+        "/entries/3/kind",
+        "/entries/4/surface",
+        "/entries/5/signature",
+        "/entries/6/extra",
+        "/package",
+        "/version"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Mizzen API snapshot",
+  "description": "The versioned `ApiSnapshot` that `mizzen api snapshot` writes: every public export one release publishes, by surface — a CLI command phrase, a checked-in schema, or an SDK export with its normalized signature. Its identity is `surface:id`, the same key the public stability snapshot uses, so `mizzen api freeze` can join the two and refuse a breaking change the baseline never announced.",
+  "type": "object",
+  "required": ["version", "package", "entries"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "description": "The snapshot format. Only 1 exists; Mizzen 0.2.12 reads it."
+    },
+    "package": {
+      "type": "string",
+      "pattern": "^(?:0|[1-9]\\d*)\\.(?:0|[1-9]\\d*)\\.(?:0|[1-9]\\d*)$",
+      "description": "The release whose exports this is, as a semver string such as `0.2.11`."
+    },
+    "entries": {
+      "type": "array",
+      "description": "Every exported name, sorted by surface then id, with one entry per `surface:id`.",
+      "items": { "$ref": "#/$defs/entry" }
+    }
+  },
+  "$defs": {
+    "surface": {
+      "enum": ["cli", "schema", "sdk"],
+      "description": "The three surfaces a release promises: a command line, a checked-in schema, an SDK export."
+    },
+    "kind": {
+      "enum": ["function", "class", "interface", "type", "enum", "variable", "namespace", "command", "schema"],
+      "description": "What the export declares. `variable` folds `const`, `let`, and `var`."
+    },
+    "entry": {
+      "type": "object",
+      "description": "One public export and, when the declaration states one, its normalized shape.",
+      "required": ["surface", "id", "kind"],
+      "additionalProperties": false,
+      "properties": {
+        "surface": { "$ref": "#/$defs/surface" },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The command phrase, the schema file name, or `<subpackage>:<export>` for an SDK export."
+        },
+        "kind": { "$ref": "#/$defs/kind" },
+        "signature": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The normalized arguments or signature, when the declaration states one; an SDK export's signatures joined by ` | `."
+        }
+      }
+    }
+  }
+}

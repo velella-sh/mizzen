@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "baseline": "0.2.11",
+  "candidate": "0.3.0",
+  "passed": true,
+  "changes": [
+    {
+      "surface": "sdk",
+      "id": "producer:readKnowledgeSnapshot",
+      "change": "added",
+      "breaking": false,
+      "announced": true,
+      "path": "/entries/6"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:readLegacySnapshot",
+      "change": "removed",
+      "breaking": true,
+      "announced": true,
+      "path": "/entries/6"
+    }
+  ],
+  "problems": []
+}
