@@ -1,0 +1,22 @@
+{
+  "version": 2,
+  "threatModel": {
+    "assets": [
+      { "id": "published-bytes", "promise": "" },
+      { "id": "cosmic-rays", "promise": "Nowhere." }
+    ],
+    "boundaries": [
+      { "id": "untrusted-content", "untrusted": "Markdown.", "checks": ["no-such-check"] }
+    ],
+    "assumptions": ["ok", ""],
+    "surprise": true
+  },
+  "checks": [
+    { "id": "time-travel", "status": "maybe" },
+    { "id": "tarball-files", "status": "passed", "surprise": true },
+    { "id": "no-machine-path", "status": "passed", "inspected": -1 },
+    { "id": "no-credential", "status": "passed", "detail": "   " },
+    { "id": "private-withheld", "status": "passed", "pos": { "file": "", "line": 0, "column": 1, "endLine": 1, "endColumn": 1 } }
+  ],
+  "surprise": true
+}

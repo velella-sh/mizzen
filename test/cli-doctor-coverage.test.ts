@@ -74,7 +74,7 @@ const NO_THEME: Record<string, string> = {
   "index.md": "# Hello\n",
 };
 
-test("a clean site accounts for all eight checks and adds no coverage findings", async () => {
+test("a clean site accounts for all nine checks and adds no coverage findings", async () => {
   const root = tree(VALID);
   try {
     const report = await doctorReport({ root, themeRoot: THEME, defaultLayout: "doc" });
@@ -88,6 +88,7 @@ test("a clean site accounts for all eight checks and adds no coverage findings",
       theme: "passed",
       render: "passed",
       output: "passed",
+      security: "passed",
     });
     assert.deepEqual(report.diagnostics, [], "nothing is reported for a clean site");
 
@@ -112,6 +113,7 @@ test("malformed content fails its own check without failing the later ones", asy
       theme: "passed",
       render: "passed",
       output: "passed",
+      security: "passed",
     });
     const ids = report.diagnostics.map((found) => found.id);
     assert.ok(ids.includes("page.duplicate-url"), "the content finding is reported");
@@ -135,6 +137,7 @@ test("runtime and config failures are attributed to their own checks", async () 
       theme: "passed",
       render: "passed",
       output: "passed",
+      security: "passed",
     });
 
     const runtimeReport = await doctorReport({
@@ -152,6 +155,7 @@ test("runtime and config failures are attributed to their own checks", async () 
       theme: "passed",
       render: "passed",
       output: "passed",
+      security: "passed",
     });
     assert.deepEqual(runtimeReport.diagnostics.map((found) => found.id), ["doctor.node-version"]);
   } finally {
@@ -160,7 +164,7 @@ test("runtime and config failures are attributed to their own checks", async () 
   }
 });
 
-test("a missing theme skips three checks, keeps the content finding, and says so in JSON and SARIF", async () => {
+test("a missing theme skips four checks, keeps the content finding, and says so in JSON and SARIF", async () => {
   const root = tree({ ...NO_THEME, ...DUPLICATE_URLS });
   const before = readdirSync(root).sort();
   try {
@@ -174,10 +178,11 @@ test("a missing theme skips three checks, keeps the content finding, and says so
       theme: "skipped",
       render: "skipped",
       output: "skipped",
+      security: "skipped",
     });
     const skipped = report.diagnostics.filter((found) => found.id === "doctor.check-skipped");
-    assert.equal(skipped.length, 3, "theme, render, and output each account for themselves");
-    assert.deepEqual(skipped.map((found) => found.severity), ["info", "info", "info"], "a skip never fails a site");
+    assert.equal(skipped.length, 4, "theme, render, output, and security each account for themselves");
+    assert.deepEqual(skipped.map((found) => found.severity), ["info", "info", "info", "info"], "a skip never fails a site");
     assert.equal(skipped.every((found) => found.help !== undefined), true, "every skip says what to provide");
     assert.ok(skipped.some((found) => /theme check was skipped: no theme root/.test(found.message)));
 
@@ -189,7 +194,7 @@ test("a missing theme skips three checks, keeps the content finding, and says so
     };
     assert.equal(machine.version, 1);
     assert.ok(machine.diagnostics.some((found) => found.id === "page.duplicate-url"), "the content finding survives");
-    assert.equal(machine.diagnostics.filter((found) => found.id === "doctor.check-skipped").length, 3);
+    assert.equal(machine.diagnostics.filter((found) => found.id === "doctor.check-skipped").length, 4);
     assert.equal(
       machine.diagnostics.filter((found) => found.id === "doctor.check-skipped").every((found) => found.severity === "info"),
       true,
@@ -204,7 +209,7 @@ test("a missing theme skips three checks, keeps the content finding, and says so
     assert.ok(run.tool.driver.rules.some((rule) => rule.id === "doctor.check-skipped"));
     assert.equal(
       run.results.filter((result) => result.ruleId === "doctor.check-skipped" && result.level === "note").length,
-      3,
+      4,
     );
     assert.deepEqual(readdirSync(root).sort(), before, "the site is untouched");
   } finally {
@@ -226,6 +231,7 @@ test("a missing source still runs the theme check and skips only what depends on
       theme: "failed",
       render: "skipped",
       output: "skipped",
+      security: "skipped",
     });
     const ids = report.diagnostics.map((found) => found.id);
     assert.ok(ids.includes("doctor.source-missing"));
@@ -256,12 +262,13 @@ test("a throwing layout keeps the content findings and marks the unverified stag
       theme: "passed",
       render: "skipped",
       output: "skipped",
+      security: "skipped",
     });
     const ids = report.diagnostics.map((found) => found.id);
     assert.ok(ids.includes("page.duplicate-url"), "the content finding survives the build failure");
     assert.ok(ids.includes("doctor.build-failed"));
     const skipped = report.diagnostics.filter((found) => found.id === "doctor.check-skipped");
-    assert.equal(skipped.length, 2);
+    assert.equal(skipped.length, 3);
     assert.ok(skipped.every((found) => /the build check could not finish/.test(found.message)));
 
     assert.deepEqual(await doctorReport({ root, themeRoot: theme, defaultLayout: "doc" }), report);
@@ -296,6 +303,27 @@ test("temporary folders are removed on success and failure, and the site is unto
     rmSync(root, { recursive: true, force: true });
     rmSync(tmpRoot, { recursive: true, force: true });
     rmSync(theme, { recursive: true, force: true });
+  }
+});
+
+test("a published credential fails the security check at the file that carries it", async () => {
+  // A page whose body renders a live-looking credential into the output: the review scans the written bytes, not the
+  // source, so a value that reaches `dist` is a real leak and must fail the run.
+  const secret = `npm_${"a".repeat(36)}`;
+  const root = tree({ ...VALID, "leak.md": `---\ntitle: Leak\n---\n\n${secret}\n` });
+  try {
+    const report = await doctorReport({ root, themeRoot: THEME, defaultLayout: "doc" });
+    assert.equal(states(report).security, "failed", "the security check fails on a leaked credential");
+    const finding = report.diagnostics.find((found) => found.id === "security-review.no-credential");
+    assert.ok(finding, "the credential finding is reported");
+    assert.equal(finding.severity, "error");
+    assert.match(finding.pos?.file ?? "", /leak\/index\.(?:html|md)/, "the finding points at the output file");
+
+    const text = capture();
+    assert.equal(await main(["doctor", root, "--theme", THEME], text.io), 1);
+    assert.match(text.logs.join("\n"), /security-review\.no-credential/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });
 

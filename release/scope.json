@@ -3769,6 +3769,34 @@
       "epic": 2159,
       "issue": 2175,
       "release": "0.2.12"
+    },
+    {
+      "id": "security-assurance-1",
+      "title": "Comprehensive Security Review: public contract and fixtures",
+      "status": "shipped",
+      "test": "test/security-review-spec.test.ts",
+      "epic": 2157,
+      "issue": 2167,
+      "release": "0.2.12"
+    },
+    {
+      "id": "security-assurance-2",
+      "title": "Comprehensive Security Review enforced through mizzen doctor",
+      "status": "shipped",
+      "test": "test/security-review-doctor.test.ts",
+      "epic": 2157,
+      "issue": 2168,
+      "release": "0.2.12"
+    },
+    {
+      "id": "security-assurance-3",
+      "title": "Comprehensive Security Review verified from the installed package",
+      "status": "shipped",
+      "case": "acc-0212-security-review",
+      "test": "test/verified-change/security-review.test.ts",
+      "epic": 2157,
+      "issue": 2169,
+      "release": "0.2.12"
     }
   ]
 }

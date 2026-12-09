@@ -38,6 +38,7 @@ import { acceptReceiptChain } from "./receipt-chain.ts";
 import { acceptIndependentConformance } from "./independent-conformance.ts";
 import { acceptProductionProof } from "./production-proof.ts";
 import { acceptSoakReliability } from "./soak-reliability.ts";
+import { acceptSecurityReview } from "./security-review.ts";
 
 /** Runs one CLI command and returns its exit status and output. */
 export interface RunResult {
@@ -2317,6 +2318,7 @@ export const CASES: readonly AcceptanceCase[] = [
   { id: "acc-0212-production-proof", title: "Reproduce a production validation report over pinned sites and workflows twice from the installed package", run: acceptProductionProof },
   { id: "acc-0210-receipt-chain", title: "Verify the change-to-publish receipt chain offline through conformance and trace replay", run: acceptReceiptChain },
   { id: "acc-0212-independent-conformance", title: "Verify the producer and consumer contracts with an independent implementation through conformance", run: acceptIndependentConformance },
+  { id: "acc-0212-security-review", title: "Run the security review through mizzen doctor twice from the installed package", run: acceptSecurityReview },
   externalEvidence,
   coverageDrivenAuthoring,
   blog,

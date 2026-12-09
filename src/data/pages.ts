@@ -47,7 +47,7 @@ import { lifecycleOf, listedForMachines, replacementOf } from "./lifecycle.ts";
 import type { Template } from "./template.ts";
 import { viewUrls, viewsOf } from "./views.ts";
 import { DEFAULT_TOC } from "../model/toc.ts";
-import { normalizeVisibility, resolveVisibility, stripVisibilityBlocks } from "../permissions/visibility.ts";
+import { stripVisibilityBlocksAndText, normalizeVisibility, resolveVisibility } from "../permissions/visibility.ts";
 
 /** What {@link buildRecordPages} needs. */
 export interface RecordPagesOptions {
@@ -621,7 +621,8 @@ export async function buildRecordPages(options: RecordPagesOptions): Promise<Rec
       const visibility = declaredVisibility.problem === undefined
         ? resolveVisibility(declaredVisibility.visibility, entry.visibility, config.visibility)
         : "private";
-      stripVisibilityBlocks(tree, options.audience ?? []);
+      const twin = stripVisibilityBlocksAndText(tree, options.audience ?? [], source.body);
+      const twinBody = twin.text;
       applyRecordLinks(tree, {
         collections,
         config: config.collections,
@@ -633,7 +634,7 @@ export async function buildRecordPages(options: RecordPagesOptions): Promise<Rec
       });
 
       const rendered = await markdownToHtml(tree, source.path);
-      const markdown = twinOf(parsed.children, source.body, scope);
+      const markdown = twinOf(parsed.children, twinBody, scope);
       const frontMatter: Record<string, unknown> = {
         ...filled.data,
         layout: rendering.layout ?? (typeof filled.data.layout === "string" ? filled.data.layout : "record"),

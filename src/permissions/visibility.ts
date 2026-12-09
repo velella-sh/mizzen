@@ -90,13 +90,30 @@ function directiveName(node: { readonly name?: unknown }): string {
   return typeof node.name === "string" ? node.name.toLowerCase() : "";
 }
 
+/** A half-open span in a source string: `[start, end)`, the offsets `stripVisibilityBlocks` records. */
+export interface SourceRange {
+  readonly start: number;
+  readonly end: number;
+}
+
+/** The source span a node covers, when the parser recorded offsets for it. */
+function nodeRange(node: { readonly position?: { readonly start?: { readonly offset?: number }; readonly end?: { readonly offset?: number } } }): SourceRange | undefined {
+  const start = node.position?.start?.offset;
+  const end = node.position?.end?.offset;
+  return start === undefined || end === undefined || end < start ? undefined : { start, end };
+}
+
 /**
  * Removes blocks the reader may not see and unwraps the audience blocks it may. `:::private` is removed for everyone;
  * `:::audience{name="internal finance"}` stays only when the reader holds every named audience. A block inherits its
  * page's rule first: a page the reader cannot see is filtered before this runs, so a block can narrow a page but never
  * widen it.
+ *
+ * When `removed` is passed, the source span of every block this removes — the whole `:::private`/`:::audience` container,
+ * including its fences — is appended, so a caller can blank the same text in the Markdown a page publishes. An audience
+ * block the reader holds is unwrapped, not removed, and is never recorded.
  */
-export function stripVisibilityBlocks(tree: Root, reader: readonly string[]): boolean {
+export function stripVisibilityBlocks(tree: Root, reader: readonly string[], removed?: SourceRange[]): boolean {
   let found = false;
   const visit = (parent: Parent): void => {
     const kept: Parent["children"] = [];
@@ -106,12 +123,18 @@ export function stripVisibilityBlocks(tree: Root, reader: readonly string[]): bo
         const name = directiveName(candidate);
         if (name === "private") {
           found = true;
+          const range = nodeRange(child as never);
+          if (range !== undefined) removed?.push(range);
           continue;
         }
         if (name === "audience") {
           found = true;
           const allowed = blockAudiences(candidate.attributes);
-          if (allowed.length === 0 || !allowed.every((audience) => reader.includes(audience))) continue;
+          if (allowed.length === 0 || !allowed.every((audience) => reader.includes(audience))) {
+            const range = nodeRange(child as never);
+            if (range !== undefined) removed?.push(range);
+            continue;
+          }
           const inner = child as Parent;
           visit(inner);
           kept.push(...inner.children);
@@ -125,6 +148,33 @@ export function stripVisibilityBlocks(tree: Root, reader: readonly string[]): bo
   };
   visit(tree);
   return found;
+}
+
+/**
+ * Replaces every hidden span of `text` with spaces, keeping its line breaks, so the text publishes none of that content
+ * while every offset, line, and column stays where it was. Ranges may nest; applying them from the end leaves the
+ * shorter, inner ones valid against the still-original prefix.
+ */
+export function blankSourceRanges(text: string, ranges: readonly SourceRange[]): string {
+  if (ranges.length === 0) return text;
+  let out = text;
+  for (const range of [...ranges].sort((a, b) => b.start - a.start)) {
+    const inner = out.slice(range.start, range.end);
+    const blanked = inner.replace(/[^\r\n]/g, " ");
+    out = `${out.slice(0, range.start)}${blanked}${out.slice(range.end)}`;
+  }
+  return out;
+}
+
+/**
+ * Strips the blocks `reader` may not see from `tree` and returns the Markdown `text` with the same blocks blanked, so a
+ * page's twin and `llms-full.txt` publish none of it. The blanked spans keep their length and line breaks, so every
+ * other offset, line, and column stays where it was.
+ */
+export function stripVisibilityBlocksAndText(tree: Root, reader: readonly string[], text: string): { readonly restricted: boolean; readonly text: string } {
+  const removed: SourceRange[] = [];
+  const restricted = stripVisibilityBlocks(tree, reader, removed);
+  return { restricted, text: blankSourceRanges(text, removed) };
 }
 
 /** The site URL a link names, with query and fragment dropped, or `undefined` when it leaves the site. */

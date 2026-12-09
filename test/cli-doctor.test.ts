@@ -267,6 +267,7 @@ test("the data check passes and fails on its own, and doctor reports the counts"
       theme: "passed",
       render: "passed",
       output: "passed",
+      security: "passed",
     });
     const summary = passed.diagnostics.find((diagnostic) => diagnostic.id === "doctor.data-summary");
     assert.match(summary?.message ?? "", /Data: 1 collection, 1 loaded, 1 read, 1 record kept, 0 skipped, 1 schema\./);

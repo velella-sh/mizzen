@@ -219,8 +219,8 @@ export const CLI_COMMANDS: readonly CliCommandDefinition[] = [
     phrase: "doctor",
     command: "doctor",
     args: ["[dir]"],
-    summary: "Check the config, content, output paths, runtime, and toolchain",
-    help: "  doctor [dir]              Check the config, content, output paths, runtime, and toolchain",
+    summary: "Check the config, content, output paths, runtime, toolchain, and security",
+    help: "  doctor [dir]              Check the config, content, output paths, runtime, toolchain, and security",
   },
   {
     phrase: "edit apply",
