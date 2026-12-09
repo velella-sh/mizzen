@@ -215,6 +215,7 @@ test("a report names the changed input and the chain to every rebuilt page, and 
     assert.equal(warm.renderedPages, 2, "the second snippet edit rebuilds its two includers");
     // The includers' expanded bodies changed with the snippet, so the report names both, the shared input, and the
     // chain to each rebuilt page, and leaves the page that shares nothing out.
+    assert.ok(warm.report !== undefined, "a warm rebuild with changes writes the report");
     assert.match(warm.report, /actionable v1 \(build\)/);
     assert.match(warm.report, /bottleneck output \/alpha\//);
     assert.match(warm.report, /rebuild changed: _snippets\/shared\.md \(changed\)/);
