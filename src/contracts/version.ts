@@ -185,6 +185,9 @@ export const API_SNAPSHOT_VERSION = 1;
 /** The Long-Running Reliability soak report: the reference output's digest and the outcome of every repeated build, watch session, concurrent gateway call, and crash recovery. */
 export const SOAK_REPORT_VERSION = 1;
 
+/** The Existing Importer Efficiency report: how many parses, front-matter splits, source reads, cache hits, and temporary files one import spent. */
+export const IMPORT_EFFICIENCY_VERSION = 1;
+
 /** The Comprehensive Security Review: the threat model a release commits to and the outcome of every defense that model rests on. */
 export const SECURITY_REVIEW_VERSION = 1;
 

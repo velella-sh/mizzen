@@ -41,7 +41,7 @@ import { runBehavior } from "./behavior.ts";
 import { runFederation } from "./federation.ts";
 import { runPropagation } from "./propagation.ts";
 import { runAuthor } from "./author.ts";
-import { runImport } from "./import.ts";
+import { importEfficiencyConflict, runImport } from "./import.ts";
 import { runCorpusImport } from "./import-corpus.ts";
 import { runHostingConfigImport } from "./import-hosting.ts";
 import { runRedirectImport } from "./import-redirects.ts";
@@ -545,6 +545,8 @@ type ImportOpts = {
   readonly proofCard?: string;
   /** `--assurance <file>`: also write the lossless-migration record for this import. */
   readonly assurance?: string;
+  /** `--efficiency`: print the versioned import-efficiency report instead of the migration preview. */
+  readonly efficiency?: boolean;
 };
 
 type ConformanceOpts = ChangeConformanceOptions & { readonly command: "conformance" };
@@ -1442,6 +1444,7 @@ function parseImport(args: readonly string[]): Parsed {
   let corpus: string | undefined;
   let proofCard: string | undefined;
   let assurance: string | undefined;
+  let efficiency = false;
   let failOnManual = false;
   const allow: string[] = [];
   for (let i = 0; i < args.length; i++) {
@@ -1455,7 +1458,8 @@ function parseImport(args: readonly string[]): Parsed {
       else if (arg === "--corpus") corpus = next;
       else if (arg === "--proof-card") proofCard = next;
       else assurance = next;
-    } else if (arg === "--fail-on-manual") {
+    } else if (arg === "--efficiency") efficiency = true;
+    else if (arg === "--fail-on-manual") {
       failOnManual = true;
     } else if (arg === "--allow") {
       const next = args[++i];
@@ -1475,7 +1479,7 @@ function parseImport(args: readonly string[]): Parsed {
     if (failOnManual || allow.length > 0) return { error: "--fail-on-manual and --allow are not valid with --corpus" };
     if (proofCard !== undefined) return { error: "--proof-card is not valid with --corpus" };
     if (assurance !== undefined) return { error: "--assurance is not valid with --corpus" };
-    return { options: { command: "import", root: root ?? ".", corpus, ...(out === undefined ? {} : { out }) } };
+    return { options: { command: "import", root: root ?? ".", corpus, ...(out === undefined ? {} : { out }), ...(efficiency ? { efficiency: true } : {}) } };
   }
   if (name === undefined) return { error: "import needs an importer name: mizzen import <name> [dir]" };
   return {
@@ -1484,6 +1488,7 @@ function parseImport(args: readonly string[]): Parsed {
       name,
       root: root ?? ".",
       ...(out === undefined ? {} : { out }),
+      ...(efficiency ? { efficiency: true } : {}),
       ...(failOnManual ? { failOnManual: true } : {}),
       ...(allow.length === 0 ? {} : { allow }),
       ...(previous === undefined ? {} : { previous }),
@@ -2420,11 +2425,14 @@ export async function main(args: readonly string[], io: Io = {}): Promise<number
 
   if (options.command === "import") {
     try {
-      if (options.corpus !== undefined) return await runCorpusImport(options.corpus, { log, error }, options.out);
+      if (options.corpus !== undefined) {
+        if (options.efficiency === true) return importEfficiencyConflict(error);
+        return await runCorpusImport(options.corpus, { log, error }, options.out);
+      }
       return await runImport(options.name!, options.root, { log, error }, options.out, {
         ...(options.failOnManual === undefined ? {} : { failOnManual: options.failOnManual }),
         ...(options.allow === undefined ? {} : { allow: options.allow }),
-      }, options.previous, options.proofCard, options.assurance);
+      }, options.previous, options.proofCard, options.assurance, options.efficiency);
     } catch (err) {
       error(`${NAME}: ${err instanceof Error ? err.message : String(err)}`);
       return 2;
