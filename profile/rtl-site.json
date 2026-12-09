@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "format": "mizzen-profile-corpus",
+  "site": "fixtures/rtl-site",
+  "pages": 5,
+  "budgets": {
+    "totalMs": 13562,
+    "stages": {
+      "config": 3590,
+      "discover": 100,
+      "front-matter": 146,
+      "markdown": 462,
+      "html": 110,
+      "model": 7104,
+      "render": 1470,
+      "outputs": 732
+    },
+    "outputs": {
+      "code-meta-check": 108,
+      "drift-report": 304,
+      "footnote-check": 110,
+      "link-check": 106,
+      "related": 104,
+      "search": 332,
+      "sourcemap": 110,
+      "trust": 226
+    }
+  }
+}

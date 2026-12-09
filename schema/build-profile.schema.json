@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://velella.sh/mizzen/schema/build-profile.schema.json",
+  "title": "Mizzen build profile",
+  "description": "`.mizzen/build-profile.json`: the versioned `BuildProfileReport` one build writes for `mizzen build --diagnose`. It names each stage's measured wall time, each output's measured wall time, the three largest costs, and the page counts the build saw, so an optimization is measured instead of asserted. Stages are in canonical order and outputs ascend by name, so the report's shape is the same on every build; the milliseconds are a measurement and differ between runs.",
+  "type": "object",
+  "required": ["version", "cached", "totalMs", "writeMs", "stages", "outputs", "bottlenecks", "counts"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "description": "The report format. Only 1 exists; Mizzen 0.2.13 reads it."
+    },
+    "cached": {
+      "type": "boolean",
+      "description": "True on a whole-build cache hit, where the output was restored and no stage but config ran."
+    },
+    "totalMs": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The build's whole wall time, in whole milliseconds."
+    },
+    "writeMs": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Publishing the site and its manifest and cache entry; it happens after the outputs stage, so no stage owns it."
+    },
+    "stages": {
+      "type": "array",
+      "description": "The eight stages, one entry per id, in canonical order. A stage that did not run reports 0.",
+      "minItems": 8,
+      "maxItems": 8,
+      "items": { "$ref": "#/$defs/stage" }
+    },
+    "outputs": {
+      "type": "array",
+      "description": "Every output that ran, ascending by name; empty on a cache hit or when every output is turned off. An output's time excludes the page renders it asked for, which the render stage measures.",
+      "items": { "$ref": "#/$defs/output" }
+    },
+    "bottlenecks": {
+      "type": "array",
+      "description": "Up to three largest measured costs, highest first, then by kind and id; empty when the build measured no time.",
+      "maxItems": 3,
+      "items": { "$ref": "#/$defs/bottleneck" }
+    },
+    "counts": { "$ref": "#/$defs/counts" }
+  },
+  "$defs": {
+    "stageId": {
+      "description": "One of the eight build stages, in the order a build runs them.",
+      "enum": ["config", "discover", "front-matter", "markdown", "html", "model", "render", "outputs"]
+    },
+    "stage": {
+      "type": "object",
+      "description": "One stage's measured wall time, in whole milliseconds.",
+      "required": ["id", "ms"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/stageId" },
+        "ms": { "type": "integer", "minimum": 0, "description": "The stage's wall time; 0 when it did not run." }
+      }
+    },
+    "output": {
+      "type": "object",
+      "description": "One output's measured wall time, in whole milliseconds, without the page renders it asked for.",
+      "required": ["name", "ms"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "description": "The output's name, as `outputs.<name>` turns it on or off." },
+        "ms": { "type": "integer", "minimum": 0, "description": "The output's wall time." }
+      }
+    },
+    "bottleneck": {
+      "type": "object",
+      "description": "One of the largest measured costs, as the report names it.",
+      "required": ["kind", "id", "ms", "share"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "enum": ["stage", "output"], "description": "Whether the cost belongs to a stage or to one output." },
+        "id": { "type": "string", "minLength": 1, "description": "The stage id or the output name." },
+        "ms": { "type": "integer", "minimum": 0, "description": "The measured wall time." },
+        "share": { "type": "number", "minimum": 0, "maximum": 1, "description": "The cost's share of totalMs, rounded to three decimals." }
+      }
+    },
+    "counts": {
+      "type": "object",
+      "description": "What the build measured, so a profile is read with the shape of the site it came from.",
+      "required": ["pages", "renderedPages", "cachedPages"],
+      "additionalProperties": false,
+      "properties": {
+        "pages": { "type": "integer", "minimum": 0, "description": "Source pages in the model; 0 on a whole-build cache hit." },
+        "renderedPages": { "type": "integer", "minimum": 0, "description": "Doc pages rendered rather than read from the per-page render cache." },
+        "cachedPages": { "type": "integer", "minimum": 0, "description": "Doc pages read from the per-page render cache." }
+      }
+    }
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://velella.sh/mizzen/schema/profile-corpus.schema.json",
+  "title": "Mizzen profile corpus",
+  "description": "A committed profile corpus: the fixture a reference profile was recorded from, its page count, and the ceiling each stage and output may spend. `mizzen build --diagnose --profile-corpus <file>` compares the build it just measured with this document and names every value over its ceiling, at that value's own line. A field version 1 does not name is refused, and every one of the eight stages needs a ceiling, so a stage cannot hide.",
+  "type": "object",
+  "required": ["version", "format", "site", "pages", "budgets"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "description": "The corpus format. Only 1 exists; Mizzen 0.2.13 reads it."
+    },
+    "format": {
+      "const": "mizzen-profile-corpus",
+      "description": "The document kind, so a build report or another JSON file is not read as a corpus by accident."
+    },
+    "site": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The fixture the profile was recorded from, relative to the repository root, `/`-separated."
+    },
+    "pages": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The doc pages the recorded build assembled; a different count names a different site."
+    },
+    "budgets": {
+      "type": "object",
+      "description": "The ceilings one build of the recorded site may spend.",
+      "required": ["totalMs", "stages", "outputs"],
+      "additionalProperties": false,
+      "properties": {
+        "totalMs": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The ceiling for the build's whole wall time, in whole milliseconds."
+        },
+        "stages": {
+          "type": "object",
+          "description": "One ceiling per stage, in whole milliseconds. Every stage id is required.",
+          "required": ["config", "discover", "front-matter", "markdown", "html", "model", "render", "outputs"],
+          "additionalProperties": false,
+          "properties": {
+            "config": { "$ref": "#/$defs/ceiling" },
+            "discover": { "$ref": "#/$defs/ceiling" },
+            "front-matter": { "$ref": "#/$defs/ceiling" },
+            "markdown": { "$ref": "#/$defs/ceiling" },
+            "html": { "$ref": "#/$defs/ceiling" },
+            "model": { "$ref": "#/$defs/ceiling" },
+            "render": { "$ref": "#/$defs/ceiling" },
+            "outputs": { "$ref": "#/$defs/ceiling" }
+          }
+        },
+        "outputs": {
+          "type": "object",
+          "description": "One ceiling per recorded output, by name, in whole milliseconds. An output the build runs without a ceiling here is left alone; a ceiling whose output the build did not run is refused.",
+          "propertyNames": { "minLength": 1 },
+          "additionalProperties": { "$ref": "#/$defs/ceiling" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "ceiling": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "A whole number of milliseconds a build may spend; equal to the measurement passes."
+    }
+  }
+}

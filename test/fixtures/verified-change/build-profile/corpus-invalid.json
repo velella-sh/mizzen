@@ -1,0 +1,18 @@
+{
+  "version": 2,
+  "format": "mizzen-build-profile",
+  "site": "",
+  "pages": -1,
+  "budgets": {
+    "totalMs": -1,
+    "stages": {
+      "config": 1,
+      "settings": 2
+    },
+    "outputs": {
+      "related": -1
+    },
+    "extra": 1
+  },
+  "extra": true
+}

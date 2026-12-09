@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { access, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, posix, relative, resolve, sep } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { loadConfig, CONFIG_FILE } from "../config/load.ts";
 import { normalizeBase } from "../content/permalink.ts";
 import { EVIDENCE_REPORT_PATH, evidenceReport } from "../evidence/report.ts";
@@ -25,6 +25,7 @@ import { createCssBundler, type CssBundle } from "../render/css.ts";
 import { loadRegistry } from "../render/registry.ts";
 import { resolveThemeSocial } from "../render/theme-social.ts";
 import { copyAssets } from "./assets.ts";
+import { loadOutputs } from "./outputs-load.ts";
 import { buildIslandModules, islandUrl } from "../render/islands.ts";
 import { cacheKey, cacheRootOf, includedSnippets, renderSettingsKey, restoreCache, writeCache, type CacheEntryFile } from "./cache.ts";
 import { createDiagnostics, diagnosticsReport, sortDiagnostics, type Diagnostics } from "./diagnostics.ts";
@@ -33,14 +34,18 @@ import { applyVersionRouting } from "../versions/apply.ts";
 import { buildDependencyGraph } from "./dependency-graph.ts";
 import { planInvalidation, formatInvalidationReport, type InvalidationPlan } from "./invalidation.ts";
 import { pruneRenderCache, pruneRenderEntries, readRenderInputs, recordKeyOf, recordShapeOf, renderCache, renderPageKey, writeRenderInputs, type RenderCache, type RenderCacheEntry } from "./render-cache.ts";
-import { moduleName } from "../runtime/modules.ts";
 import { EXAMPLES_LOCK_FILE, pinnedExamplesOf, readExamplesLock } from "../examples/pinned.ts";
 import { plannedSocialImages } from "../social/plan.ts";
 import { createRenderPool, renderOnePage, type RenderPool } from "./parallel.ts";
 import { buildPageTools, TOOL_ISLANDS_KEY } from "../tools/props.ts";
 import { placeholderDiagnostics } from "./placeholder-diagnostic.ts";
 import { buildStageReport, themeDigest, type BuildStageFacts } from "./stages.ts";
+import { buildProfileReport } from "./profile.ts";
+import type { BuildProfileReport } from "../contracts/build-profile.ts";
 import { contentManifestOf } from "./contents.ts";
+import type { BuildTimings } from "./timings.ts";
+
+export type { BuildTimings } from "./timings.ts";
 import type { ContentManifest } from "../contracts/content-manifest.ts";
 import { CONTENT_MANIFEST_VERSION } from "../contracts/version.ts";
 import { persistSearchIndex, searchBuildOf } from "../search-efficiency/build.ts";
@@ -122,18 +127,6 @@ export interface BuildOptions {
   readonly audience?: readonly string[];
 }
 
-/** Where a build spent its wall time, in milliseconds. */
-export interface BuildTimings {
-  /** Reading the site and building its model: config, discovery, front matter, Markdown, HTML, collections, evidence, and the cache reads that decide what to render. */
-  readonly dataMs: number;
-  /** Rendering pages through the theme, summed over every page the build rendered. */
-  readonly renderMs: number;
-  /** Running the outputs and checking their files, not counting the page renders they asked for. */
-  readonly outputsMs: number;
-  /** Writing the site, the manifest, and the cache entry. */
-  readonly writeMs: number;
-}
-
 /** What {@link build} wrote and found. */
 export interface BuildResult {
   /** Absolute path of the output folder. */
@@ -169,9 +162,13 @@ export interface BuildResult {
    * build carries no stage record, and `mizzen build --diagnose` writes it to `.mizzen/build-stages.json`.
    */
   readonly stages?: BuildStageReport | undefined;
+  /**
+   * Where this build spent its time, stage by stage and output by output. Absent unless `diagnose` is on:
+   * `mizzen build --diagnose` writes it to `.mizzen/build-profile.json`.
+   */
+  readonly profile?: BuildProfileReport | undefined;
   /** The efficiency report, only with `--diagnose`; `mizzen build --diagnose` writes `.mizzen/search-efficiency.json`. */
-  readonly search?: SearchEfficiencyReport | undefined;
-}
+  readonly search?: SearchEfficiencyReport | undefined;}
 
 /** The default folder of outputs: `src/outputs/` beside this file's folder. */
 const OUTPUTS_DIR = fileURLToPath(new URL("../outputs/", import.meta.url));
@@ -196,11 +193,6 @@ function isInside(path: string): boolean {
   return path.split("/").every((segment) => segment !== "" && segment !== "." && segment !== "..");
 }
 
-function isOutput(value: unknown): value is Output {
-  if (typeof value !== "object" || value === null) return false;
-  const { name, run } = value as { name?: unknown; run?: unknown };
-  return typeof name === "string" && typeof run === "function";
-}
 
 /** Where a preview build publishes its result, relative to the output folder. */
 const PREVIEW_REPORT_PATH = ".mizzen/doctor.json";
@@ -251,59 +243,6 @@ function previewDiffReport(baseline: Build, diff: SiteDiff): string {
  */
 function atPublicBase(head: Build, base: string): Build {
   return base === "" ? head : { ...head, pages: head.pages.map((page) => ({ ...page, url: underBase(page.url, base) })) };
-}
-
-/**
- * Reads every `*.ts` file of the outputs folder in file-name order and returns the outputs they export.
- * A file must export exactly one output, under any export name, and the output's `name` must equal the file name.
- * A file that exports no output is a helper and is not run.
- */
-async function loadOutputs(dir: string, diagnostics: Diagnostics): Promise<Output[]> {
-  if (!(await exists(dir))) {
-    diagnostics.error("output.missing-folder", `Output folder "${dir}" does not exist.`, {
-      help: "Point `outputsDir` at the folder of output files.",
-    });
-    return [];
-  }
-  const names = (await readdir(dir, { withFileTypes: true }))
-    .filter((entry) => entry.isFile() && moduleName(entry.name) !== null)
-    .map((entry) => entry.name)
-    .sort(byCodePoint);
-
-  const outputs: Output[] = [];
-  for (const file of names) {
-    let mod: Record<string, unknown>;
-    try {
-      mod = (await import(pathToFileURL(join(dir, file)).href)) as Record<string, unknown>;
-    } catch (err) {
-      const detail = err instanceof Error ? err.message : String(err);
-      diagnostics.error("output.load-failed", `Failed to load output "${file}": ${detail}.`, {
-        help: "Fix the file so Node can import it.",
-      });
-      continue;
-    }
-    const found = Object.keys(mod)
-      .sort(byCodePoint)
-      .map((key) => mod[key])
-      .filter(isOutput);
-    if (found.length === 0) continue;
-    if (found.length > 1) {
-      diagnostics.error("output.multiple", `Output file "${file}" exports ${found.length} outputs; it may export one.`, {
-        help: "Move the extra outputs into their own files.",
-      });
-      continue;
-    }
-    const output = found[0]!;
-    const expected = moduleName(file)!;
-    if (output.name !== expected) {
-      diagnostics.error("output.name-mismatch", `Output file "${file}" is named "${output.name}"; it must be "${expected}".`, {
-        help: "Make the output's name equal to its file name, without its extension.",
-      });
-      continue;
-    }
-    outputs.push(output);
-  }
-  return outputs;
 }
 
 /**
@@ -461,8 +400,19 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
           await commit(hit.staging, out);
           // Nothing had to rebuild: the cache entry was the whole output. `--diagnose` records that as an empty plan
           // and a stage record in which only the config stage ran.
+          const elapsedMs = performance.now() - startedAt;
           const empty = options.diagnose === true
             ? {
+                profile: buildProfileReport({
+                  cached: true,
+                  totalMs: elapsedMs,
+                  writeMs: 0,
+                  stageMs: { config: elapsedMs, discover: 0, "front-matter": 0, markdown: 0, html: 0, model: 0, render: 0, outputs: 0 },
+                  outputMs: [],
+                  pages: 0,
+                  renderedPages: 0,
+                  cachedPages: 0,
+                }),
                 invalidation: { complete: false, reasons: [], changes: [], outputs: [], collections: [] } as InvalidationPlan,
                 stages: buildStageReport({
                   configPath: CONFIG_FILE,
@@ -510,6 +460,9 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
   const renderRoot = cacheRoot === undefined ? undefined : join(cacheRoot, "render");
   for (const d of code.diagnostics) diagnostics.report(d);
 
+  // The config stage is everything from the start until the model is asked to build: reading the config, the overrides,
+  // the evidence and federation locks, and the cache key and restore decision. The model's own timers split the rest.
+  const configMs = performance.now() - startedAt;
   const model = await buildModel(root, {
     loaded: loadedConfig.config,
     ...(cacheRoot === undefined ? {} : { pageCacheDir: join(cacheRoot, "pages") }),
@@ -903,13 +856,18 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
   const outputsStartedAt = performance.now();
   /** Renders happen inside an output that asks for a page; that time belongs to rendering, not to the output. */
   const rendersBeforeOutputs = renderMs;
+  /** Wall time each output spent, not counting the page renders it asked for, so the sum is the outputs stage's own. */
+  const outputTimes: { name: string; ms: number }[] = [];
   try {
     for (const output of await loadOutputs(outputsDir, diagnostics)) {
       if (site.config.outputs[output.name] === false) continue;
+      const outputStartedAt = performance.now();
+      const rendersBeforeOutput = renderMs;
       for (const file of await output.run(site, ctx)) {
         produced.push(file);
         owner.set(file, output.name);
       }
+      outputTimes.push({ name: output.name, ms: performance.now() - outputStartedAt - (renderMs - rendersBeforeOutput) });
     }
   } finally {
     await pool?.close();
@@ -1098,6 +1056,29 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
             cached: false,
           } satisfies BuildStageFacts)
         : undefined;
+    const writeMs = performance.now() - writeStartedAt;
+    const modelMs = Math.max(0, dataMs - configMs - (model.timings.discoverMs + model.timings.frontMatterMs + model.timings.markdownMs + model.timings.htmlMs));
+    const profile = options.diagnose === true
+      ? buildProfileReport({
+          cached: false,
+          totalMs: performance.now() - startedAt,
+          writeMs,
+          stageMs: {
+            config: configMs,
+            discover: model.timings.discoverMs,
+            "front-matter": model.timings.frontMatterMs,
+            markdown: model.timings.markdownMs,
+            html: model.timings.htmlMs,
+            model: modelMs,
+            render: renderMs,
+            outputs: outputsMs,
+          },
+          outputMs: outputTimes,
+          pages: site.pages.length,
+          renderedPages,
+          cachedPages,
+        })
+      : undefined;
     return {
       out,
       files: fileList,
@@ -1105,10 +1086,11 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
       diagnostics: findings,
       renderedPages,
       cachedPages,
-      timings: { dataMs, renderMs, outputsMs, writeMs: performance.now() - writeStartedAt },
+      timings: { dataMs, renderMs, outputsMs, writeMs },
       ...(invalidation === undefined ? {} : { invalidation }),
       ...(report === "" ? {} : { report }),
       ...(stages === undefined ? {} : { stages }),
+      ...(profile === undefined ? {} : { profile }),
       ...(search === undefined ? {} : { search }),
     };
   } finally {

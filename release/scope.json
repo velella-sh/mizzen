@@ -3880,6 +3880,34 @@
       "epic": 2240,
       "issue": 2243,
       "release": "0.2.13"
+    },
+    {
+      "id": "real-profile-optimization-1",
+      "title": "Real-Profile Optimization: public contract, corpus, and fixtures",
+      "status": "shipped",
+      "test": "test/build-profile-spec.test.ts",
+      "epic": 2216,
+      "issue": 2217,
+      "release": "0.2.13"
+    },
+    {
+      "id": "real-profile-optimization-2",
+      "title": "Real-Profile Optimization: measured stages, outputs, and the corpus comparison",
+      "status": "shipped",
+      "test": "test/build-profile-diagnose.test.ts",
+      "epic": 2216,
+      "issue": 2218,
+      "release": "0.2.13"
+    },
+    {
+      "id": "real-profile-optimization-3",
+      "title": "Real-Profile Optimization: verify the profile from the installed package",
+      "status": "shipped",
+      "case": "acc-0213-real-profile-optimization",
+      "test": "test/verified-change/real-profile-optimization.test.ts",
+      "epic": 2216,
+      "issue": 2219,
+      "release": "0.2.13"
     }
   ]
 }
