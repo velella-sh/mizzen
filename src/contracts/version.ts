@@ -196,3 +196,6 @@ export const RECOVERY_RECEIPT_VERSION = 1;
 
 /** The Low-Touch Upgrades report: the version a site starts at, the version it ends at, and what each area needs. */
 export const UPGRADE_REPORT_VERSION = 1;
+
+/** The Index and Sync Efficiency report: the index one build wrote, how Pagefind read it, the previous index, and the change between them. */
+export const SEARCH_EFFICIENCY_VERSION = 1;

@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mizzen.dev/schema/search-efficiency.schema.json",
+  "title": "Index and Sync Efficiency report",
+  "description": "The version 1 report mizzen build --diagnose writes to .mizzen/search-efficiency.json.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "index", "pagefind", "previous", "change"],
+  "properties": {
+    "version": { "const": 1 },
+    "index": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "digest", "documents"],
+      "properties": {
+        "version": { "const": 1 },
+        "digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "documents": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "pagefind": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode", "records", "reused"],
+      "properties": {
+        "mode": { "enum": ["records", "disabled"] },
+        "records": { "type": "integer", "minimum": 0 },
+        "reused": { "type": "boolean" }
+      }
+    },
+    "previous": {
+      "anyOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["digest", "documents"],
+          "properties": {
+            "digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+            "documents": { "type": "integer", "minimum": 0 }
+          }
+        }
+      ]
+    },
+    "change": {
+      "anyOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["added", "updated", "deleted", "unchanged"],
+          "properties": {
+            "added": { "type": "integer", "minimum": 0 },
+            "updated": { "type": "integer", "minimum": 0 },
+            "deleted": { "type": "integer", "minimum": 0 },
+            "unchanged": { "type": "integer", "minimum": 0 }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -5,7 +5,7 @@
  */
 import type { SearchDocument, SearchIndex } from "./search-index.ts";
 import { visibleIndex } from "./search-index.ts";
-import { canonicalJson } from "../data/lock.ts";
+import { canonicalJson, sha256 } from "../data/lock.ts";
 import { retryDecision, type DurableRetryPolicy } from "../tasks/durable-retry.ts";
 
 /** The providers this engine adapts. */
@@ -89,6 +89,8 @@ export interface SearchReceipt {
   /** `verified` when the test query found the index, `synced` when no query was available, `failed` otherwise. */
   readonly outcome: "verified" | "synced" | "failed";
   readonly digest: string;
+  /** The digest of the index this sync diffed against, or `null` when it sent every document. */
+  readonly previousDigest?: string | null;
   readonly counts: {
     readonly added: number;
     readonly updated: number;
@@ -155,6 +157,7 @@ function baseReceipt(
   index: SearchIndex,
   target: SearchTarget,
   counts: SearchReceipt["counts"],
+  previousDigest: string | null,
 ): SearchReceipt {
   return {
     version: 1,
@@ -163,6 +166,7 @@ function baseReceipt(
     audience: target.audience ?? [],
     outcome: "synced",
     digest: index.digest,
+    previousDigest,
     counts,
     attempts: 1,
   };
@@ -197,7 +201,8 @@ export function diffIndex(previous: SearchIndex | undefined, next: SearchIndex):
   if (previous === undefined) {
     return { added: next.documents, updated: [], deleted: [], unchanged: [] };
   }
-  const before = new Map(previous.documents.map((document) => [document.id, canonicalJson(document)]));
+  // Only each document's digest is kept: the difference needs identity and bytes, not a second copy of every document.
+  const before = new Map(previous.documents.map((document) => [document.id, digestOfDocument(document)]));
   const added: SearchDocument[] = [];
   const updated: SearchDocument[] = [];
   const unchanged: SearchDocument[] = [];
@@ -206,7 +211,7 @@ export function diffIndex(previous: SearchIndex | undefined, next: SearchIndex):
     seen.add(document.id);
     const old = before.get(document.id);
     if (old === undefined) added.push(document);
-    else if (old === canonicalJson(document)) unchanged.push(document);
+    else if (old === digestOfDocument(document)) unchanged.push(document);
     else updated.push(document);
   }
   const deleted = previous.documents
@@ -218,6 +223,11 @@ export function diffIndex(previous: SearchIndex | undefined, next: SearchIndex):
 /** The writes a diff needs: new and changed documents as upserts, and removed ids as deletes. */
 export function diffOperations(diff: SearchDiff): SyncOperations {
   return { documents: [...diff.added, ...diff.updated], delete: diff.deleted };
+}
+
+/** The bytes identity of one document, as one SHA-256. */
+function digestOfDocument(document: SearchDocument): string {
+  return sha256(canonicalJson(document));
 }
 
 /** Refuses a non-2xx provider answer with the code its status implies. The body is not echoed, so no secret leaks. */
@@ -649,7 +659,7 @@ export async function syncSearch(options: SearchSyncOptions): Promise<SearchRece
     deleted: diff.deleted.length,
     unchanged: diff.unchanged.length,
   };
-  const receipt = baseReceipt(index, options.target, counts);
+  const receipt = baseReceipt(index, options.target, counts, options.previous === undefined ? null : options.previous.digest);
   const retry = options.retry ?? RETRY;
   const wait = options.wait ?? sleep;
   const query = options.query ?? index.documents[0]?.title;
