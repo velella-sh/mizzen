@@ -30,7 +30,7 @@ test("each acceptance case in the release scope appears next to its change in th
 });
 
 test("the upgrade page links the notes, names no consumer project, and the navigation reaches every new page", () => {
-  assert.match(read("site/upgrade.md"), /docs\/upgrade-0\.2\.11\.md/);
+  assert.match(read("site/upgrade.md"), /docs\/upgrade-0\.2\.12\.md/);
   assert.ok(!existsSync(new URL("../changelog.d/pending.md", import.meta.url)));
   const nav = parse(read("site/_data/navigation.yml")) as { main: { children: { url: string }[] }[] };
   const urls = new Set(nav.main.flatMap((group) => group.children.map((child) => child.url)));

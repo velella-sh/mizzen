@@ -31,7 +31,7 @@ async function root(): Promise<string> {
 function executor(step: WorkflowPackStep): WorkflowStepResult {
   switch (step.id) {
     case "plan-version":
-      return { outputs: { "version-plan": `version:${release.version}` }, evidence: [`version-diff:0.2.10->${release.version}`] };
+      return { outputs: { "version-plan": `version:${release.version}` }, evidence: [`version-diff:0.2.11->${release.version}`] };
     case "plan-changelog":
       return { outputs: { "changelog-plan": `changelog:${release.version}` }, evidence: ["changelog-link:CHANGELOG.md"] };
     case "plan-migration":
