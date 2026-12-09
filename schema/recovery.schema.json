@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Mizzen recovery report",
+  "description": "`.mizzen/recovery.json`: the versioned `RecoveryReport` that `mizzen reproduce` writes after every pass. It names the outcome and one action per hazard recovery handled — an abandoned cache lock, a cache staging folder, a corrupt or incompatible cache entry, a half-finished build staging or replaced output, or an interrupted migration journal. A recovered action names the quarantine path its bytes moved to; a preserved action names a live owner that kept its state; a failed action names a stable diagnostic code and a source position.",
+  "type": "object",
+  "required": ["version", "outcome", "actions"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "description": "The report format. Only 1 exists; Mizzen 0.2.13 reads it."
+    },
+    "outcome": {
+      "enum": ["clean", "recovered", "failed"],
+      "description": "`clean` when there was nothing to handle, `recovered` when every found hazard was handled, `failed` otherwise."
+    },
+    "actions": {
+      "type": "array",
+      "description": "Every action, sorted by hazard then path.",
+      "items": { "$ref": "#/$defs/action" }
+    },
+    "receipt": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!/)(?!.*\\\\)(?!.*(^|/)\\.{1,2}($|/)).+$",
+      "description": "The rollback receipt's path relative to the site root; present exactly when at least one move was made."
+    }
+  },
+  "$defs": {
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!/)(?!.*\\\\)(?!.*(^|/)\\.{1,2}($|/)).+$",
+      "description": "A path relative to the site root, with forward slashes and no `..` segment."
+    },
+    "id": {
+      "enum": ["cache-lock", "cache-staging", "cache-entry", "build-staging", "build-replaced", "migration-journal"],
+      "description": "One of the six hazards recovery recognises, in the order a report lists them."
+    },
+    "pos": {
+      "type": "object",
+      "description": "Where a preserved or failed action points: one site-relative file, 1-based, with the end not before the start.",
+      "required": ["file", "line", "column", "endLine", "endColumn"],
+      "additionalProperties": false,
+      "properties": {
+        "file": { "$ref": "#/$defs/path" },
+        "line": { "type": "integer", "minimum": 1 },
+        "column": { "type": "integer", "minimum": 1 },
+        "endLine": { "type": "integer", "minimum": 1 },
+        "endColumn": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "action": {
+      "type": "object",
+      "description": "One hazard and what recovery did with it.",
+      "required": ["id", "hazard", "status", "path"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Stable identifier: the hazard and the affected path."
+        },
+        "hazard": { "$ref": "#/$defs/id" },
+        "status": {
+          "enum": ["recovered", "preserved", "failed"],
+          "description": "`recovered` when state was moved, `preserved` when a live owner kept it, `failed` when it could not be handled."
+        },
+        "path": { "$ref": "#/$defs/path" },
+        "quarantine": {
+          "$ref": "#/$defs/path",
+          "description": "Where the moved bytes now live; required when status is `recovered`."
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A stable diagnostic code, such as `recovery.cache-lock-abandoned`."
+        },
+        "pos": { "$ref": "#/$defs/pos", "description": "Where the hazard sits, so a preserved or failed action names its location." }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "status": { "const": "recovered" } }, "required": ["status"] },
+          "then": { "properties": { "quarantine": { "$ref": "#/$defs/path" } }, "required": ["quarantine"] }
+        },
+        {
+          "if": { "properties": { "status": { "enum": ["preserved", "failed"] } }, "required": ["status"] },
+          "then": { "not": { "properties": { "quarantine": true }, "required": ["quarantine"] } }
+        }
+      ]
+    }
+  }
+}

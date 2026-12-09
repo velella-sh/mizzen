@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "id": "not-a-receipt",
+  "extra": true,
+  "actions": ["", ""],
+  "moves": [
+    {
+      "from": "../outside",
+      "to": ".mizzen/recovery/x",
+      "kind": "sideways",
+      "extra": 1
+    }
+  ]
+}

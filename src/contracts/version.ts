@@ -191,6 +191,12 @@ export const SECURITY_REVIEW_VERSION = 1;
 /** The Actionable Observability report: one bottleneck, the rebuild causes, the next fixes, and located failures for `mizzen build --report` and `mizzen trace show`. */
 export const ACTIONABLE_REPORT_VERSION = 1;
 
+/** The Recovery Without State Loss report: the hazards one `mizzen reproduce` pass found and what it did with each. */
+export const RECOVERY_VERSION = 1;
+
+/** The rollback receipt recovery writes when it moves state, so a later `mizzen reproduce --rollback` can put the bytes back. */
+export const RECOVERY_RECEIPT_VERSION = 1;
+
 /** The Low-Touch Upgrades report: the version a site starts at, the version it ends at, and what each area needs. */
 export const UPGRADE_REPORT_VERSION = 1;
 
