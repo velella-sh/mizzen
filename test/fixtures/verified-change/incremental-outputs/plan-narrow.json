@@ -23,7 +23,7 @@
         {
           "kind": "changed",
           "node": "file:alpha.md",
-          "explanation": "/alpha/ → alpha.md (changed)",
+          "explanation": "/alpha/ \u2192 alpha.md (changed)",
           "chain": [
             {
               "id": "output:/alpha/",
@@ -49,7 +49,7 @@
         {
           "kind": "changed",
           "node": "file:_snippets/shared.md",
-          "explanation": "/alpha/ → alpha.md → _snippets/shared.md (changed)",
+          "explanation": "/alpha/ \u2192 alpha.md \u2192 _snippets/shared.md (changed)",
           "chain": [
             {
               "id": "output:/alpha/",
@@ -78,5 +78,15 @@
       ]
     }
   ],
-  "collections": []
+  "collections": [],
+  "dependencies": {
+    "parsed": 1,
+    "persisted": 2,
+    "edges": 5
+  },
+  "writes": {
+    "written": 1,
+    "reused": 2,
+    "deleted": 0
+  }
 }

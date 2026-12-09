@@ -108,6 +108,36 @@ export interface PlannedCollection {
   readonly causes: readonly InvalidationCause[];
 }
 
+/**
+ * How the dependency graph of a warm build was resolved (`0213-large-site-incremental`, #2220). A large site rebuilds
+ * its graph from the dependency slices the previous build persisted, so the pages whose render key did not change are
+ * never read again; only a page that changed is parsed. The counts make that precision observable: `persisted` are the
+ * nodes served from a stored slice, `parsed` are the ones read again, and `edges` is the whole resolved graph.
+ */
+export interface InvalidationDependencies {
+  /** Pages and includes whose dependencies this build read and parsed again, because their render key changed. */
+  readonly parsed: number;
+  /** Pages and includes whose dependencies came from the slice the previous build stored, so nothing was read. */
+  readonly persisted: number;
+  /** Every dependency edge the resolved graph holds, whichever way its node was resolved. */
+  readonly edges: number;
+}
+
+/**
+ * What the build physically did to the output folder (`0213-large-site-incremental`, #2220). A warm build writes only
+ * the files whose bytes changed and links the rest from the previous output, so a one-record edit touches one page and
+ * leaves the others in place. `written` plus `reused` is every file the new output holds; `deleted` is a file the
+ * previous output held and this one does not.
+ */
+export interface InvalidationWrites {
+  /** Files whose bytes were written: their content differs from the previous output. */
+  readonly written: number;
+  /** Files linked from the previous output, because their bytes did not change, so their inode stays the same. */
+  readonly reused: number;
+  /** Files the previous output held that this build's output does not, and the swap removed. */
+  readonly deleted: number;
+}
+
 /** The answer: whether every output must be rebuilt, and what to do with each. */
 export interface InvalidationPlan {
   /** True when the graph cannot name the affected set, so every output is listed. */
@@ -120,6 +150,16 @@ export interface InvalidationPlan {
   readonly outputs: readonly PlannedOutput[];
   /** Affected collections only, sorted by id: the ones whose feeds and indexes must be rebuilt. */
   readonly collections: readonly PlannedCollection[];
+  /**
+   * How the graph was resolved, so a large site's precise dependencies are visible. Present on a build that resolved a
+   * dependency graph; absent from a whole-build cache hit, where no graph ran.
+   */
+  readonly dependencies?: InvalidationDependencies;
+  /**
+   * What the build wrote and reused, so selective writes are visible. Present on a build that wrote the output; absent
+   * from a whole-build cache hit, whose restore is measured by the content manifest's store counts instead.
+   */
+  readonly writes?: InvalidationWrites;
 }
 
 /** One reason a serialized plan is not the shape this version reads, positioned by JSON Pointer to the offending value. */

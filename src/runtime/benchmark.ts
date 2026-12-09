@@ -33,7 +33,7 @@ export const DATA_BENCHMARK_METRICS: readonly DataBenchmarkMetric[] = ["ms", "cp
 /** Keys a report may carry; anything else is refused. */
 const REPORT_KEYS = ["arch", "cpu", "measurements", "node", "platform", "runs", "theme"] as const;
 /** Keys one measurement may carry. */
-const MEASUREMENT_KEYS = ["cachedPages", "case", "cpuMs", "indexKb", "ms", "peakMb", "records", "renderedPages", "systemMs", "timings", "userMs"] as const;
+const MEASUREMENT_KEYS = ["cachedPages", "case", "cpuMs", "indexKb", "ms", "peakMb", "persistedDeps", "records", "renderedPages", "reusedFiles", "systemMs", "timings", "userMs", "writtenFiles"] as const;
 /** Keys one stage-timing object may carry. */
 const STAGES_KEYS = ["dataMs", "outputsMs", "renderMs", "writeMs"] as const;
 /** Keys a budget may carry; the three prose keys are optional and never read by the check. */
@@ -94,7 +94,7 @@ function measurementOf(
   if (!DATA_BENCHMARK_CASES.includes(value.case as DataBenchmarkCase)) {
     problems.push(problem(`${path}/case`, "benchmark.case", `\`case\` must be one of ${DATA_BENCHMARK_CASES.map((name) => `"${name}"`).join(", ")}.`));
   }
-  for (const field of ["ms", "peakMb", "renderedPages", "cachedPages", "indexKb", "cpuMs", "userMs", "systemMs"] as const) {
+  for (const field of ["ms", "peakMb", "renderedPages", "cachedPages", "indexKb", "cpuMs", "userMs", "systemMs", "writtenFiles", "reusedFiles", "persistedDeps"] as const) {
     if (value[field] !== undefined && !isCount(value[field])) {
       problems.push(problem(`${path}/${field}`, "benchmark.number", `\`${field}\` must be a finite number of at least 0.`));
     }
@@ -114,6 +114,9 @@ function measurementOf(
     ...(value.cpuMs === undefined ? {} : { cpuMs: value.cpuMs as number }),
     ...(value.userMs === undefined ? {} : { userMs: value.userMs as number }),
     ...(value.systemMs === undefined ? {} : { systemMs: value.systemMs as number }),
+    ...(value.writtenFiles === undefined ? {} : { writtenFiles: value.writtenFiles as number }),
+    ...(value.reusedFiles === undefined ? {} : { reusedFiles: value.reusedFiles as number }),
+    ...(value.persistedDeps === undefined ? {} : { persistedDeps: value.persistedDeps as number }),
     ...(timings === undefined ? {} : { timings }),
   };
 }

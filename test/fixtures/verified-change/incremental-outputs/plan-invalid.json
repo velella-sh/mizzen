@@ -36,5 +36,6 @@
       "causes": []
     }
   ],
+  "writes": { "written": 1, "reused": -1, "deleted": 0, "overwritten": 2 },
   "surprise": true
 }

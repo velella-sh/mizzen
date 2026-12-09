@@ -17,10 +17,7 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { posix, relative, resolve, sep } from "node:path";
-import type { Definition, Nodes, Root } from "mdast";
-import remarkParse from "remark-parse";
-import { unified } from "unified";
+import { relative, resolve, sep } from "node:path";
 import { discover, type DiscoveredFile } from "../content/discover.ts";
 import { parseFrontMatter } from "../content/frontmatter.ts";
 import { expandIncludes } from "../content/includes.ts";
@@ -35,6 +32,8 @@ import { resolveNpmSource } from "../data/package-source.ts";
 import { feedIsWritten } from "../feeds/entries.ts";
 import { feedFile } from "../feeds/files.ts";
 import { sortDiagnostics } from "./diagnostics.ts";
+import { assetReferencesOf, referencePath } from "./dependency-references.ts";
+import type { DependencySlice, DependencySliceStore } from "./dependency-slices.ts";
 
 /** What a node stands for. A file has one kind: its role in the build, with discovery's role winning. */
 export type DependencyNodeKind = "page" | "include" | "data" | "navigation" | "asset" | "output" | "record" | "collection";
@@ -88,6 +87,23 @@ export interface DependencyGraphOptions {
   readonly site: Site;
   /** Files discovery found. Default: run discovery again on the source folder. */
   readonly files?: readonly DiscoveredFile[];
+  /**
+   * Slices of the previous build's analysis, keyed by issue-ready page key (#2220). A page whose key matches a stored
+   * slice is replayed from it, so the page is not read or parsed again; a page whose key changed, or that has none, is
+   * analyzed live. Omit it to analyze every page, which is what a cold build and every existing caller do.
+   */
+  readonly slices?: DependencySlices;
+}
+
+/**
+ * How a graph resolves a page's dependencies (#2220): the page's render key, and the store and key a previous build's
+ * analysis was kept under. A page is replayed from a slice only when the store has one whose key equals `keyOf(page)`.
+ */
+export interface DependencySlices {
+  /** The page's render key: the content-derived key the build already trusts to say the page is unchanged. */
+  keyOf(page: Page): string;
+  /** Where a slice is read and written. */
+  store: DependencySliceStore;
 }
 
 /** What {@link buildDependencyGraph} returns. */
@@ -96,6 +112,17 @@ export interface DependencyGraphResult {
   readonly graph: DependencyGraph;
   /** Missing dependencies, cycles, and the include problems the expansion reported, sorted. */
   readonly diagnostics: readonly Diagnostic[];
+  /** How many pages were replayed from a slice and how many were analyzed live, when `slices` was given. */
+  readonly slices?: { readonly parsed: number; readonly persisted: number };
+}
+
+/** What one page's analysis contributed, so a later build can replay it from a slice (#2220). */
+interface Capture {
+  readonly nodes: DependencyNode[];
+  readonly edges: DependencyEdge[];
+  readonly includePaths: string[];
+  readonly unresolved: string[];
+  readonly diagnostics: Diagnostic[];
 }
 
 /** Prefix of a source-file node id. */
@@ -257,115 +284,6 @@ function atFile(file: string): SourcePos {
   return { file, line: 1, column: 1, endLine: 1, endColumn: 1 };
 }
 
-/**
- * A path with every `%`-escape decoded against the `/`-separated segment it sits in, so an encoded separator can
- * never become one. `undefined` when an escape is malformed or decodes to a separator or a NUL: such a reference
- * names no file, and guessing one would put a misleading node in the graph. A segment with no `%` is left exactly
- * as written, so a reference that was never encoded is unaffected.
- *
- * A caller must re-check confinement on the result, since a decoded segment can spell `..` that the written form
- * spelled as `%2e%2e`.
- */
-function decodeSegments(value: string): string | undefined {
-  if (!value.includes("%")) return value;
-  const segments = value.split("/");
-  for (let index = 0; index < segments.length; index++) {
-    const segment = segments[index]!;
-    if (!segment.includes("%")) continue;
-    let decoded: string;
-    try {
-      decoded = decodeURIComponent(segment);
-    } catch {
-      return undefined;
-    }
-    if (decoded === "" || decoded.includes("/") || decoded.includes("\\") || decoded.includes("\0")) return undefined;
-    segments[index] = decoded;
-  }
-  return segments.join("/");
-}
-
-/** A source-relative path named by a site-local URL such as `/media/logo.svg`, with `base` removed. */
-function localPath(url: string, base: string): string | undefined {
-  const clean = url.split(/[?#]/, 1)[0] ?? "";
-  if (!clean.startsWith("/")) return undefined;
-  if (base !== "" && clean !== base && !clean.startsWith(`${base}/`)) return undefined;
-  const withoutBase = base !== "" ? clean.slice(base.length) : clean;
-  const encoded = withoutBase.replace(/^\/+/, "");
-  if (encoded === "") return undefined;
-  const path = decodeSegments(encoded);
-  if (path === undefined) return undefined;
-  if (path.split("/").some((segment) => segment === "..")) return undefined;
-  return path;
-}
-
-/** A scheme (`https:`, `mailto:`) or protocol-relative URL, which names no file in the source folder. */
-const EXTERNAL = /^(?:[a-z][a-z\d+.-]*:|\/\/)/i;
-
-/**
- * The source-relative path an image URL names from `from`: a root URL goes through {@link localPath}, a relative
- * one resolves from the file that holds it. `undefined` for an external URL, one with a malformed escape, or one
- * that leaves the source folder. Escapes are decoded before the path is resolved, so the edge names the file the
- * built URL reaches, and the parent-segment check runs on the decoded path.
- */
-function referencePath(url: string, base: string, from: string): string | undefined {
-  if (url === "" || url.startsWith("#") || EXTERNAL.test(url)) return undefined;
-  const clean = url.split(/[?#]/, 1)[0] ?? "";
-  if (clean === "") return undefined;
-  if (clean.startsWith("/")) return localPath(clean, base);
-  const path = decodeSegments(clean);
-  if (path === undefined || EXTERNAL.test(path)) return undefined;
-  const resolved = posix.normalize(posix.join(posix.dirname(normalize(from)), path));
-  if (resolved === "" || resolved === "." || resolved === ".." || resolved.startsWith("../")) return undefined;
-  return resolved;
-}
-
-/** An image reference found in a Markdown body: its URL and where it starts. */
-interface AssetReference {
-  readonly url: string;
-  readonly line: number;
-  readonly column: number;
-  readonly endLine: number;
-  readonly endColumn: number;
-}
-
-/** True when a Markdown body is worth parsing for image references. */
-const MAY_HAVE_IMAGE = /!\[/;
-
-function walkMdast(node: Nodes, visit: (node: Nodes) => void): void {
-  visit(node);
-  if ("children" in node) for (const child of node.children) walkMdast(child, visit);
-}
-
-/**
- * Every image reference in one Markdown body, with the line and column where it starts (1-based within `body`).
- * Reference-style images resolve through their definitions, and unused definitions are ignored.
- */
-function assetReferencesOf(body: string): AssetReference[] {
-  if (!MAY_HAVE_IMAGE.test(body)) return [];
-  const tree = unified().use(remarkParse).parse(body) as Root;
-  const definitions = new Map<string, Definition>();
-  walkMdast(tree, (node) => {
-    if (node.type === "definition") definitions.set(node.identifier, node);
-  });
-
-  const found: AssetReference[] = [];
-  const add = (url: string, at: Nodes["position"]): void => {
-    if (url === "" || url.startsWith("#") || EXTERNAL.test(url)) return;
-    const start = at?.start;
-    const end = at?.end;
-    if (start === undefined || end === undefined) return;
-    found.push({ url, line: start.line, column: start.column, endLine: end.line, endColumn: end.column });
-  };
-  walkMdast(tree, (node) => {
-    if (node.type === "image") add(node.url, node.position);
-    else if (node.type === "imageReference") {
-      const definition = definitions.get(node.identifier);
-      if (definition !== undefined) add(definition.url, node.position);
-    }
-  });
-  return found;
-}
-
 /** The source path of the page whose source file is `page.source.file`; the longest matching discovery path wins. */
 function sourcePathOf(file: string, paths: readonly string[]): string | undefined {
   let best: string | undefined;
@@ -449,6 +367,13 @@ export async function buildDependencyGraph(options: DependencyGraphOptions): Pro
   const edges: DependencyEdge[] = [];
   const diagnostics: Diagnostic[] = [];
 
+  /**
+   * While one page's analysis runs, `capture` records the nodes, edges, include paths, unresolved directives, and
+   * diagnostics it adds, so the same calls can be replayed from a slice (#2220) or drained into one. Undefined on every
+   * other pass, so a caller that gave no slices pays only a null test per node and edge.
+   */
+  let capture: Capture | undefined;
+
   /** Adds a node; a file keeps the role discovery gave it, and a missing reference still marks it. */
   const addNode = (node: DependencyNode): void => {
     const previous = nodes.get(node.id);
@@ -457,10 +382,25 @@ export async function buildDependencyGraph(options: DependencyGraphOptions): Pro
     } else if (node.missing === true && previous.missing !== true) {
       nodes.set(node.id, { ...previous, missing: true });
     }
+    if (capture !== undefined && !capture.nodes.some((entry) => entry.id === node.id)) capture.nodes.push(node);
   };
 
   const addEdge = (from: string, to: string, pos?: SourcePos): void => {
     edges.push({ from, to, ...(pos === undefined ? {} : { pos }) });
+    capture?.edges.push({ from, to, ...(pos === undefined ? {} : { pos }) });
+  };
+
+  const recordDiagnostic = (diagnostic: Diagnostic): void => {
+    diagnostics.push(diagnostic);
+    capture?.diagnostics.push(diagnostic);
+  };
+  const recordUnresolved = (message: string): void => {
+    incomplete.push(message);
+    capture?.unresolved.push(message);
+  };
+  const recordInclude = (path: string): void => {
+    includePaths.add(path);
+    capture?.includePaths.push(path);
   };
 
   const navigationPath = normalize(config.navigation);
@@ -696,10 +636,11 @@ export async function buildDependencyGraph(options: DependencyGraphOptions): Pro
     }
     // A directive the graph cannot resolve statically makes the whole graph unreliable for narrowing, so the plan
     // asks for a full build instead of keeping guessed edges.
-    if (unresolved) incomplete.push(`A data directive in "${from}" cannot be resolved statically.`);
+    if (unresolved) recordUnresolved(`A data directive in "${from}" cannot be resolved statically.`);
   };
 
-  for (const path of pagePaths) {
+  /** Waves one page's live analysis, recording what it adds so it can be stored as a slice (#2220). */
+  const analyzePage = async (path: string): Promise<void> => {
     const source = await readFile(resolve(sourceDir, diskOf.get(path) ?? path), "utf8");
     const front = parseFrontMatter(source, path);
     if (typeof front.data.image === "string") addAssetEdge(path, front.data.image);
@@ -714,7 +655,7 @@ export async function buildDependencyGraph(options: DependencyGraphOptions): Pro
     });
     for (const diagnostic of included.diagnostics) {
       if (diagnostic.id === "include.cycle" || diagnostic.id === "include.missing") continue;
-      diagnostics.push(diagnostic);
+      recordDiagnostic(diagnostic);
     }
     addDataEdges(path, included.body, front.bodyLine);
     // A list page reads one collection's records, so its output depends on that source and no other data file.
@@ -733,7 +674,54 @@ export async function buildDependencyGraph(options: DependencyGraphOptions): Pro
       });
       addNode({ id: fileNodeId(dependency.from), kind: "include", path: dependency.from });
       addEdge(fileNodeId(dependency.from), fileNodeId(dependency.path), dependency.pos);
-      if (!dependency.missing) includePaths.add(dependency.path);
+      if (!dependency.missing) recordInclude(dependency.path);
+    }
+  };
+
+  /** Replays one stored slice into the graph, adding exactly the nodes, edges, and findings the live analysis added. */
+  const replayPage = (slice: DependencySlice): void => {
+    for (const node of slice.nodes) addNode(node);
+    for (const edge of slice.edges) addEdge(edge.from, edge.to, edge.pos);
+    for (const path of slice.includePaths) includePaths.add(path);
+    for (const message of slice.unresolved) incomplete.push(message);
+    for (const diagnostic of slice.diagnostics) diagnostics.push(diagnostic);
+  };
+
+  let persisted = 0;
+  for (const path of pagePaths) {
+    const page = pagesByPath.get(path)?.[0];
+    const key = options.slices !== undefined && page !== undefined ? options.slices.keyOf(page) : "";
+    const stored = options.slices !== undefined && key !== "" ? await options.slices.store.get(path, key) : undefined;
+    if (stored !== undefined) {
+      replayPage(stored);
+      persisted += 1;
+      continue;
+    }
+    const slice: Capture & { key: string; path: string } = {
+      key,
+      path,
+      nodes: [],
+      edges: [],
+      includePaths: [],
+      unresolved: [],
+      diagnostics: [],
+    };
+    capture = options.slices === undefined ? undefined : slice;
+    try {
+      await analyzePage(path);
+    } finally {
+      capture = undefined;
+    }
+    if (options.slices !== undefined && key !== "") {
+      await options.slices.store.set({
+        key,
+        path,
+        nodes: slice.nodes,
+        edges: slice.edges,
+        includePaths: slice.includePaths,
+        unresolved: slice.unresolved,
+        diagnostics: slice.diagnostics,
+      });
     }
   }
 
@@ -897,6 +885,7 @@ export async function buildDependencyGraph(options: DependencyGraphOptions): Pro
   return {
     graph: { nodes: graphNodes, edges: graphEdges, ...(unresolved.length === 0 ? {} : { incomplete: unresolved }) },
     diagnostics: sortDiagnostics(diagnostics),
+    ...(options.slices === undefined ? {} : { slices: { parsed: pagePaths.length - persisted, persisted } }),
   };
 }
 

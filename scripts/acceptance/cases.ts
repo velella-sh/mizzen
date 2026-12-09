@@ -24,6 +24,7 @@ import { acceptHostingConfigImport } from "./hosting-config-import.ts";
 import { astroCollectionsImport } from "./astro-collections-import.ts";
 import { acceptVersionArchiveMigration } from "./version-archive-migration.ts";
 import { acceptIncrementalOutputs } from "./incremental-outputs.ts";
+import { acceptLargeSiteIncremental } from "./large-site-incremental.ts";
 import { acceptPipelineBoundaries } from "./pipeline-boundaries.ts";
 import { acceptDocsAcceptance } from "./docs-acceptance.ts";
 import { acceptMarkdownDocument } from "./markdown-document.ts";
@@ -2306,6 +2307,7 @@ export const CASES: readonly AcceptanceCase[] = [
   astroCollectionsImport,
   { id: "acc-030-version-archive-migration", title: "Migrate archived documentation versions with canonical URLs, banners, and equivalent-page links", run: acceptVersionArchiveMigration },
   { id: "acc-0210-incremental-outputs", title: "Run only affected outputs and write a deterministic invalidation plan from the installed package", run: acceptIncrementalOutputs },
+  { id: "acc-0213-large-site-incremental", title: "Optimize a warm build at scale with precise dependencies and selective writes, observable through the invalidation plan from the installed package", run: acceptLargeSiteIncremental },
   { id: "acc-0211-pipeline-boundaries", title: "Write each build stage's independent inputs and outputs from the installed package", run: acceptPipelineBoundaries },
   { id: "acc-0212-docs-acceptance", title: "Prove a first-time guide's commands and surface a failed block at its own line from the installed package", run: acceptDocsAcceptance },
   { id: "acc-0211-markdown-document", title: "Read one Markdown document for the twin and the HTML and write the same blocks from the installed package", run: acceptMarkdownDocument },

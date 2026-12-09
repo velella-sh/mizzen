@@ -430,7 +430,24 @@ export function serializeInvalidationPlan(plan: InvalidationPlan): string {
     causes: sortedCauses(collection.causes).map(causeJson),
   }));
 
-  return `${JSON.stringify({ version: INVALIDATION_PLAN_VERSION, complete: plan.complete, reasons, changes, outputs, collections }, null, 2)}\n`;
+  return `${JSON.stringify(
+    {
+      version: INVALIDATION_PLAN_VERSION,
+      complete: plan.complete,
+      reasons,
+      changes,
+      outputs,
+      collections,
+      ...(plan.dependencies === undefined
+        ? {}
+        : { dependencies: { parsed: plan.dependencies.parsed, persisted: plan.dependencies.persisted, edges: plan.dependencies.edges } }),
+      ...(plan.writes === undefined
+        ? {}
+        : { writes: { written: plan.writes.written, reused: plan.writes.reused, deleted: plan.writes.deleted } }),
+    },
+    null,
+    2,
+  )}\n`;
 }
 
 /**
@@ -453,7 +470,12 @@ export function formatInvalidationReport(plan: InvalidationPlan): string {
 }
 
 /** The top-level fields version 1 names; anything else is refused instead of guessed or dropped. */
-const PLAN_KEYS = ["version", "complete", "reasons", "changes", "outputs", "collections"] as const;
+const PLAN_KEYS = ["version", "complete", "reasons", "changes", "outputs", "collections", "dependencies", "writes"] as const;
+
+/** The fields one dependency summary carries. */
+const DEPENDENCY_KEYS = ["parsed", "persisted", "edges"] as const;
+/** The fields one write summary carries. */
+const WRITE_KEYS = ["written", "reused", "deleted"] as const;
 
 /** The step kinds a chain may name, matching the dependency node kinds plus the external marker. */
 const STEP_KINDS: ReadonlySet<InvalidationStepKind> = new Set([
@@ -592,6 +614,27 @@ function changeProblems(value: unknown, path: string): InvalidationPlanProblem[]
   return problems;
 }
 
+/** True for a whole number of at least 0, the only value a count takes. */
+function isCount(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0;
+}
+
+/**
+ * Validates one additive summary block at `/dependencies` or `/writes`: an object naming exactly the given keys, each a
+ * whole number of at least 0. A block with a key this version does not name, or a value that is not a count, is refused
+ * rather than read as if it were absent.
+ */
+function countsProblems(value: unknown, path: string, keys: readonly string[], code: string, noun: string): InvalidationPlanProblem[] {
+  if (!isRecord(value) || Object.keys(value).some((key) => !keys.includes(key))) {
+    return [problem(path, code, `Write ${noun} as { ${keys.join(", ")} }, each a whole number of at least 0.`)];
+  }
+  const problems: InvalidationPlanProblem[] = [];
+  for (const key of keys) {
+    if (!isCount(value[key])) problems.push(problem(`${path}/${key}`, code, `Write ${key} as a whole number of at least 0.`));
+  }
+  return problems;
+}
+
 /** Every problem, in path then code then message order so a reversed document gives the same list. */
 function orderedProblems(problems: readonly InvalidationPlanProblem[]): InvalidationPlanProblem[] {
   return [...problems].sort((a, b) => byCodePoint(a.path, b.path) || byCodePoint(a.code, b.code) || byCodePoint(a.message, b.message));
@@ -634,6 +677,13 @@ export function parseInvalidationPlan(value: unknown): InvalidationPlanParseResu
   const collections = value["collections"];
   if (!Array.isArray(collections)) problems.push(problem("/collections", "invalidation-plan.type", "Write collections as a list."));
   else collections.forEach((collection, index) => problems.push(...collectionProblems(collection, `/collections/${index}`)));
+
+  if (value["dependencies"] !== undefined) {
+    problems.push(...countsProblems(value["dependencies"], "/dependencies", DEPENDENCY_KEYS, "invalidation-plan.dependencies", "dependencies"));
+  }
+  if (value["writes"] !== undefined) {
+    problems.push(...countsProblems(value["writes"], "/writes", WRITE_KEYS, "invalidation-plan.writes", "writes"));
+  }
 
   if (problems.length > 0) return { problems: orderedProblems(problems) };
 
