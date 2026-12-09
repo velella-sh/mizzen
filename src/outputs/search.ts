@@ -1,6 +1,8 @@
 import * as pagefind from "pagefind";
 import type { Page, Site } from "../contracts/index.ts";
 import type { Output, OutputContext, OutputFile } from "../contracts/output.ts";
+import { canonicalJson, sha256 } from "../data/lock.ts";
+import { readPagefindCache, writePagefindCache } from "../search-efficiency/pagefind-cache.ts";
 import {
   byCodePoint,
   escapeAttribute,
@@ -14,9 +16,16 @@ import {
   valuesOf,
   type SearchableRecord,
 } from "./search-shared.ts";
+import { recordPagefindFacts } from "./search-index.ts";
 
 /** The folder the index lands in, relative to the output folder; the search client loads `/pagefind/pagefind.js`. */
 const FOLDER = "pagefind";
+
+/** One document Pagefind parses, the exact value a cache entry is keyed by. */
+interface PagefindDocument {
+  readonly url: string;
+  readonly content: string;
+}
 
 /** One `<meta>` tag with the given attributes and a `content` value, escaped for a double-quoted attribute. */
 function contentMeta(attributes: string, value: string): string {
@@ -77,6 +86,11 @@ function documentOf(
   ].join("");
 }
 
+/** The digest of every document Pagefind parses, so an unchanged set reuses the index it already wrote. */
+function documentsDigest(documents: readonly PagefindDocument[]): string {
+  return sha256(canonicalJson({ version: 1, documents }));
+}
+
 /** Reports Pagefind's error strings as diagnostics, so a build never fails silently when indexing breaks. */
 function reportErrors(ctx: OutputContext, page: Page | undefined, errors: readonly string[]): void {
   for (const message of errors) {
@@ -90,8 +104,15 @@ function reportErrors(ctx: OutputContext, page: Page | undefined, errors: readon
   }
 }
 
+/** Prefixes Pagefind's own paths with the folder the site serves them from. */
+function placed(files: readonly OutputFile[], folder: string): OutputFile[] {
+  return files
+    .map((file) => ({ path: `${folder}/${file.path}`, contents: file.contents }))
+    .sort((a, b) => byCodePoint(a.path, b.path));
+}
+
 /**
- * Writes a Pagefind index to `pagefind/`: one record per doc page, taken from the page's rendered HTML, so
+ * Writes a Pagefind index to `pagefind/`: one document per doc page, taken from the page's rendered HTML, so
  * `data-pagefind-body` keeps chrome out and Pagefind's language detection gives `fa` pages their own index. Each
  * record carries the page title as metadata and its first URL folder as a `section` filter, which the search dialog
  * groups results by. A page with `search: false` in its front matter is left out, and `search: false` in the site
@@ -101,49 +122,79 @@ function reportErrors(ctx: OutputContext, page: Page | undefined, errors: readon
  * field is `false`, and a named view of a record, stays out. A free-text filter or a sort field that is not a date,
  * number, or short text is reported once and left out.
  *
- * Pagefind writes to disk, so the index is built and read back in memory as the output contract asks; files come
- * back under `pagefind/`, sorted by path. Pagefind errors are diagnostics, not throws.
+ * When the build has a cache folder, the files Pagefind wrote are stored by a digest of the exact documents it
+ * parsed. A later build whose documents hash the same returns those files without running Pagefind, with the same
+ * bytes; the provider-neutral index is built once beside them for the next sync. Pagefind errors are diagnostics, not
+ * throws.
  */
 export const search: Output = {
   name: "search",
   async run(site: Site, ctx: OutputContext): Promise<readonly OutputFile[]> {
-    if (site.config.search === false) return [];
+    if (site.config.search === false) {
+      recordPagefindFacts(site, { records: 0, reused: false });
+      return [];
+    }
 
     const records = searchableRecords(site);
-    const byUrl = new Map(records.map((record) => [record.page.url, record]));
     const pages = indexablePages(site, records);
-    if (pages.length === 0) return [];
+    if (pages.length === 0) {
+      recordPagefindFacts(site, { records: 0, reused: false });
+      return [];
+    }
 
+    const byUrl = new Map(records.map((record) => [record.page.url, record]));
     const filters = filterPlan(site, records, (diagnostic) => ctx.report(diagnostic));
     const sorts = sortPlan(site, records, (diagnostic) => ctx.report(diagnostic));
+    const built: { document: PagefindDocument; page: Page }[] = [];
+    for (const page of pages) {
+      const record = byUrl.get(page.url);
+      built.push({
+        page,
+        document: {
+          url: page.url,
+          content: documentOf(
+            page,
+            sectionOf(page.url, site.config.base),
+            record,
+            record === undefined ? [] : (filters.skipped[record.collection] ?? []),
+            record === undefined ? {} : (sorts[record.collection] ?? {}),
+          ),
+        },
+      });
+    }
+
+    const digest = documentsDigest(built.map((entry) => entry.document));
+    const cacheDir = ctx.build?.cacheDir;
+    const folder = site.network?.projects.find((project) => project.current)?.search ?? FOLDER;
+    if (cacheDir !== undefined) {
+      const cached = await readPagefindCache(cacheDir, digest);
+      if (cached !== undefined) {
+        recordPagefindFacts(site, { records: built.length, reused: true });
+        return placed(cached, folder);
+      }
+    }
 
     const created = await pagefind.createIndex();
     if (created.index === undefined) {
       reportErrors(ctx, undefined, created.errors);
       await pagefind.close();
+      recordPagefindFacts(site, { records: 0, reused: false });
       return [];
     }
 
     try {
       const index = created.index;
-      for (const page of pages) {
-        const record = byUrl.get(page.url);
-        const content = documentOf(
-          page,
-          sectionOf(page.url, site.config.base),
-          record,
-          record === undefined ? [] : (filters.skipped[record.collection] ?? []),
-          record === undefined ? {} : (sorts[record.collection] ?? {}),
-        );
-        const added = await index.addHTMLFile({ url: page.url, content });
-        reportErrors(ctx, page, added.errors);
+      for (const entry of built) {
+        const added = await index.addHTMLFile({ url: entry.document.url, content: entry.document.content });
+        reportErrors(ctx, entry.page, added.errors);
       }
 
       const { files, errors } = await index.getFiles();
       reportErrors(ctx, undefined, errors);
-      return files
-        .map((file) => ({ path: `${site.network?.projects.find((project) => project.current)?.search ?? FOLDER}/${file.path}`, contents: file.content }))
-        .sort((a, b) => byCodePoint(a.path, b.path));
+      const stored: OutputFile[] = files.map((file) => ({ path: file.path, contents: file.content }));
+      recordPagefindFacts(site, { records: built.length, reused: false });
+      if (cacheDir !== undefined) await writePagefindCache(cacheDir, digest, stored);
+      return placed(stored, folder);
     } finally {
       await pagefind.close();
     }

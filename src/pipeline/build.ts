@@ -8,7 +8,7 @@ import { EVIDENCE_REPORT_PATH, evidenceReport } from "../evidence/report.ts";
 import { loadLockedEvidence } from "../evidence/store.ts";
 import { loadFederation } from "../federation/lock.ts";
 import { discover } from "../content/discover.ts";
-import type { BuildStageReport, Diagnostic, Output, OutputContext, OutputFile, OutputThemeSocial, Page, PageStale, PreviewPolicy, Site } from "../contracts/index.ts";
+import type { BuildStageReport, Diagnostic, Output, OutputContext, OutputFile, OutputThemeSocial, Page, PageStale, PreviewPolicy, SearchEfficiencyReport, Site } from "../contracts/index.ts";
 import { buildModel, repositoryFolder } from "../model/build.ts";
 import { listCalendarsOf } from "../calendar/links.ts";
 import { writeUrlsLock } from "../data/urls-lock.ts";
@@ -43,6 +43,8 @@ import { buildStageReport, themeDigest, type BuildStageFacts } from "./stages.ts
 import { contentManifestOf } from "./contents.ts";
 import type { ContentManifest } from "../contracts/content-manifest.ts";
 import { CONTENT_MANIFEST_VERSION } from "../contracts/version.ts";
+import { persistSearchIndex, searchBuildOf } from "../search-efficiency/build.ts";
+import { optionalFontFaces, optionalFonts } from "./optional-fonts.ts";
 
 /** Options of {@link build}. */
 export interface BuildOptions {
@@ -167,6 +169,8 @@ export interface BuildResult {
    * build carries no stage record, and `mizzen build --diagnose` writes it to `.mizzen/build-stages.json`.
    */
   readonly stages?: BuildStageReport | undefined;
+  /** The efficiency report, only with `--diagnose`; `mizzen build --diagnose` writes `.mizzen/search-efficiency.json`. */
+  readonly search?: SearchEfficiencyReport | undefined;
 }
 
 /** The default folder of outputs: `src/outputs/` beside this file's folder. */
@@ -915,6 +919,9 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
   renderedHtml.clear();
   cachedRenders.clear();
 
+  const searchFinding = (diagnostic: Diagnostic): void => diagnostics.report(diagnostic);
+  const searchState = await searchBuildOf({ root, site, diagnose: options.diagnose === true, cache: cacheRoot !== undefined, report: searchFinding });
+
   let hookedOutputs: Awaited<ReturnType<typeof runOutputsHooks>> | undefined = await runOutputsHooks(
     code.plugins,
     produced,
@@ -1044,6 +1051,7 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
         : await contentManifestOf({ root: staging, files: fileList });
 
     await commit(staging, out);
+    if (cacheRoot !== undefined) await persistSearchIndex(root, searchState.index);
     // The lock is a promise about what this build published, so only a clean build writes it.
     if (options.updateUrls === true && !findings.some((finding) => finding.severity === "error")) {
       await writeUrlsLock(root, model.urls.next);
@@ -1064,6 +1072,7 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
       options.report === true && invalidation !== undefined ? formatActionableBuildReport(invalidation) : "";
     // The stage record is derived from the build's own values, never a second read: each stage names the ports it read
     // and wrote. It is carried only with `--diagnose`, so an ordinary build pays for no record it never writes (#2127).
+    const search = searchState.report;
     const stages =
       options.diagnose === true
         ? buildStageReport({
@@ -1100,42 +1109,12 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
       ...(invalidation === undefined ? {} : { invalidation }),
       ...(report === "" ? {} : { report }),
       ...(stages === undefined ? {} : { stages }),
+      ...(search === undefined ? {} : { search }),
     };
   } finally {
     await rm(staging, { recursive: true, force: true });
   }
 }
 
-/** One shipped font file a page would preload: the face's family and the woff2 it names. */
-export interface OptionalFontFace {
-  /** The `font-family` of the `@font-face`, without its quotes. */
-  readonly family: string;
-  /** The first woff2 URL in the face. */
-  readonly url: string;
-}
-
-/**
- * The font files a stylesheet declares with `font-display: optional`, with the family that declares
- * each. A font like that is used only when it is there at the first paint, so a page preloads them:
- * otherwise a slow connection never shows the font, and a late one lays the text out twice. A face
- * without a family or a woff2 URL is left out; one file declared twice is one entry.
- */
-export function optionalFontFaces(css: string): OptionalFontFace[] {
-  const found: OptionalFontFace[] = [];
-  const seen = new Set<string>();
-  for (const face of css.match(/@font-face\s*\{[^}]*\}/g) ?? []) {
-    if (!/font-display:\s*optional/.test(face)) continue;
-    const url = /url\(\s*["']?([^"')]+\.woff2)["']?\s*\)/.exec(face)?.[1];
-    const family = /font-family:\s*(?:"([^"]+)"|'([^']+)'|([^;]+))/.exec(face);
-    const name = (family?.[1] ?? family?.[2] ?? family?.[3] ?? "").trim();
-    if (url === undefined || name === "" || seen.has(url)) continue;
-    seen.add(url);
-    found.push({ family: name, url });
-  }
-  return found;
-}
-
-/** The woff2 files a stylesheet declares with `font-display: optional`, once each. */
-export function optionalFonts(css: string): string[] {
-  return optionalFontFaces(css).map((face) => face.url);
-}
+export { optionalFontFaces, optionalFonts } from "./optional-fonts.ts";
+export type { OptionalFontFace } from "./optional-fonts.ts";
