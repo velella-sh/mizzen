@@ -77,6 +77,12 @@ A provider error is a receipt with `outcome: "failed"` and a stable code such as
 unchanged documents; `syncSearch` accepts `previous` and sends only what changed. A page whose bytes did not move
 produces no write, and a page that left the site is deleted by id.
 
+`mizzen build` stores the index it wrote at `.mizzen/search-index.json`, so a consumer need not keep the last index
+itself: read that file and pass it as `previous`. The build's `.mizzen/search-efficiency.json` report names the same
+`digest`, previous digest, and change counts the next sync will use (see [Index and sync efficiency](index-efficiency.md)).
+The receipt records `previousDigest` — `null` when every document was sent — so a consumer can see which snapshot the
+sync diffed against.
+
 ## Credentials and visibility
 
 The target's `credential` is an environment variable name, not a secret; a value with characters an environment name
@@ -95,7 +101,7 @@ mismatch is not tried again. The write and the verification query retry together
 
 After a successful write the adapter asks the destination a test query (the first document's title, or `query`) and
 requires at least one match. The receipt records `outcome` (`verified`, `synced` when no query exists, or `failed`),
-the counts, the index digest, `attempts`, and `verification: { query, matches }`. A provider error is a `failed`
+the counts, the index digest, `previousDigest`, `attempts`, and `verification: { query, matches }`. A provider error is a `failed`
 receipt with its stable code and `retryable` flag; a query that finds nothing is the `verify` code. No receipt or error
 message carries the write credential.
 

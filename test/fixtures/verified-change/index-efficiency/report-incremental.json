@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "index": {
+    "version": 1,
+    "digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "documents": 3
+  },
+  "pagefind": {
+    "mode": "records",
+    "records": 3,
+    "reused": true
+  },
+  "previous": {
+    "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "documents": 2
+  },
+  "change": {
+    "added": 1,
+    "updated": 0,
+    "deleted": 0,
+    "unchanged": 2
+  }
+}
