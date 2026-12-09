@@ -30,6 +30,7 @@ import { acceptRuntimeMatrix } from "./runtime-matrix.ts";
 import { acceptArtifactStore } from "./artifact-store.ts";
 import { acceptCacheProof } from "./cache-proof.ts";
 import { acceptDataIterators } from "./data-iterators.ts";
+import { acceptMigrationAssurance } from "./migration-assurance.ts";
 import { acceptAdoptionRecipes } from "./adoption-recipes.ts";
 import { acceptRealWorldCorpus } from "./real-world-corpus.ts";
 import { acceptReceiptChain } from "./receipt-chain.ts";
@@ -2306,6 +2307,7 @@ export const CASES: readonly AcceptanceCase[] = [
   { id: "acc-0211-artifact-store", title: "Reuse unchanged artifacts between builds from the installed package", run: acceptArtifactStore },
   { id: "acc-0211-cache-proof", title: "Prove the whole-build cache restores the reference bytes under every hazard from the installed package", run: acceptCacheProof },
   { id: "acc-0211-data-iterators", title: "Report each collection's lazy processing and prove an aggregate keeps one accumulator per group from the installed package", run: acceptDataIterators },
+  { id: "acc-0212-migration-assurance", title: "Prove an upgrade and a site migration are lossless through mizzen diff and mizzen import from the installed package", run: acceptMigrationAssurance },
   { id: "acc-0210-adoption-recipes", title: "Set up a basic site, a data-driven site, and a verified change from the installed package", run: acceptAdoptionRecipes },
   { id: "acc-0210-real-world-corpus", title: "Evaluate pinned public-site snapshots twice from the installed package and match the recorded baseline", run: acceptRealWorldCorpus },
   { id: "acc-0212-production-proof", title: "Reproduce a production validation report over pinned sites and workflows twice from the installed package", run: acceptProductionProof },

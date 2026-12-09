@@ -3489,7 +3489,8 @@
       "case": "acc-0211-runtime-matrix",
       "test": "test/verified-change/runtime-matrix.test.ts",
       "epic": 2124,
-      "issue": 2150,      "release": "0.2.11"
+      "issue": 2150,
+      "release": "0.2.11"
     },
     {
       "id": "artifact-store-1",
@@ -3656,6 +3657,34 @@
       "test": "test/verified-change/production-proof.test.ts",
       "epic": 2165,
       "issue": 2193,
+      "release": "0.2.12"
+    },
+    {
+      "id": "migration-assurance-1",
+      "title": "Lossless Upgrades and Migrations: public contract and fixtures",
+      "status": "shipped",
+      "test": "test/migration-assurance-spec.test.ts",
+      "epic": 2162,
+      "issue": 2182,
+      "release": "0.2.12"
+    },
+    {
+      "id": "migration-assurance-2",
+      "title": "Lossless Upgrades and Migrations: URLs, content, order, and rollback preserved",
+      "status": "shipped",
+      "test": "test/migration-assurance-chain.test.ts",
+      "epic": 2162,
+      "issue": 2183,
+      "release": "0.2.12"
+    },
+    {
+      "id": "migration-assurance-3",
+      "title": "Lossless Upgrades and Migrations verified from the installed package",
+      "status": "shipped",
+      "case": "acc-0212-migration-assurance",
+      "test": "test/verified-change/migration-assurance.test.ts",
+      "epic": 2162,
+      "issue": 2184,
       "release": "0.2.12"
     }
   ]

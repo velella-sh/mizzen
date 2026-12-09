@@ -15,6 +15,8 @@ import { COVERAGE_MEASURES, type CoverageReport, type FileCoverage } from "../im
 import { CONFIG_DESTINATION, type ImportMapping } from "../import/mapping.ts";
 import { analyzeImport } from "../import/analyze.ts";
 import { migrationProofCardJson, migrationProofCardOf } from "../import/proof-card.ts";
+import { assureImport } from "../migration/import-assurance.ts";
+import { migrationAssuranceJson, migrationAssuranceText } from "../migration/assurance.ts";
 import { generateProject } from "../import/generate.ts";
 import { mkdocsImporter } from "../import/mkdocs/index.ts";
 import { sphinxImporter } from "../import/sphinx/index.ts";
@@ -195,7 +197,8 @@ function importStatus(diagnostics: readonly Diagnostic[], policy: ImportPolicy):
  * Reads the source, maps every file, prints the preview, and exits 1 when a mapping is an error. With `out`, writes the
  * mapped project there instead, but only when nothing is an error and the destination is empty and outside the source.
  * `policy` can also fail the command while a manual item lacks a recorded decision. `proofCard` writes the public
- * migration proof card from the same reports, whether or not `out` is given.
+ * migration proof card from the same reports, whether or not `out` is given. `assurance` writes the lossless-migration
+ * record and fails the command when the migration is not lossless.
  */
 export async function runImport(
   name: string,
@@ -205,6 +208,7 @@ export async function runImport(
   policy: ImportPolicy = {},
   previous?: string,
   proofCard?: string,
+  assurance?: string,
 ): Promise<number> {
   if (name === "algolia") return runAlgoliaImport(root, io, out, previous, (findings) => importStatus(findings, policy));
   if (previous !== undefined) {
@@ -221,12 +225,13 @@ export async function runImport(
   const { source, outcome, mappings, pages, accuracy, coverage } = analysis;
   const found = analysis.diagnostics;
   const card = proofCard === undefined ? undefined : await writeProofCard(proofCard, mappings, accuracy, coverage, io);
+  const record = assurance === undefined ? undefined : await writeAssurance(assurance, mappings, accuracy, io);
 
   if (out === undefined) {
     io.log(
       importReport(name, source.root, mappings, outcome.config.source === undefined, found, accuracy, coverage).replace(/\n$/, ""),
     );
-    if (card === false) return 1;
+    if (card === false || record === false) return 1;
     return importStatus(found, policy);
   }
 
@@ -251,8 +256,27 @@ export async function runImport(
       files: generated.files,
     }).replace(/\n$/, ""),
   );
-  if (card === false) return 1;
+  if (card === false || record === false) return 1;
   return importStatus(all, policy);
+}
+
+/**
+ * Writes the lossless-migration record to `file` from the import's own reports. The record compares the source project
+ * each content page came from with the generated project that answers at the mapping's URL, so a page the importer
+ * could not place is a lost address and a page it carried approximately is a changed one. Returns `false` when the
+ * migration is not lossless, after printing the findings, so the command exits 1 with the record written.
+ */
+async function writeAssurance(
+  file: string,
+  mappings: readonly ImportMapping[],
+  accuracy: AccuracyReport,
+  io: ImportIo,
+): Promise<boolean> {
+  const record = assureImport(mappings, accuracy);
+  await writeFile(resolve(file), migrationAssuranceJson(record), { flag: "wx" });
+  io.log(migrationAssuranceText(record).replace(/\n$/, ""));
+  for (const finding of record.findings) io.error(`mizzen: ${finding.code}  ${finding.message}`);
+  return record.passed;
 }
 
 /**

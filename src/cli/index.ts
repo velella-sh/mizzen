@@ -490,6 +490,8 @@ type DiffOpts = {
   readonly maxEntries?: number;
   readonly linkBase?: string;
   readonly theme?: string;
+  /** `--assurance <file>`: write the lossless-upgrade record for the two builds. */
+  readonly assurance?: string;
 };
 
 type ReproduceOpts = {
@@ -542,6 +544,8 @@ type ImportOpts = {
   readonly corpus?: string;
   /** `--proof-card <file>`: also write the public migration proof card for this import. */
   readonly proofCard?: string;
+  /** `--assurance <file>`: also write the lossless-migration record for this import. */
+  readonly assurance?: string;
 };
 
 type ConformanceOpts = ChangeConformanceOptions & { readonly command: "conformance" };
@@ -1239,6 +1243,7 @@ function parseDiff(args: readonly string[]): Parsed {
   let maxEntries: number | undefined;
   let linkBase: string | undefined;
   let theme: string | undefined;
+  let assurance: string | undefined;
   for (let i = 0; i < args.length; i++) {
     const arg = args[i]!;
     const value = (): string => {
@@ -1253,6 +1258,7 @@ function parseDiff(args: readonly string[]): Parsed {
         if (!(DIFF_FORMATS as readonly string[]).includes(raw)) return { error: `--format for diff must be text, json, or markdown, not ${raw}` };
         format = raw as DiffFormat;
       } else if (arg === "--base") base = value();
+      else if (arg === "--assurance") assurance = value();
       else if (arg === "--fail-on") {
         const kinds = parseFailOn(value());
         if (typeof kinds === "string") return { error: kinds };
@@ -1276,6 +1282,7 @@ function parseDiff(args: readonly string[]): Parsed {
   }
   if (base === undefined && dirs.length !== 2) return { error: "diff needs two built folders: mizzen diff <a> <b>" };
   if (base !== undefined && dirs.length > 1) return { error: "diff --base takes at most one site folder" };
+  if (assurance !== undefined && base !== undefined) return { error: "--assurance compares two built folders; it is not valid with --base" };
   return {
     options: {
       command: "diff",
@@ -1287,6 +1294,7 @@ function parseDiff(args: readonly string[]): Parsed {
       ...(maxEntries === undefined ? {} : { maxEntries }),
       ...(linkBase === undefined ? {} : { linkBase }),
       ...(theme === undefined ? {} : { theme }),
+      ...(assurance === undefined ? {} : { assurance }),
     },
   };
 }
@@ -1443,18 +1451,20 @@ function parseImport(args: readonly string[]): Parsed {
   let previous: string | undefined;
   let corpus: string | undefined;
   let proofCard: string | undefined;
+  let assurance: string | undefined;
   let failOnManual = false;
   const allow: string[] = [];
   for (let i = 0; i < args.length; i++) {
     const arg = args[i]!;
     if (arg === "-h" || arg === "--help") return { help: true };
-    if (arg === "--out" || arg === "--previous" || arg === "--corpus" || arg === "--proof-card") {
+    if (arg === "--out" || arg === "--previous" || arg === "--corpus" || arg === "--proof-card" || arg === "--assurance") {
       const next = args[++i];
       if (next === undefined || next.startsWith("-")) return { error: `${arg} needs a value` };
       if (arg === "--out") out = next;
       else if (arg === "--previous") previous = next;
       else if (arg === "--corpus") corpus = next;
-      else proofCard = next;
+      else if (arg === "--proof-card") proofCard = next;
+      else assurance = next;
     } else if (arg === "--fail-on-manual") {
       failOnManual = true;
     } else if (arg === "--allow") {
@@ -1474,6 +1484,7 @@ function parseImport(args: readonly string[]): Parsed {
     if (previous !== undefined) return { error: "--previous is only supported by the algolia importer" };
     if (failOnManual || allow.length > 0) return { error: "--fail-on-manual and --allow are not valid with --corpus" };
     if (proofCard !== undefined) return { error: "--proof-card is not valid with --corpus" };
+    if (assurance !== undefined) return { error: "--assurance is not valid with --corpus" };
     return { options: { command: "import", root: root ?? ".", corpus, ...(out === undefined ? {} : { out }) } };
   }
   if (name === undefined) return { error: "import needs an importer name: mizzen import <name> [dir]" };
@@ -1487,6 +1498,7 @@ function parseImport(args: readonly string[]): Parsed {
       ...(allow.length === 0 ? {} : { allow }),
       ...(previous === undefined ? {} : { previous }),
       ...(proofCard === undefined ? {} : { proofCard }),
+      ...(assurance === undefined ? {} : { assurance }),
     },
   };
 }
@@ -2381,7 +2393,7 @@ export async function main(args: readonly string[], io: Io = {}): Promise<number
       return await runImport(options.name!, options.root, { log, error }, options.out, {
         ...(options.failOnManual === undefined ? {} : { failOnManual: options.failOnManual }),
         ...(options.allow === undefined ? {} : { allow: options.allow }),
-      }, options.previous, options.proofCard);
+      }, options.previous, options.proofCard, options.assurance);
     } catch (err) {
       error(`${NAME}: ${err instanceof Error ? err.message : String(err)}`);
       return 2;
@@ -2438,6 +2450,7 @@ export async function main(args: readonly string[], io: Io = {}): Promise<number
         ...(options.maxEntries === undefined ? {} : { maxEntries: options.maxEntries }),
         ...(options.linkBase === undefined ? {} : { linkBase: options.linkBase }),
         ...(themeRoot === undefined ? {} : { themeRoot }),
+        ...(options.assurance === undefined ? {} : { assurance: options.assurance }),
       },
       { write, error },
     );

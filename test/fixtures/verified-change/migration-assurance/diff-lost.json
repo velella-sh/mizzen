@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "source": "diff",
+  "before": {
+    "label": "0.2.9",
+    "urls": [
+      "/",
+      "/guide/a/",
+      "/guide/b/"
+    ],
+    "hashes": {
+      "/": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "/guide/a/": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "/guide/b/": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    },
+    "redirects": [],
+    "fingerprint": "14505a1bdc4579d95e6fa080ccaf2901d15c51272efb5f149ecb89150b0a28d0"
+  },
+  "after": {
+    "label": "0.2.12",
+    "urls": [
+      "/",
+      "/guide/a/"
+    ],
+    "hashes": {
+      "/": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "/guide/a/": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    },
+    "redirects": [],
+    "fingerprint": "05d69f1803e706f5467beb61dabaff78719ee8d0adc1724259461a6fa690849f"
+  },
+  "categories": [
+    {
+      "category": "urls",
+      "status": "lost",
+      "before": 3,
+      "after": 2,
+      "changed": 1
+    },
+    {
+      "category": "content",
+      "status": "lost",
+      "before": 3,
+      "after": 2,
+      "changed": 2
+    },
+    {
+      "category": "order",
+      "status": "preserved",
+      "before": 2,
+      "after": 2,
+      "changed": 0
+    },
+    {
+      "category": "rollback",
+      "status": "lost",
+      "before": 3,
+      "after": 2,
+      "changed": 1
+    }
+  ],
+  "findings": [
+    {
+      "category": "urls",
+      "code": "assurance.url-lost",
+      "path": "/guide/b/",
+      "message": "The address /guide/b/ is no longer answered: no page, move, or redirect covers it."
+    },
+    {
+      "category": "content",
+      "code": "assurance.content-changed",
+      "path": "/guide/a/",
+      "message": "The content at /guide/a/ changed (bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb -> dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd)."
+    },
+    {
+      "category": "content",
+      "code": "assurance.content-lost",
+      "path": "/guide/b/",
+      "message": "The content at /guide/b/ cannot be confirmed after the change."
+    },
+    {
+      "category": "rollback",
+      "code": "assurance.rollback-unreachable",
+      "path": "/guide/b/",
+      "message": "Nothing serves /guide/b/ after the change, so the site cannot be rolled back to it."
+    }
+  ],
+  "passed": false
+}

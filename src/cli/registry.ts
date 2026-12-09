@@ -855,6 +855,10 @@ export const CLI_OPTIONS: readonly CliOptionDefinition[] = [
     help: "  --proof-card <file>  For import: also write the public migration proof card to this file",
   },
   {
+    flags: "--assurance",
+    help: "  --assurance <file>   For diff and import: write the lossless-upgrade record (URLs, content, order, rollback) and fail when it is not lossless",
+  },
+  {
     flags: "--corpus",
     help: "  --corpus <manifest>  For import: evaluate the pinned public sites and compare with the recorded baseline",
   },
