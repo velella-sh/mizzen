@@ -115,7 +115,7 @@ export const CLI_OPTIONS: readonly CliOptionDefinition[] = [
   },
   {
     flags: "--report",
-    help: "  --report             For build: print why each page was rebuilt after a warm build",
+    help: "  --report             For build: print the bottleneck, why each page was rebuilt, and the next fix",
   },
   {
     flags: "--report",

@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/velella-sh/mizzen/schema/actionable-report.schema.json",
+  "title": "Mizzen actionable report",
+  "description": "The versioned `ActionableReport` that `mizzen build --report` and `mizzen trace show` render: the bottleneck, why the work happened, the next actions, and every located failure. The report is derived from the build's own invalidation plan or the trace's own events, and carries no hidden telemetry. `parseActionableReport` in `src/actionable/` refuses a document this version does not name.",
+  "type": "object",
+  "required": ["version", "source", "bottleneck", "rebuild", "fix", "failures"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "description": "The report format. Only 1 exists; Mizzen 0.2.13 reads it."
+    },
+    "source": {
+      "enum": ["trace", "build"],
+      "description": "What the report explains: a recorded agent trace or a warm build."
+    },
+    "bottleneck": {
+      "$ref": "#/$defs/bottleneck"
+    },
+    "rebuild": {
+      "type": "array",
+      "description": "Why the observed work happened, in first-appearance order.",
+      "items": { "$ref": "#/$defs/cause" }
+    },
+    "fix": {
+      "type": "array",
+      "description": "The next actions, in the order a reader should take them.",
+      "items": { "$ref": "#/$defs/fix" }
+    },
+    "failures": {
+      "type": "array",
+      "description": "The failures the source recorded, each with a stable code and, when known, a position.",
+      "items": { "$ref": "#/$defs/failure" }
+    }
+  },
+  "$defs": {
+    "pos": {
+      "type": "object",
+      "description": "One exact source position, relative to the site root.",
+      "required": ["file", "line", "column", "endLine", "endColumn"],
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^(?!/).*\\S.*$"
+        },
+        "line": { "type": "integer", "minimum": 1 },
+        "column": { "type": "integer", "minimum": 1 },
+        "endLine": { "type": "integer", "minimum": 1 },
+        "endColumn": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "bottleneck": {
+      "type": "object",
+      "description": "The one thing worth looking at first, and the measurement that made it the bottleneck.",
+      "required": ["kind", "id", "detail", "measure"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": ["stage", "output"],
+          "description": "Whether the bottleneck is a build stage or one output."
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The stage id, the output URL, or `none` when the source recorded nothing."
+        },
+        "detail": {
+          "type": "string",
+          "minLength": 1,
+          "description": "One sentence that says what the bottleneck is and why it is first."
+        },
+        "measure": {
+          "type": "object",
+          "required": ["unit", "value"],
+          "additionalProperties": false,
+          "properties": {
+            "unit": {
+              "enum": ["ms", "events", "causes"],
+              "description": "The unit the value is measured in."
+            },
+            "value": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    },
+    "cause": {
+      "type": "object",
+      "description": "One reason the observed work happened.",
+      "required": ["kind", "detail"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": ["changed", "deleted", "renamed", "global", "unknown", "event"],
+          "description": "`event` is a recorded decision, refusal, or approval."
+        },
+        "detail": {
+          "type": "string",
+          "minLength": 1
+        },
+        "output": {
+          "type": "string",
+          "minLength": 1
+        },
+        "pos": { "$ref": "#/$defs/pos" }
+      }
+    },
+    "fix": {
+      "type": "object",
+      "description": "One concrete next action with a stable code.",
+      "required": ["code", "detail"],
+      "additionalProperties": false,
+      "properties": {
+        "code": { "type": "string", "minLength": 1 },
+        "detail": { "type": "string", "minLength": 1 },
+        "pos": { "$ref": "#/$defs/pos" }
+      }
+    },
+    "failure": {
+      "type": "object",
+      "description": "One failure with a stable code, its position, and the trace event or output it belongs to.",
+      "required": ["code", "detail"],
+      "additionalProperties": false,
+      "properties": {
+        "code": { "type": "string", "minLength": 1 },
+        "detail": { "type": "string", "minLength": 1 },
+        "pos": { "$ref": "#/$defs/pos" },
+        "sequence": { "type": "integer", "minimum": 0 },
+        "output": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

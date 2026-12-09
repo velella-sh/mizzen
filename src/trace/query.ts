@@ -16,6 +16,7 @@ import type {
   TraceStatusCount,
   TraceSummary,
 } from "../contracts/trace.ts";
+import { actionableTraceReport } from "../actionable/trace.ts";
 
 /** Every stage, in the order the summary lists them. */
 export const TRACE_STAGES: readonly TraceStage[] = ["context", "edit", "verify", "decision", "handoff"];
@@ -67,6 +68,7 @@ export function summaryOf(trace: TraceDocument): TraceSummary {
     stages,
     statuses,
     evidence,
+    actionable: actionableTraceReport(trace),
     ...(trace.truncation === undefined ? {} : { truncation: trace.truncation }),
   };
 }

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "source": "build",
+  "bottleneck": {
+    "kind": "output",
+    "id": "/guide/install/",
+    "detail": "/guide/install/ rebuilds from 2 causes; start there.",
+    "measure": { "unit": "causes", "value": 2 }
+  },
+  "rebuild": [
+    { "kind": "changed", "detail": "guide/install.md (changed)" },
+    {
+      "kind": "changed",
+      "detail": "output:guide/install/index.html → page:guide/install.md (changed)",
+      "output": "/guide/install/",
+      "pos": { "file": "guide/install.md", "line": 1, "column": 1, "endLine": 1, "endColumn": 9 }
+    }
+  ],
+  "fix": [
+    {
+      "code": "actionable.inspect-input",
+      "detail": "Inspect guide/install.md to confirm /guide/install/ must rebuild.",
+      "pos": { "file": "guide/install.md", "line": 1, "column": 1, "endLine": 1, "endColumn": 9 }
+    }
+  ],
+  "failures": []
+}

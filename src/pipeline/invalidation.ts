@@ -33,6 +33,7 @@ import type {
 } from "../contracts/index.ts";
 import type { SourcePos } from "../contracts/index.ts";
 import type { DependencyGraph, DependencyNode } from "./dependency-graph.ts";
+import { actionableBuildReport, formatActionableReport } from "../actionable/index.ts";
 
 export type {
   GlobalChange,
@@ -450,6 +451,11 @@ export function formatInvalidationReport(plan: InvalidationPlan): string {
     for (const cause of sortedCauses([...output.direct, ...output.transitive])) lines.push(`  ${cause.explanation}`);
   }
   return `${lines.join("\n")}\n`;
+}
+
+/** The same plan as the actionable report both public entry points render: the bottleneck, the causes, and the fix. */
+export function formatActionableBuildReport(plan: InvalidationPlan): string {
+  return formatActionableReport(actionableBuildReport(plan));
 }
 
 /** The top-level fields version 1 names; anything else is refused instead of guessed or dropped. */

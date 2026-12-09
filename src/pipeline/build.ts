@@ -31,7 +31,7 @@ import { createDiagnostics, diagnosticsReport, sortDiagnostics, type Diagnostics
 import { stalePageStates } from "../stale/diagnostics.ts";
 import { applyVersionRouting } from "../versions/apply.ts";
 import { buildDependencyGraph } from "./dependency-graph.ts";
-import { planInvalidation, formatInvalidationReport, type InvalidationPlan } from "./invalidation.ts";
+import { planInvalidation, formatActionableBuildReport, type InvalidationPlan } from "./invalidation.ts";
 import { pruneRenderCache, pruneRenderEntries, readRenderInputs, recordKeyOf, recordShapeOf, renderCache, renderPageKey, writeRenderInputs, type RenderCache, type RenderCacheEntry } from "./render-cache.ts";
 import { moduleName } from "../runtime/modules.ts";
 import { EXAMPLES_LOCK_FILE, pinnedExamplesOf, readExamplesLock } from "../examples/pinned.ts";
@@ -1061,7 +1061,7 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
       );
     }
     const report =
-      options.report === true && invalidation !== undefined ? formatInvalidationReport(invalidation) : "";
+      options.report === true && invalidation !== undefined ? formatActionableBuildReport(invalidation) : "";
     // The stage record is derived from the build's own values, never a second read: each stage names the ports it read
     // and wrote. It is carried only with `--diagnose`, so an ordinary build pays for no record it never writes (#2127).
     const stages =
