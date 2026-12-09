@@ -56,7 +56,7 @@
         "lines": 835
       },
       "src/cli/index.ts": {
-        "lines": 2842
+        "lines": 2904
       },
       "src/cli/registry.ts": {
         "lines": 1048
@@ -83,7 +83,7 @@
         "lines": 873
       },
       "src/pipeline/cache.ts": {
-        "lines": 877
+        "lines": 957
       },
       "src/pipeline/dependency-graph.ts": {
         "lines": 810

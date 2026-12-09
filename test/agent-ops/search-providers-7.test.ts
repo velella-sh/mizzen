@@ -146,6 +146,7 @@ test("the receipt records counts, the digest, the query, and no credential", asy
         audience: [],
         outcome: "verified",
         digest: index.digest,
+        previousDigest: null,
         counts: { added: 3, updated: 0, deleted: 0, unchanged: 0 },
         attempts: 1,
         verification: { query: "Alpha", matches: 2 },

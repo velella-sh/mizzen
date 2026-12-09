@@ -13,6 +13,7 @@ import { recordProfile } from "../pipeline/profile.ts";
 import { CONTENT_MANIFEST_PATH, serializeContentManifest } from "../pipeline/contents.ts";
 import type { Diagnostic } from "../contracts/index.ts";
 import { diagnosticsReport, formatJson, formatSarif, formatText } from "../pipeline/diagnostics.ts";
+import { SEARCH_EFFICIENCY_PATH, serializeSearchEfficiencyReport } from "../search-efficiency/report.ts";
 import { DEFAULT_DEV_HOST, DEFAULT_DEV_OUT, DEFAULT_DEV_PORT, dev } from "./dev.ts";
 import { doctorReport } from "./doctor.ts";
 import { dataExplain, dataExtract, dataFetch, dataSnapshot, dataTransform } from "./data.ts";
@@ -499,6 +500,10 @@ type ReproduceOpts = {
   readonly theme?: string;
   readonly check: boolean;
   readonly cacheProof: boolean;
+  /** `--recover`: run recovery only, with no report and no build. */
+  readonly recover?: true;
+  /** `--rollback <receipt>`: undo one recovery pass. */
+  readonly rollback?: string;
   readonly format: "text" | "json";
 };
 
@@ -1248,7 +1253,7 @@ function parseDiff(args: readonly string[]): Parsed {
   };
 }
 
-/** Parses `reproduce <report> [dir] [--out <dir>] [--theme <dir>] [--check] [--cache-proof] [--format text|json]`. */
+/** Parses `reproduce <report> [dir] [--out <dir>] [--theme <dir>] [--check] [--cache-proof] [--recover] [--rollback <receipt>] [--format text|json]`. */
 function parseReproduce(args: readonly string[]): Parsed {
   let manifest: string | undefined;
   let root: string | undefined;
@@ -1256,6 +1261,8 @@ function parseReproduce(args: readonly string[]): Parsed {
   let theme: string | undefined;
   let check = false;
   let cacheProof = false;
+  let recover = false;
+  let rollback: string | undefined;
   let format: "text" | "json" = "text";
   for (let i = 0; i < args.length; i++) {
     const arg = args[i]!;
@@ -1270,6 +1277,8 @@ function parseReproduce(args: readonly string[]): Parsed {
       else if (arg === "--theme") theme = value();
       else if (arg === "--check") check = true;
       else if (arg === "--cache-proof") cacheProof = true;
+      else if (arg === "--recover") recover = true;
+      else if (arg === "--rollback") rollback = value();
       else if (arg === "--format") {
         const raw = value();
         if (raw !== "text" && raw !== "json") return { error: `--format for reproduce must be text or json, not ${raw}` };
@@ -1281,6 +1290,41 @@ function parseReproduce(args: readonly string[]): Parsed {
     } catch (err) {
       return { error: err instanceof Error ? err.message : String(err) };
     }
+  }
+  // `--rollback` and `--recover` name no report: their one positional is the site root, and neither builds anything.
+  if (rollback !== undefined) {
+    if (recover || cacheProof) return { error: "--rollback cannot be combined with --recover or --cache-proof" };
+    if (root !== undefined) return { error: `unexpected argument: ${root}` };
+    return {
+      options: {
+        command: "reproduce",
+        manifest: "",
+        root: manifest ?? ".",
+        out,
+        check: false,
+        cacheProof: false,
+        rollback,
+        format,
+        ...(theme === undefined ? {} : { theme }),
+      },
+    };
+  }
+  if (recover) {
+    if (cacheProof) return { error: "--recover cannot be combined with --cache-proof" };
+    if (root !== undefined) return { error: `unexpected argument: ${root}` };
+    return {
+      options: {
+        command: "reproduce",
+        manifest: "",
+        root: manifest ?? ".",
+        out,
+        check,
+        cacheProof: false,
+        recover: true as const,
+        format,
+        ...(theme === undefined ? {} : { theme }),
+      },
+    };
   }
   // A cache proof builds the site itself and proves its output, so it reads no recorded report and its first positional
   // is the site root; every other reproduction reads a report and then an optional root.
@@ -2894,6 +2938,27 @@ export async function main(args: readonly string[], io: Io = {}): Promise<number
     }
   }
 
+  if (options.command === "reproduce" && (options.rollback !== undefined || options.recover === true)) {
+    try {
+      const result = await reproduce({
+        manifest: "",
+        root,
+        out: resolve(root, options.out),
+        themeRoot: "",
+        check: false,
+        format: options.format,
+        ...(options.rollback === undefined ? {} : { rollback: options.rollback }),
+        ...(options.recover === true ? { recover: true } : {}),
+      });
+      if (result.output !== "") write(result.output);
+      for (const problem of result.problems) error(`${NAME}: ${problem}`);
+      return result.code;
+    } catch (err) {
+      error(`${NAME}: ${err instanceof Error ? err.message : String(err)}`);
+      return 2;
+    }
+  }
+
   const themeRoot = await resolveThemeRoot(root, options.theme);
   if (themeRoot === undefined) {
     error(
@@ -3035,7 +3100,9 @@ export async function main(args: readonly string[], io: Io = {}): Promise<number
         await mkdir(join(root, ".mizzen"), { recursive: true });
         await writeFile(join(root, CONTENT_MANIFEST_PATH), serializeContentManifest(result.contents));
         comparison.push(...(await recordProfile(root, result.profile, options.profileCorpus)));
-      }
+        if (result.search !== undefined) {
+          await writeFile(join(root, SEARCH_EFFICIENCY_PATH), serializeSearchEfficiencyReport(result.search));
+        }      }
       const findings = [...result.diagnostics, ...comparison];
       if (findings.length > 0) printDiagnostics(findings, "text", log);
       return findings.some((d) => d.severity === "error") ? 1 : 0;

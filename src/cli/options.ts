@@ -82,6 +82,14 @@ export const CLI_OPTIONS: readonly CliOptionDefinition[] = [
     help: "  --cache-proof        For reproduce: build the site and prove its cache output under every hazard; writes .mizzen/cache-proof.json",
   },
   {
+    flags: "--recover",
+    help: "  --recover            For reproduce: recover abandoned state only, with no report and no build; writes .mizzen/recovery.json",
+  },
+  {
+    flags: "--rollback",
+    help: "  --rollback <receipt> For reproduce: undo one recovery pass from its rollback receipt, preserving paths that changed since",
+  },
+  {
     flags: "--cycles",
     help: "  --cycles <n>         For soak: how many times each scenario repeats its operation (default: 3)",
   },

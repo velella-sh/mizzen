@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "index": {
+    "version": 1,
+    "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "documents": 2
+  },
+  "pagefind": {
+    "mode": "records",
+    "records": 2,
+    "reused": false
+  },
+  "previous": null,
+  "change": null
+}

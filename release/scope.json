@@ -3827,6 +3827,61 @@
       "release": "0.2.13"
     },
     {
+      "id": "index-efficiency-1",
+      "title": "Index and Sync Efficiency: public contract and fixtures",
+      "status": "shipped",
+      "test": "test/index-efficiency-spec.test.ts",
+      "epic": 2228,
+      "issue": 2229,
+      "release": "0.2.13"
+    },
+    {
+      "id": "index-efficiency-2",
+      "title": "Index and Sync Efficiency: one index for Pagefind, the stored index, and a provider sync",
+      "status": "shipped",
+      "test": "test/index-efficiency-build.test.ts",
+      "epic": 2228,
+      "issue": 2230,
+      "release": "0.2.13"
+    },
+    {
+      "id": "index-efficiency-3",
+      "title": "Index and Sync Efficiency verified from the installed package",
+      "status": "shipped",
+      "test": "test/verified-change/index-efficiency.test.ts",
+      "epic": 2228,
+      "issue": 2231,
+      "release": "0.2.13"
+    },
+    {
+      "id": "recovery-assurance-1",
+      "title": "Recovery Without State Loss: public contract and fixtures",
+      "status": "shipped",
+      "test": "test/recovery-spec.test.ts",
+      "epic": 2240,
+      "issue": 2241,
+      "release": "0.2.13"
+    },
+    {
+      "id": "recovery-assurance-2",
+      "title": "Recovery Without State Loss: recover corrupt caches, locks, half-finished builds, and interrupted migrations",
+      "status": "shipped",
+      "test": "test/recovery.test.ts",
+      "epic": 2240,
+      "issue": 2242,
+      "release": "0.2.13"
+    },
+    {
+      "id": "recovery-assurance-3",
+      "title": "Recovery Without State Loss verified from the installed package",
+      "status": "shipped",
+      "case": "acc-0213-recovery-assurance",
+      "test": "test/verified-change/recovery-assurance.test.ts",
+      "epic": 2240,
+      "issue": 2243,
+      "release": "0.2.13"
+    },
+    {
       "id": "real-profile-optimization-1",
       "title": "Real-Profile Optimization: public contract, corpus, and fixtures",
       "status": "shipped",

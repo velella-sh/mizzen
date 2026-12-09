@@ -1,11 +1,3 @@
-/**
- * The `font-display: optional` helpers: the font files a stylesheet declares that a page may preload.
- *
- * A face declared `optional` is used only when it is there at the first paint, so a page preloads its files; otherwise
- * a slow connection never shows the font, and a late one lays the text out twice. Extracted from the build so the
- * build's own file stays within its line budget and the rules can be tested alone.
- */
-
 /** One shipped font file a page would preload: the face's family and the woff2 it names. */
 export interface OptionalFontFace {
   /** The `font-family` of the `@font-face`, without its quotes. */
@@ -15,7 +7,9 @@ export interface OptionalFontFace {
 }
 
 /**
- * The font files a stylesheet declares with `font-display: optional`, with the family that declares each. A face
+ * The font files a stylesheet declares with `font-display: optional`, with the family that declares
+ * each. A font like that is used only when it is there at the first paint, so a page preloads them:
+ * otherwise a slow connection never shows the font, and a late one lays the text out twice. A face
  * without a family or a woff2 URL is left out; one file declared twice is one entry.
  */
 export function optionalFontFaces(css: string): OptionalFontFace[] {

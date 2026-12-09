@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "hazards": ["cache-lock", "cache-staging", "cache-entry", "build-staging", "build-replaced", "migration-journal"],
+  "cases": [
+    { "id": "clean", "input": "report-clean.json", "outcome": "clean", "actions": 0 },
+    { "id": "recovered", "input": "report-recovered.json", "outcome": "recovered", "actions": 6 },
+    { "id": "failed", "input": "report-failed.json", "outcome": "failed", "actions": 1 },
+    {
+      "id": "invalid",
+      "input": "report-invalid.json",
+      "codes": [
+        "recovery.unknown-key",
+        "recovery.version",
+        "recovery.outcome",
+        "recovery.action",
+        "recovery.duplicate-action",
+        "recovery.action",
+        "recovery.action",
+        "recovery.action",
+        "recovery.action",
+        "recovery.unknown-key",
+        "recovery.pos"
+      ],
+      "paths": [
+        "/extra",
+        "/version",
+        "/outcome",
+        "/actions/0/quarantine",
+        "/actions/1/id",
+        "/actions/1/hazard",
+        "/actions/1/status",
+        "/actions/1/path",
+        "/actions/1/quarantine",
+        "/actions/2/extra",
+        "/actions/2/pos"
+      ]
+    }
+  ],
+  "receipt": {
+    "ok": "receipt-ok.json",
+    "invalid": "receipt-invalid.json",
+    "invalidCodes": [
+      "recovery.unknown-key",
+      "recovery.receipt",
+      "recovery.receipt",
+      "recovery.unknown-key",
+      "recovery.receipt",
+      "recovery.receipt"
+    ],
+    "invalidPaths": [
+      "/extra",
+      "/id",
+      "/actions",
+      "/moves/0/extra",
+      "/moves/0/from",
+      "/moves/0/kind"
+    ]
+  }
+}
