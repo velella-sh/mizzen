@@ -111,6 +111,13 @@ export const CLI_COMMANDS: readonly CliCommandDefinition[] = [
     help: "  compare <a> <b>           Compare two build diagnostic reports",
   },
   {
+    phrase: "compat",
+    command: "compat",
+    args: ["<file>"],
+    summary: "Test themes, producers, and consumers against several Mizzen versions (--format markdown|json)",
+    help: "  compat <file>             Test themes, producers, and consumers against several Mizzen versions (--format markdown|json)",
+  },
+  {
     phrase: "conformance",
     command: "conformance",
     args: ["<manifest>"],

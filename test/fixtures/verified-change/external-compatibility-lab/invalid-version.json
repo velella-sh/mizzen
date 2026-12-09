@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "versions": [
+    {
+      "mizzen": "0.2.12",
+      "theme": { "major": 1, "minor": 12 },
+      "envelope": 1,
+      "bundle": 1,
+      "cli": ["build"]
+    },
+    {
+      "mizzen": "0.2.12",
+      "theme": { "major": 1, "minor": 12 },
+      "envelope": 1,
+      "bundle": 0,
+      "cli": ["build"]
+    }
+  ],
+  "consumers": []
+}
