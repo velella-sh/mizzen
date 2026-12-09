@@ -231,6 +231,8 @@ jobs:
         with:
           node-version: "24"
           cache: npm
+      - name: Install the acceptance runner's dependencies
+        run: npm ci --no-audit --no-fund
       - name: Install the published version from npm
         env:
           VERSION: ${{ needs.verify.outputs.version }}
