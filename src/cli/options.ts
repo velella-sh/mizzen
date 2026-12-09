@@ -218,6 +218,10 @@ export const CLI_OPTIONS: readonly CliOptionDefinition[] = [
     help: "  --corpus <manifest>  For import: evaluate the pinned public sites and compare with the recorded baseline",
   },
   {
+    flags: "--efficiency",
+    help: "  --efficiency         For import: print the versioned report of the parses, front-matter splits, source reads, and temporary files one import spent",
+  },
+  {
     flags: "--max-entries",
     help: "  --max-entries <n>    For diff --format markdown: table rows before \"N more\" (default: 50)",
   },

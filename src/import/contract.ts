@@ -18,12 +18,26 @@ export interface ImportFile {
   readonly reason?: string;
 }
 
+/**
+ * What one import read from disk. `reads` counts every call an importer made; `diskReads` counts the calls that went to
+ * disk, and `cacheHits` the ones the source served from the bytes it had already read. A file is read from disk at most
+ * once, so `diskReads` never exceeds `files`, and `reads` is at least `diskReads`. The counts are deterministic for one
+ * source, which is what `mizzen import --efficiency` reports.
+ */
+export interface ImportSourceStats {
+  readonly reads: number;
+  readonly diskReads: number;
+  readonly cacheHits: number;
+}
+
 /** A source project as an importer reads it. */
 export interface ImportSource {
   /** Absolute path of the source folder. */
   readonly root: string;
   /** Every regular file under the root, relative, `/`-separated, in code-point order. */
   readonly files: readonly string[];
+  /** How many times each file was read and how many reads the cache served. */
+  readonly stats: ImportSourceStats;
   /** Reads one file as UTF-8. */
   read(path: string): string;
   /** Reads one file as bytes, for an asset that must be copied unchanged. */

@@ -1,8 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import type { Root } from "mdast";
+import remarkParse from "remark-parse";
+import { unified } from "unified";
 import type { ImportedPage } from "../src/import/contract.ts";
-import { rewriteLinks } from "../src/import/links.ts";
+import { parseFrontMatter } from "../src/content/frontmatter.ts";
+import { rewriteLinks, rewriteLinksOf } from "../src/import/links.ts";
 import type { ImportMapping } from "../src/import/mapping.ts";
+import { plugin as slugPlugin } from "../src/markdown/plugins/slug.ts";
 
 const mappings: readonly ImportMapping[] = [
   { source: "index.md", kind: "content", destination: "index.md", url: "/" },
@@ -75,4 +80,35 @@ test("an internal page link with no destination is reported at its source line a
       ["import.unresolved-link", "warning", "guide/setup.md", 3],
     ],
   );
+});
+
+test("an .mdx page reports an unresolved link at its true source line, past the front matter", () => {
+  const page: ImportedPage = {
+    source: "guide/intro.mdx",
+    destination: "guide/intro.mdx",
+    contents: ["---", "title: Intro", "---", "# Intro", "", "[gone](./gone.md)", ""].join("\n"),
+  };
+
+  const { diagnostics } = rewriteLinks([page], mappings);
+
+  assert.deepEqual(
+    diagnostics.map((finding) => [finding.id, finding.pos?.file, finding.pos?.line]),
+    [["import.unresolved-link", "guide/intro.mdx", 6]],
+  );
+});
+
+test("rewriteLinksOf reads the tree it is handed and offsets a finding from the body's first line", () => {
+  const page: ImportedPage = {
+    source: "guide/setup.md",
+    destination: "guide/setup.md",
+    contents: ["---", "title: Setup", "---", "[gone](./gone.md)", ""].join("\n"),
+  };
+  const front = parseFrontMatter(page.contents, page.source);
+  const tree = unified().use(remarkParse).use(slugPlugin).runSync(unified().use(remarkParse).use(slugPlugin).parse(front.body)) as Root;
+  const views = new Map([["guide/setup.md", { body: front.body, prefix: page.contents.slice(0, page.contents.length - front.body.length), tree, lineBase: front.bodyLine }]]);
+
+  const { pages, diagnostics } = rewriteLinksOf([page], mappings, views);
+
+  assert.equal(pages[0]!.contents, page.contents, "a link with no page is left as written");
+  assert.deepEqual(diagnostics.map((finding) => finding.pos?.line), [4]);
 });

@@ -6,7 +6,7 @@
  * public migration proof card, built from the same accuracy and coverage reports.
  */
 import { writeFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { isAbsolute, relative, resolve, sep } from "node:path";
 import type { Diagnostic } from "../contracts/index.ts";
 import { FILE_KINDS } from "../import/inventory.ts";
 import type { Importer } from "../import/contract.ts";
@@ -18,6 +18,7 @@ import { migrationProofCardJson, migrationProofCardOf } from "../import/proof-ca
 import { assureImport } from "../migration/import-assurance.ts";
 import { migrationAssuranceJson, migrationAssuranceText } from "../migration/assurance.ts";
 import { generateProject } from "../import/generate.ts";
+import { importEfficiencyJson, importEfficiencyReport, importEfficiencyText } from "../import/efficiency.ts";
 import { mkdocsImporter } from "../import/mkdocs/index.ts";
 import { sphinxImporter } from "../import/sphinx/index.ts";
 import { mdxImporter, plainImporter } from "../import/plain.ts";
@@ -194,6 +195,25 @@ function importStatus(diagnostics: readonly Diagnostic[], policy: ImportPolicy):
 }
 
 /**
+ * The source path a report names: relative to the working directory, using `/`, and never absolute. A source outside the
+ * working directory is named by its last segment, because a report must not leak a machine path. `relative` alone is not
+ * enough on a platform whose temporary folder is behind a symlink (`/var` and `/private/var` on macOS), where it returns a
+ * `..` chain still holding the absolute path.
+ */
+function displaySource(root: string): string {
+  const path = relative(process.cwd(), root).replace(/\\/g, "/");
+  if (path === "") return ".";
+  if (isAbsolute(path) || path.split("/").includes("..")) return root.split(sep).filter((part) => part !== "").slice(-1)[0] ?? ".";
+  return path;
+}
+
+/** Reports the usage error for `--efficiency` beside another import option and returns the usage exit code. */
+export function importEfficiencyConflict(error: (message: string) => void): number {
+  error("mizzen: --efficiency takes no other option; run it alone to measure one import");
+  return 2;
+}
+
+/**
  * Reads the source, maps every file, prints the preview, and exits 1 when a mapping is an error. With `out`, writes the
  * mapped project there instead, but only when nothing is an error and the destination is empty and outside the source.
  * `policy` can also fail the command while a manual item lacks a recorded decision. `proofCard` writes the public
@@ -209,7 +229,12 @@ export async function runImport(
   previous?: string,
   proofCard?: string,
   assurance?: string,
+  efficiency?: boolean,
 ): Promise<number> {
+  if (efficiency === true && (out !== undefined || proofCard !== undefined || assurance !== undefined || previous !== undefined || policy.failOnManual === true || (policy.allow?.length ?? 0) > 0)) {
+    io.error("mizzen: --efficiency takes no other option; run it alone to measure one import");
+    return 2;
+  }
   if (name === "algolia") return runAlgoliaImport(root, io, out, previous, (findings) => importStatus(findings, policy));
   if (previous !== undefined) {
     io.error("mizzen: --previous is only supported by the algolia importer");
@@ -224,6 +249,13 @@ export async function runImport(
   const analysis = await analyzeImport(importer, resolve(root));
   const { source, outcome, mappings, pages, accuracy, coverage } = analysis;
   const found = analysis.diagnostics;
+
+  if (efficiency === true) {
+    const report = importEfficiencyReport(name, displaySource(source.root), analysis.overhead);
+    io.log(importEfficiencyJson(report).replace(/\n$/, ""));
+    io.error(importEfficiencyText(report).replace(/\n$/, ""));
+    return importStatus(found, policy);
+  }
   const card = proofCard === undefined ? undefined : await writeProofCard(proofCard, mappings, accuracy, coverage, io);
   const record = assurance === undefined ? undefined : await writeAssurance(assurance, mappings, accuracy, io);
 

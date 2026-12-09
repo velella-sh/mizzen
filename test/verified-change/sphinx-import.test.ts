@@ -62,6 +62,7 @@ test("#1681 the installed package names the contract version and reads the fixtu
   const outcome = await sphinx.sphinxImporter.import({
     root: SOURCE,
     files: ["conf.py", "guide/advanced.rst", "guide/setup.rst", "images/orbit.svg", "index.rst"],
+    stats: { reads: 0, diskReads: 0, cacheHits: 0 },
     read: (path) => readFileSync(join(SOURCE, path), "utf8"),
     bytes: (path) => readFileSync(join(SOURCE, path)),
   });
