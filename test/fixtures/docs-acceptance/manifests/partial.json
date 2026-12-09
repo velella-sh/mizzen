@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "checks": [
+    { "page": "install.md", "id": "example-1", "test": "test/docs-command-check/acceptance.test.ts" },
+    { "page": "install.md", "id": "example-2", "test": "test/docs-command-check/baseline.test.ts" },
+    { "page": "install.md", "id": "example-3", "test": "test/docs-command-check/acceptance.test.ts" }
+  ]
+}

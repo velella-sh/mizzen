@@ -3686,6 +3686,34 @@
       "epic": 2162,
       "issue": 2184,
       "release": "0.2.12"
+    },
+    {
+      "id": "docs-acceptance-1",
+      "title": "Documentation Acceptance by New Users: public contract and fixtures",
+      "status": "shipped",
+      "test": "test/docs-acceptance-spec.test.ts",
+      "epic": 2163,
+      "issue": 2185,
+      "release": "0.2.12"
+    },
+    {
+      "id": "docs-acceptance-2",
+      "title": "Documentation Acceptance by New Users: prove a first-time guide's commands through check site",
+      "status": "shipped",
+      "test": "test/docs-acceptance-check.test.ts",
+      "epic": 2163,
+      "issue": 2186,
+      "release": "0.2.12"
+    },
+    {
+      "id": "docs-acceptance-3",
+      "title": "Documentation Acceptance by New Users verified from the installed package",
+      "status": "shipped",
+      "case": "acc-0212-docs-acceptance",
+      "test": "test/verified-change/docs-acceptance.test.ts",
+      "epic": 2163,
+      "issue": 2187,
+      "release": "0.2.12"
     }
   ]
 }

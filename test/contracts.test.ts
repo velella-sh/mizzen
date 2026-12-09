@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import type {
-  Chrome, CodeConfig, Collection, CollectionSnapshot, Component, DataRecord, Diagnostic, Head, Island, Layout, ListProps, NavTree, Output, Page, Pager, Plugin, RecordPos, RecordProps, RenderComponent, Site, SiteConfig, SourcePos, Trail,
+  Chrome, CodeConfig, Collection, CollectionSnapshot, Component, DataRecord, Diagnostic, DocsAcceptanceManifest, DocsAcceptanceReport, Head, Island, Layout, ListProps, NavTree, Output, Page, Pager, Plugin, RecordPos, RecordProps, RenderComponent, Site, SiteConfig, SourcePos, Trail,
 } from "../src/contracts/index.ts";
 
 // These values only have to type-check (`npm run typecheck`); the runtime assertions keep the test from being empty.
@@ -80,6 +80,15 @@ const head: Head = {
 const island: Island = { name: "code-tabs", src: "/example/assets/code-tabs.js" };
 const diagnostic: Diagnostic = { id: "link.broken", severity: "error", message: "No page at /missing/", pos, help: "Fix the link." };
 
+const docsAcceptanceManifest: DocsAcceptanceManifest = {
+  version: 1,
+  checks: [{ page: "install.md", id: "example-1", test: "test/docs-command-check/acceptance.test.ts" }],
+};
+const docsAcceptanceReport: DocsAcceptanceReport = {
+  version: 1,
+  checks: [{ page: "install.md", id: "example-1", test: "test/docs-command-check/acceptance.test.ts", state: "passed" }],
+};
+
 const renderComponent: RenderComponent = () => "";
 const layout: Layout = ({ page: p }) => ({ type: "main", title: p.title });
 const dataLayout: Layout = ({ record: r, list: l }) => ({
@@ -137,6 +146,8 @@ test("example values of every contract type type-check and carry what the contra
   assert.deepEqual(site.network?.projects.filter((p) => p.current).map((p) => p.id), ["docs"]);
   assert.deepEqual(chrome({ site, page, trail, pager }), { type: "header", title: "Example" });
   assert.deepEqual(component({ props: { kind: "note" }, page, site, html: "", inline: false, renderComponent }), { type: "aside", kind: "note" });
+  assert.equal(docsAcceptanceManifest.checks[0]?.id, docsAcceptanceReport.checks[0]?.id);
+  assert.equal(docsAcceptanceReport.checks[0]?.state, "passed");
   const reported: Diagnostic[] = [];
   const files = await output.run(site, { renderPage: async () => "", report: (d) => reported.push(d) });
   assert.deepEqual(files, [{ path: "example.txt", contents: page.url }]);

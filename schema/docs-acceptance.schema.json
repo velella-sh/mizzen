@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/velella-sh/mizzen/schema/docs-acceptance.schema.json",
+  "title": "Mizzen documentation acceptance",
+  "description": "`docs-acceptance.json` is the versioned manifest of guide fences a repository test proves, and `.mizzen/docs-acceptance.json` is the report a run writes. Both are version 1. The manifest names each fence by its page and page-local id and the test that proves its command; the report gives one outcome per check, sorted by page then id, so two runs of the same scenario serialize the same bytes.",
+  "oneOf": [
+    { "$ref": "#/$defs/manifest" },
+    { "$ref": "#/$defs/report" }
+  ],
+  "$defs": {
+    "manifest": {
+      "type": "object",
+      "description": "The declared checks: every guide fence that is part of acceptance and the test that proves it.",
+      "required": ["version", "checks"],
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "const": 1,
+          "description": "The manifest format. Only 1 exists; Mizzen 0.2.12 reads it."
+        },
+        "checks": {
+          "type": "array",
+          "description": "Every declared check, in the order a reader wrote them.",
+          "items": { "$ref": "#/$defs/check" }
+        }
+      }
+    },
+    "check": {
+      "type": "object",
+      "description": "One guide fence and the repository test that proves its command.",
+      "required": ["page", "id", "test"],
+      "additionalProperties": false,
+      "properties": {
+        "page": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\.(?:md|markdown)$",
+          "description": "The guide's source file, relative to the site root, with forward slashes."
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+          "description": "The fence's page-local id, such as `example-3`."
+        },
+        "test": {
+          "type": "string",
+          "pattern": "^test/[A-Za-z0-9_./-]+\\.test\\.ts$",
+          "description": "The repository test that proves the command, relative to the repository root."
+        }
+      }
+    },
+    "report": {
+      "type": "object",
+      "description": "One outcome per declared check, sorted by page then id.",
+      "required": ["version", "checks"],
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "const": 1,
+          "description": "The report format. Only 1 exists; Mizzen 0.2.12 reads it."
+        },
+        "checks": {
+          "type": "array",
+          "description": "Every declared check's outcome, sorted by page then id.",
+          "items": { "$ref": "#/$defs/result" }
+        }
+      }
+    },
+    "result": {
+      "type": "object",
+      "description": "One check's outcome, matched back to the manifest by page and id.",
+      "required": ["page", "id", "test", "state"],
+      "additionalProperties": false,
+      "properties": {
+        "page": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The guide's source file, relative to the site root."
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The fence's page-local id."
+        },
+        "test": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The repository test the outcome came from."
+        },
+        "state": {
+          "enum": ["passed", "failed", "not-run"],
+          "description": "Whether the test passed, failed, or did not run."
+        },
+        "detail": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What the test reported, such as its first failure line, when it has one."
+        }
+      }
+    }
+  }
+}

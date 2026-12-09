@@ -70,6 +70,7 @@ test("the packed entry points export version and the contracts, and nothing else
     "DECISION_PROVENANCE_VERSION",
     "DEPENDENCY_FOOTPRINT_VERSION",
     "DOCSIFY_IMPORT_VERSION",
+    "DOCS_ACCEPTANCE_VERSION",
     "DOCS_TRUTH_VERSION",
     "EVIDENCE_REPORT_INTEROP_VERSION",
     "EVIDENCE_VOCABULARY_VERSION",
