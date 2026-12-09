@@ -88,6 +88,23 @@ mizzen reproduce laptop.json . --out dist
 The command disables the build cache, writes a fresh `.mizzen/build-report.json`, and exits `1` when the output hash
 differs. It exits `0` when the publishable files are identical.
 
+## Recovery before reproduction
+
+Every `mizzen reproduce` form runs one recovery pass first. An abandoned cache lock or staging folder, a corrupt or
+incompatible cache entry, a half-finished build output, and an interrupted migration journal move into
+`.mizzen/recovery/`; a live lock, a fresh staging folder, and every healthy file stay where they are. The pass writes
+`.mizzen/recovery.json`, and when it moved something it also writes `.mizzen/recovery-receipt.json`.
+
+```bash
+# Clean a project whose migration died, before it has a build report.
+mizzen reproduce . --recover
+
+# Put the quarantined bytes back; a path that changed since is preserved, never overwritten.
+mizzen reproduce --rollback .mizzen/recovery-receipt.json .
+```
+
+See [Recovery without state loss](recovery.md) for every hazard, the report shape, and the stable diagnostic codes.
+
 ## A clean checkout, offline
 
 Transfer the data inputs as one private package and install the same tool version:

@@ -527,8 +527,8 @@ export const CLI_COMMANDS: readonly CliCommandDefinition[] = [
     phrase: "reproduce",
     command: "reproduce",
     args: ["<report>", "[dir]"],
-    summary: "Preflight a recorded build, rebuild it, and compare the reports (--check: preflight only, --cache-proof: prove the cache)",
-    help: "  reproduce <report> [dir]  Preflight a recorded build, rebuild it, and compare the reports (--check: preflight only, --cache-proof: prove the cache)",
+    summary: "Preflight a recorded build, rebuild it, and compare the reports; recover abandoned state (--check, --cache-proof, --recover, --rollback)",
+    help: "  reproduce <report> [dir]  Preflight a recorded build, rebuild it, and compare the reports (--check, --cache-proof, --recover, --rollback)",
   },
   {
     phrase: "soak",

@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "actions": [
+    "cache-lock:.mizzen/cache/.lock"
+  ],
+  "moves": [
+    {
+      "from": ".mizzen/cache/.lock",
+      "to": ".mizzen/recovery/1111111111111111/.mizzen/cache/.lock",
+      "kind": "quarantine"
+    }
+  ]
+}
