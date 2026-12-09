@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "from": {
+    "version": "0.2.13",
+    "source": "package.json",
+    "pos": {
+      "file": "package.json",
+      "line": 12,
+      "column": 23,
+      "endLine": 12,
+      "endColumn": 30
+    }
+  },
+  "to": {
+    "version": "0.2.13",
+    "source": "engine"
+  },
+  "status": "current",
+  "steps": [
+    {
+      "code": "upgrade.package",
+      "scope": "package",
+      "status": "none",
+      "detail": "The site pins @velella/mizzen 0.2.13, the running engine.",
+      "pos": {
+        "file": "package.json",
+        "line": 12,
+        "column": 23,
+        "endLine": 12,
+        "endColumn": 30
+      }
+    },
+    {
+      "code": "upgrade.config",
+      "scope": "config",
+      "status": "none",
+      "detail": "0.2.13 records no required config change; the running engine reads mizzen.yml unchanged."
+    },
+    {
+      "code": "upgrade.content",
+      "scope": "content",
+      "status": "none",
+      "detail": "0.2.13 records no required content change; existing pages build unchanged."
+    },
+    {
+      "code": "upgrade.theme",
+      "scope": "theme",
+      "status": "none",
+      "detail": "0.2.13 records no required theme change; the theme stays as it is."
+    },
+    {
+      "code": "upgrade.outputs",
+      "scope": "outputs",
+      "status": "none",
+      "detail": "0.2.13 records no required output change; every output writes the same files."
+    },
+    {
+      "code": "upgrade.contracts",
+      "scope": "contracts",
+      "status": "none",
+      "detail": "0.2.13 records no required contract change; the package exports are unchanged."
+    }
+  ],
+  "diagnostics": []
+}

@@ -3825,6 +3825,34 @@
       "epic": 2224,
       "issue": 2227,
       "release": "0.2.13"
+    },
+    {
+      "id": "upgrade-simplification-1",
+      "title": "Low-Touch Upgrades: public contract and fixtures",
+      "status": "shipped",
+      "test": "test/upgrade-report-spec.test.ts",
+      "epic": 2248,
+      "issue": 2249,
+      "release": "0.2.13"
+    },
+    {
+      "id": "upgrade-simplification-2",
+      "title": "Low-Touch Upgrades: the report through mizzen doctor",
+      "status": "shipped",
+      "test": "test/upgrade-report-doctor.test.ts",
+      "epic": 2248,
+      "issue": 2250,
+      "release": "0.2.13"
+    },
+    {
+      "id": "upgrade-simplification-3",
+      "title": "Low-Touch Upgrades verified from the installed package",
+      "status": "shipped",
+      "case": "acc-0213-upgrade-simplification",
+      "test": "test/verified-change/upgrade-report.test.ts",
+      "epic": 2248,
+      "issue": 2251,
+      "release": "0.2.13"
     }
   ]
 }
