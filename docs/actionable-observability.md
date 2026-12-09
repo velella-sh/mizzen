@@ -20,6 +20,10 @@ text report; `--json` prints the summary with the report under `actionable`.
 The contract version is `ACTIONABLE_REPORT_VERSION` (`1`). The frozen types ship from
 `@velella/mizzen/contracts`; the JSON schema is [`schema/actionable-report.schema.json`](../schema/actionable-report.schema.json).
 
+## Scope
+
+The report adds no command and no file of its own: it renders the invalidation plan `mizzen build --diagnose` already writes and the events `mizzen trace` already records. A consumer that needs the raw plan reads `.mizzen/invalidation-plan.json`; a consumer that needs the trace reads the trace file.
+
 ## The document
 
 ```json
