@@ -110,5 +110,43 @@ export function searchIndex(site: Site): SearchIndex {
  * default, so a private or audience-only document never reaches a public destination.
  */
 export function visibleIndex(index: SearchIndex, audience: readonly string[]): SearchIndex {
-  return indexOf(audience, index.documents.filter((document) => visibleTo(document.visibility, audience)));
+  const kept = index.documents.filter((document) => visibleTo(document.visibility, audience));
+  // The digest covers the documents, not the audience: when no document is dropped it is already the right one.
+  if (kept.length === index.documents.length) return { ...index, audience };
+  return indexOf(audience, kept);
+}
+
+/** The index builds already made for a site, so every output and the build's own report read one value. */
+const SHARED = new WeakMap<Site, SearchIndex>();
+
+/**
+ * The site's provider-neutral index, built once. The index the build stores and the efficiency report read the same
+ * value, so a build never walks the model twice for the documents a provider sync would receive.
+ */
+export function sharedSearchIndex(site: Site): SearchIndex {
+  const found = SHARED.get(site);
+  if (found !== undefined) return found;
+  const index = searchIndex(site);
+  SHARED.set(site, index);
+  return index;
+}
+
+/** What the Pagefind output did with the index in one build. */
+export interface PagefindFacts {
+  /** Records Pagefind indexed, or 0 when the site writes no Pagefind index. */
+  readonly records: number;
+  /** True when the build returned an index Pagefind had already written for the same content. */
+  readonly reused: boolean;
+}
+
+const PAGEFIND = new WeakMap<Site, PagefindFacts>();
+
+/** Records what the Pagefind output did, so the build's report needs no second walk over the pages. */
+export function recordPagefindFacts(site: Site, facts: PagefindFacts): void {
+  PAGEFIND.set(site, facts);
+}
+
+/** What Pagefind did in this build, or `undefined` when the output did not run. */
+export function pagefindFactsOf(site: Site): PagefindFacts | undefined {
+  return PAGEFIND.get(site);
 }

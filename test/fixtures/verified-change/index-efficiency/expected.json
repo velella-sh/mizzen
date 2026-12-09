@@ -1,0 +1,20 @@
+{
+  "valid": ["report-first.json", "report-incremental.json"],
+  "storedIndex": "index-valid.json",
+  "invalid": [
+    {
+      "file": "report-invalid.json",
+      "problems": [
+        ["/index/digest", "search-efficiency.digest"],
+        ["/index/documents", "search-efficiency.number"],
+        ["/index/extra", "search-efficiency.unknown-key"],
+        ["/pagefind/mode", "search-efficiency.field"],
+        ["/pagefind/records", "search-efficiency.number"],
+        ["/pagefind/reused", "search-efficiency.field"],
+        ["/previous/digest", "search-efficiency.digest"],
+        ["/previous/documents", "search-efficiency.number"],
+        ["/version", "search-efficiency.version"]
+      ]
+    }
+  ]
+}

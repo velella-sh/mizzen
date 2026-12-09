@@ -100,6 +100,7 @@ test("the packed entry points export version and the contracts, and nothing else
     "RUNTIME_MATRIX_VERSION",
     "SANDBOX_ENFORCEMENT_VERSION",
     "SANDBOX_PROFILE_VERSION",
+    "SEARCH_EFFICIENCY_VERSION",
     "SECURITY_REVIEW_VERSION",
     "SESSION_BENCHMARK_VERSION",
     "SOAK_REPORT_VERSION",
