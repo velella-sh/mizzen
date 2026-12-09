@@ -74,7 +74,7 @@ const NO_THEME: Record<string, string> = {
   "index.md": "# Hello\n",
 };
 
-test("a clean site accounts for all nine checks and adds no coverage findings", async () => {
+test("a clean site accounts for all ten checks and adds no coverage findings", async () => {
   const root = tree(VALID);
   try {
     const report = await doctorReport({ root, themeRoot: THEME, defaultLayout: "doc" });
@@ -82,6 +82,7 @@ test("a clean site accounts for all nine checks and adds no coverage findings", 
     assert.deepEqual(states(report), {
       runtime: "passed",
       config: "passed",
+      upgrade: "passed",
       content: "passed",
       drift: "passed",
       data: "passed",
@@ -107,6 +108,7 @@ test("malformed content fails its own check without failing the later ones", asy
     assert.deepEqual(states(report), {
       runtime: "passed",
       config: "passed",
+      upgrade: "passed",
       content: "failed",
       drift: "passed",
       data: "passed",
@@ -131,6 +133,7 @@ test("runtime and config failures are attributed to their own checks", async () 
     assert.deepEqual(states(configReport), {
       runtime: "passed",
       config: "failed",
+      upgrade: "passed",
       content: "passed",
       drift: "passed",
       data: "passed",
@@ -149,6 +152,7 @@ test("runtime and config failures are attributed to their own checks", async () 
     assert.deepEqual(states(runtimeReport), {
       runtime: "failed",
       config: "passed",
+      upgrade: "passed",
       content: "passed",
       drift: "passed",
       data: "passed",
@@ -172,6 +176,7 @@ test("a missing theme skips four checks, keeps the content finding, and says so 
     assert.deepEqual(states(report), {
       runtime: "passed",
       config: "passed",
+      upgrade: "passed",
       content: "failed",
       drift: "passed",
       data: "passed",
@@ -225,6 +230,7 @@ test("a missing source still runs the theme check and skips only what depends on
     assert.deepEqual(states(report), {
       runtime: "passed",
       config: "passed",
+      upgrade: "passed",
       content: "skipped",
       drift: "skipped",
       data: "passed",
@@ -256,6 +262,7 @@ test("a throwing layout keeps the content findings and marks the unverified stag
     assert.deepEqual(states(report), {
       runtime: "passed",
       config: "passed",
+      upgrade: "passed",
       content: "failed",
       drift: "passed",
       data: "passed",

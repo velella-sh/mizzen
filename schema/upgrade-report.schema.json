@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Mizzen upgrade report",
+  "description": "The versioned `UpgradeReport` that `mizzen doctor --format json` includes for a site that pins @velella/mizzen: the version the site starts at, the version it ends at, one step per area an upgrade can touch, and every positioned `upgrade.*` diagnostic. A step is `required`, `optional`, or `none`, so a site that needs no manual change says so.",
+  "type": "object",
+  "required": ["version", "from", "to", "status", "steps", "diagnostics"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "description": "The report format. Only 1 exists; Mizzen 0.2.13 reads it."
+    },
+    "from": { "$ref": "#/$defs/from" },
+    "to": { "$ref": "#/$defs/to" },
+    "status": {
+      "enum": ["current", "upgrade", "unknown"],
+      "description": "`current` when the two versions agree, `upgrade` when they differ, `unknown` when the site declares none."
+    },
+    "steps": {
+      "type": "array",
+      "description": "Exactly one step per scope, in canonical order: package, config, content, theme, outputs, contracts.",
+      "minItems": 6,
+      "maxItems": 6,
+      "items": { "$ref": "#/$defs/step" }
+    },
+    "diagnostics": {
+      "type": "array",
+      "description": "Every finding the window produced, in canonical order.",
+      "items": { "$ref": "#/$defs/diagnostic" }
+    }
+  },
+  "$defs": {
+    "pos": {
+      "type": "object",
+      "required": ["file", "line", "column", "endLine", "endColumn"],
+      "additionalProperties": false,
+      "properties": {
+        "file": { "type": "string", "minLength": 1 },
+        "line": { "type": "integer", "minimum": 1 },
+        "column": { "type": "integer", "minimum": 1 },
+        "endLine": { "type": "integer", "minimum": 1 },
+        "endColumn": { "type": "integer", "minimum": 1 }
+      },
+      "description": "Where in the source the value is, 1-based and inclusive."
+    },
+    "from": {
+      "type": "object",
+      "required": ["version", "source"],
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "type": "string",
+          "pattern": "^(?:[0-9]+\\.[0-9]+\\.[0-9]+)?$",
+          "description": "The pinned version, or empty when the site declares none or the declaration cannot be read."
+        },
+        "source": { "enum": ["package.json", "none"], "description": "Where the version came from." },
+        "pos": { "$ref": "#/$defs/pos" }
+      }
+    },
+    "to": {
+      "type": "object",
+      "required": ["version", "source"],
+      "additionalProperties": false,
+      "properties": {
+        "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$", "description": "The running engine's version." },
+        "source": { "const": "engine" },
+        "pos": { "$ref": "#/$defs/pos" }
+      }
+    },
+    "step": {
+      "type": "object",
+      "required": ["code", "scope", "status", "detail"],
+      "additionalProperties": false,
+      "properties": {
+        "code": { "type": "string", "pattern": "^upgrade\\.[a-z]+(?:-[a-z]+)*$", "description": "A stable code such as `upgrade.package`." },
+        "scope": {
+          "enum": ["package", "config", "content", "theme", "outputs", "contracts"],
+          "description": "The area this step covers."
+        },
+        "status": { "enum": ["required", "optional", "none"], "description": "What the area needs." },
+        "detail": { "type": "string", "minLength": 1, "description": "One sentence a reader acts on." },
+        "pos": { "$ref": "#/$defs/pos" }
+      }
+    },
+    "diagnostic": {
+      "type": "object",
+      "required": ["code", "severity", "message"],
+      "additionalProperties": false,
+      "properties": {
+        "code": { "type": "string", "pattern": "^upgrade\\.[a-z]+(?:-[a-z]+)*$", "description": "A stable code such as `upgrade.package-behind`." },
+        "severity": { "enum": ["error", "warning", "info"] },
+        "message": { "type": "string", "minLength": 1 },
+        "help": { "type": "string", "minLength": 1 },
+        "pos": { "$ref": "#/$defs/pos" }
+      }
+    }
+  }
+}

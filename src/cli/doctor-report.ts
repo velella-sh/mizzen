@@ -5,10 +5,10 @@
  * that was skipped adds one `info` finding, so machine-readable output can never present a subset of the checks as if
  * it were the whole run; `info` never fails a site. A failed check is already named by the error findings it made.
  */
-import type { Diagnostic } from "../contracts/index.ts";
+import type { Diagnostic, UpgradeReport } from "../contracts/index.ts";
 
 /** Every preflight check, in the order a report lists them. */
-export const DOCTOR_CHECKS = ["runtime", "config", "content", "drift", "data", "theme", "render", "output", "security"] as const;
+export const DOCTOR_CHECKS = ["runtime", "config", "upgrade", "content", "drift", "data", "theme", "render", "output", "security"] as const;
 
 /** The stable id of one preflight check. */
 export type DoctorCheckId = (typeof DOCTOR_CHECKS)[number];
@@ -28,6 +28,8 @@ export interface DoctorReport {
   readonly checks: readonly DoctorCheck[];
   /** The findings, sorted, with the coverage findings of skipped checks included. */
   readonly diagnostics: readonly Diagnostic[];
+  /** The upgrade report for a site that pins a Mizzen version; absent for a site that pins none. */
+  readonly upgrade?: UpgradeReport;
 }
 
 /** The finding id that records a skipped check. */

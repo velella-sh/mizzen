@@ -261,6 +261,7 @@ test("the data check passes and fails on its own, and doctor reports the counts"
     assert.deepEqual(statesOf(passed), {
       runtime: "passed",
       config: "passed",
+      upgrade: "passed",
       content: "passed",
       drift: "passed",
       data: "passed",
