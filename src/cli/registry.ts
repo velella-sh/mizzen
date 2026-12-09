@@ -597,8 +597,8 @@ export const CLI_COMMANDS: readonly CliCommandDefinition[] = [
     phrase: "verify",
     command: "verify",
     args: ["[dir]"],
-    summary: "Check a built folder against the hash in its manifest",
-    help: "  verify [dir]              Check a built folder against the hash in its manifest",
+    summary: "Check a built folder against its manifest, or check a production validation report (--validation)",
+    help: "  verify [dir]              Check a built folder against its manifest, or a validation report (--validation)",
   },
   {
     phrase: "versions snapshot",
@@ -669,7 +669,7 @@ export const CLI_COMMANDS: readonly CliCommandDefinition[] = [
 export const CLI_OPTIONS: readonly CliOptionDefinition[] = [
   {
     flags: "--out",
-    help: "  --out <path>         Output folder: build (default: dist), doctor (default: temporary), dev (default: .mizzen/dev), watch (default: .mizzen/watch), export (default: _export), import (the generated project), author preview (a folder; other author commands write a file here); pack writes a file here instead of stdout; inputs export writes the package here",
+    help: "  --out <path>         Output folder: build (default: dist), doctor (default: temporary), dev (default: .mizzen/dev), watch (default: .mizzen/watch), export (default: _export), import (the generated project), author preview (a folder; other author commands write a file here); pack writes a file here instead of stdout; inputs export writes the package here; verify --validation writes the observed report here",
   },
   {
     flags: "--theme",
@@ -703,14 +703,9 @@ export const CLI_OPTIONS: readonly CliOptionDefinition[] = [
     flags: "--hash",
     help: "  --hash <hex>         Expected build hash for verify (default: the manifest's)",
   },
-  {
-    flags: "--runtime",
-    help: "  --runtime <file>      For verify: write the Node/OS matrix here, or compare against the one already there",
-  },
-  {
-    flags: "--site",
-    help: "  --site <dir>         Site root for edit verify (default: .)",
-  },
+  { flags: "--runtime", help: "  --runtime <file>      For verify: write the Node/OS matrix here, or compare against the one already there" },
+  { flags: "--validation", help: "  --validation <file>   For verify: evaluate the pinned sites and workflows this report records, and compare" },
+  { flags: "--site", help: "  --site <dir>         Site root for edit verify (default: .)" },
   {
     flags: "--input",
     help: "  --input <file>       Public evidence for a verification proof: files, before, checks, output, human review, and package binding",

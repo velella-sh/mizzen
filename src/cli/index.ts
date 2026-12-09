@@ -71,16 +71,7 @@ import { formatVerifyProofJson, verifyProof, verifyProofMessage } from "./edit-v
 import { clientConfig, isClient, serveMcp, CLIENTS } from "./mcp.ts";
 import { readCredentialFile } from "../mcp/transport.ts";
 import { pack } from "./pack.ts";
-import { verify, verifyMessage } from "./verify.ts";
-import {
-  parseRuntimeMatrix,
-  readRuntimeMatrix,
-  runtimeDifferenceLine,
-  runtimeMatrixDifference,
-  runtimeMatrixMessage,
-  runtimeMatrixOf,
-  serializeRuntimeMatrix,
-} from "./runtime-matrix.ts";
+import { verifyCommand } from "./verify-command.ts";
 import { compareReports, reproduce } from "./reproduce.ts";
 import { BUILD_REPORT_PATH, buildReportOf, writeBuildReport } from "../reproduce/manifest.ts";
 import { DEFAULT_WATCH_OUT, watch as watchSite } from "./watch.ts";
@@ -225,6 +216,10 @@ type VerifyOpts = {
   readonly hash?: string;
   /** The matrix file to write, or a baseline matrix to compare against. */
   readonly runtime?: string;
+  /** The production validation report to check against, or to record when `out` is set. */
+  readonly validation?: string;
+  /** Where a `--validation` recording run writes the observed report. */
+  readonly out?: string;
 };
 
 type EditVerifyOpts = {
@@ -1732,6 +1727,7 @@ export function parseArgs(args: readonly string[]): Parsed {
   let format: Format = "text";
   let hash: string | undefined;
   let runtimeFile: string | undefined;
+  let validation: string | undefined;
   let port: number = DEFAULT_DEV_PORT;
   let host: string = DEFAULT_DEV_HOST;
   let workers: number | undefined;
@@ -1766,8 +1762,8 @@ export function parseArgs(args: readonly string[]): Parsed {
     try {
       if (arg === "-h" || arg === "--help") return { help: true };
       if (arg === "--out") {
-        if (command !== "build" && command !== "doctor" && command !== "dev" && command !== "export" && command !== "pack" && command !== "watch") {
-          return { error: "--out is only valid for build, doctor, dev, export, pack, and watch" };
+        if (command !== "build" && command !== "doctor" && command !== "dev" && command !== "export" && command !== "pack" && command !== "watch" && command !== "verify") {
+          return { error: "--out is only valid for build, doctor, dev, export, pack, verify, and watch" };
         }
         out = value();
       } else if (arg === "--theme") {
@@ -1804,6 +1800,9 @@ export function parseArgs(args: readonly string[]): Parsed {
       } else if (arg === "--runtime") {
         if (command !== "verify") return { error: "--runtime is only valid for verify" };
         runtimeFile = value();
+      } else if (arg === "--validation") {
+        if (command !== "verify") return { error: "--validation is only valid for verify" };
+        validation = value();
       } else if (arg === "--port") {
         if (command !== "dev") return { error: "--port is only valid for dev" };
         const raw = value();
@@ -2014,12 +2013,17 @@ export function parseArgs(args: readonly string[]): Parsed {
     };
   }
   if (command === "verify") {
+    if (out !== undefined && validation === undefined) return { error: "--out is only valid for verify with --validation: it writes the observed report" };
+    if (validation !== undefined && hash !== undefined) return { error: "--hash cannot be combined with --validation: the report records its own build hash" };
+    if (validation !== undefined && runtimeFile !== undefined) return { error: "--runtime cannot be combined with --validation: each check is one run" };
     return {
       options: {
         command: "verify",
         root: dir,
         ...(hash === undefined ? {} : { hash }),
         ...(runtimeFile === undefined ? {} : { runtime: runtimeFile }),
+        ...(validation === undefined ? {} : { validation }),
+        ...(out === undefined ? {} : { out }),
       },
     };
   }
@@ -2440,53 +2444,21 @@ export async function main(args: readonly string[], io: Io = {}): Promise<number
   }
 
   if (options.command === "verify") {
-    try {
-      const result = await verify({
-        dir: options.root,
+    return verifyCommand(
+      {
+        root: options.root,
         ...(options.hash === undefined ? {} : { hash: options.hash }),
-      });
-      if (!result.ok) {
-        error(`${NAME}: ${verifyMessage(result)}`);
-        return 1;
-      }
-      // A folder that does not match its own build cannot record compatibility with another runtime, so `--runtime`
-      // runs only once the hash matches. It then records the matrix, or compares it with a recording already there.
-      if (options.runtime === undefined) {
-        log(verifyMessage(result));
-        return 0;
-      }
-      const matrix = await runtimeMatrixOf(options.root);
-      let baseline: string | undefined;
-      try {
-        baseline = await readRuntimeMatrix(options.runtime);
-      } catch (err) {
-        if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
-      }
-      if (baseline === undefined) {
-        await mkdir(dirname(resolve(options.runtime)), { recursive: true });
-        await writeFile(options.runtime, serializeRuntimeMatrix(matrix));
-        log(`${verifyMessage(result)}; recorded ${options.runtime}`);
-        log(runtimeMatrixMessage(matrix));
-        return 0;
-      }
-      const parsed = parseRuntimeMatrix(JSON.parse(baseline));
-      if (parsed.matrix === undefined) {
-        for (const problem of parsed.problems) error(`${NAME}: ${options.runtime}${problem.path}: ${problem.code}: ${problem.message}`);
-        return 1;
-      }
-      const differences = runtimeMatrixDifference(parsed.matrix, matrix);
-      log(verifyMessage(result));
-      if (differences.length === 0) {
-        log(runtimeMatrixMessage(matrix, differences));
-        return 0;
-      }
-      for (const difference of differences) error(`${NAME}: ${runtimeDifferenceLine(difference)}`);
-      error(`${NAME}: ${runtimeMatrixMessage(matrix, differences)}`);
-      return 1;
-    } catch (err) {
-      error(`${NAME}: ${err instanceof Error ? err.message : String(err)}`);
-      return 2;
-    }
+        ...(options.runtime === undefined ? {} : { runtime: options.runtime }),
+        ...(options.validation === undefined ? {} : { validation: options.validation }),
+        ...(options.out === undefined ? {} : { out: options.out }),
+      },
+      {
+        log,
+        error,
+        resolveTheme: (siteRoot) => resolveThemeRoot(siteRoot, undefined),
+        defaultLayout: DEFAULT_LAYOUT,
+      },
+    );
   }
 
   if (options.command === "pack") {

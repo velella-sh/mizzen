@@ -1,0 +1,11 @@
+title: Operator handbook
+description: An operations handbook with a nested guide.
+url: https://example.org
+lang: en
+theme:
+  name: ../../theme
+search: false
+defaults:
+  - path: ""
+    values:
+      layout: doc

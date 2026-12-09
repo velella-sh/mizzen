@@ -1,0 +1,3 @@
+- topic: install
+  query: install the beacon CLI
+  budget: 2000

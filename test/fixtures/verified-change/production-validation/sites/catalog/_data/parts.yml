@@ -1,0 +1,12 @@
+- id: spindle
+  name: Spindle
+  summary: "The **spindle** turns the drive belt."
+  status: stable
+- id: flange
+  name: Flange
+  summary: "A flange joins two **shafts**."
+  status: beta
+- id: gasket
+  name: Gasket
+  summary: "A gasket seals a **joint**."
+  status: stable

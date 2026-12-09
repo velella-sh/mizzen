@@ -1,0 +1,10 @@
+pages:
+  "/":
+    date: 2026-01-12
+    author: Ada Lovelace
+  "/install/":
+    date: 2026-01-12
+    author: Ada Lovelace
+  "/configure/":
+    date: 2026-01-12
+    author: Grace Hopper

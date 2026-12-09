@@ -1,0 +1,10 @@
+pages:
+  "/":
+    date: 2026-01-12
+    author: Ada Lovelace
+  "/runbook/":
+    date: 2026-01-12
+    author: Grace Hopper
+  "/runbook/rollback/":
+    date: 2026-01-12
+    author: Grace Hopper

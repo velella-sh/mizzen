@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Mizzen production validation",
+  "description": "The report `mizzen verify --validation` reads and compares against: a set of pinned sites and the workflows run on them — build, verify, diff, and pack — each recording the facts a run must reproduce. A case records the build hash and file count a build produced, the digest of a compiled context pack, and every diagnostic the workflow reported. Cases ascend by id and diagnostics ascend by file then line then id, so two evaluations of the same sites serialize byte for byte alike. Any unknown field is refused.",
+  "type": "object",
+  "required": ["version", "format", "cases"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "description": "The report format. Only 1 exists; the release that ships it reads it."
+    },
+    "format": {
+      "const": "mizzen-production-validation",
+      "description": "The document kind, so a similarly shaped file is not read as a report."
+    },
+    "cases": {
+      "type": "array",
+      "description": "One case per site and workflow, ascending by id; an id appears once.",
+      "items": { "$ref": "#/$defs/case" }
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "A SHA-256 digest, as 64 lowercase hexadecimal characters."
+    },
+    "finding": {
+      "type": "object",
+      "description": "One diagnostic a workflow reported at an input file and line.",
+      "required": ["id", "severity", "file", "line"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "description": "The stable diagnostic id, such as `link.missing-page`." },
+        "severity": { "enum": ["error", "warning", "info"], "description": "How much the finding needs a person; `error` is worst." },
+        "file": { "type": "string", "minLength": 1, "description": "Input path relative to the case's site folder, `/`-separated." },
+        "line": { "type": "integer", "minimum": 1, "description": "1-based line in that file." }
+      }
+    },
+    "pack": {
+      "type": "object",
+      "description": "The context pack a `pack` case compiles, identified by topic and checked by digest.",
+      "required": ["topic", "format", "digest"],
+      "additionalProperties": false,
+      "properties": {
+        "topic": { "type": "string", "minLength": 1, "description": "The topic `mizzen pack --topic` selects." },
+        "format": { "enum": ["markdown", "json"], "description": "The pack's format, so two formats are never compared by accident." },
+        "digest": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "case": {
+      "type": "object",
+      "description": "One pinned site and the workflow run on it. A `pack` case records its pack; every other case records a build hash and file count.",
+      "required": ["id", "workflow", "site", "diagnostics"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "description": "The case name, such as `docs-site/build`; unique and ascending." },
+        "workflow": { "enum": ["build", "verify", "diff", "pack"], "description": "The workflow this case runs." },
+        "site": { "type": "string", "minLength": 1, "description": "The pinned site folder, relative to the report, `/`-separated." },
+        "build": { "$ref": "#/$defs/sha256" },
+        "files": { "type": "integer", "minimum": 0, "description": "How many files the build wrote." },
+        "pack": { "$ref": "#/$defs/pack" },
+        "diagnostics": {
+          "type": "array",
+          "description": "Every diagnostic the workflow reported, sorted by file then line then id.",
+          "items": { "$ref": "#/$defs/finding" }
+        }
+      },
+      "allOf": [
+        {
+          "oneOf": [
+            {
+              "properties": {
+                "workflow": { "const": "pack" },
+                "pack": { "$ref": "#/$defs/pack" }
+              },
+              "required": ["workflow", "pack"]
+            },
+            {
+              "properties": {
+                "workflow": { "enum": ["build", "verify", "diff"] },
+                "build": { "$ref": "#/$defs/sha256" },
+                "files": { "type": "integer", "minimum": 0 }
+              },
+              "required": ["workflow", "build", "files"]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
