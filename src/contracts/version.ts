@@ -178,3 +178,6 @@ export const MIGRATION_ASSURANCE_VERSION = 1;
 
 /** The documentation acceptance contract: the manifest of guide fences a repository test proves, the report a run writes, and the findings `mizzen check site` shows at each fence. */
 export const DOCS_ACCEPTANCE_VERSION = 1;
+
+/** The API Stability and Deprecation snapshot: the exports one release publishes and its compatibility with a baseline. */
+export const API_SNAPSHOT_VERSION = 1;

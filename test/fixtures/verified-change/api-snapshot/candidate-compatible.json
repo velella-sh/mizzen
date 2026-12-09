@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "package": "0.3.0",
+  "entries": [
+    {
+      "surface": "cli",
+      "id": "build",
+      "kind": "command",
+      "signature": "[dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "conformance",
+      "kind": "command",
+      "signature": "<manifest>"
+    },
+    {
+      "surface": "cli",
+      "id": "doctor",
+      "kind": "command",
+      "signature": "[dir]"
+    },
+    {
+      "surface": "schema",
+      "id": "config",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "legacy-schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:readKnowledgeSnapshot",
+      "kind": "function",
+      "signature": "function readKnowledgeSnapshot(name:string): Snapshot"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:readKnowledgeSnapshot",
+      "kind": "function",
+      "signature": "function readKnowledgeSnapshot(name:string): Snapshot"
+    }
+  ]
+}

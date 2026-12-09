@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "package": "0.2",
+  "entries": [
+    { "surface": "cli", "id": "build", "kind": "command", "signature": "[dir]" },
+    { "surface": "cli", "id": "build", "kind": "command", "signature": "[dir]" },
+    { "surface": "cli", "id": "", "kind": "command" },
+    { "surface": "cli", "id": "doctor", "kind": "widget" },
+    { "surface": "http", "id": "conformance", "kind": "command" },
+    { "surface": "sdk", "id": "producer:readKnowledgeSnapshot", "kind": "function", "signature": "" },
+    { "surface": "sdk", "id": "consumer:readKnowledgeSnapshot", "kind": "function", "extra": true }
+  ]
+}

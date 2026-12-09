@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "package": "0.2.11",
+  "entries": [
+    {
+      "surface": "cli",
+      "id": "build",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "doctor",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "conformance",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "config",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "legacy-schema",
+      "state": "deprecated"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:readKnowledgeSnapshot",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:readLegacySnapshot",
+      "state": "deprecated",
+      "replacement": "producer:readKnowledgeSnapshot",
+      "removeIn": "0.3.0"
+    }
+  ]
+}

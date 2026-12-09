@@ -3714,6 +3714,33 @@
       "epic": 2163,
       "issue": 2187,
       "release": "0.2.12"
+    },
+    {
+      "id": "api-freeze-1",
+      "title": "API Stability and Deprecation: public contract and fixtures",
+      "status": "shipped",
+      "test": "test/api-snapshot-spec.test.ts",
+      "epic": 2160,
+      "issue": 2176,
+      "release": "0.2.12"
+    },
+    {
+      "id": "api-freeze-2",
+      "title": "API Stability and Deprecation: freeze a package's exports against a baseline",
+      "status": "shipped",
+      "test": "test/api-snapshot.test.ts",
+      "epic": 2160,
+      "issue": 2177,
+      "release": "0.2.12"
+    },
+    {
+      "id": "api-freeze-3",
+      "title": "API Stability and Deprecation verified from the installed package",
+      "status": "shipped",
+      "test": "test/verified-change/api-snapshot.test.ts",
+      "epic": 2160,
+      "issue": 2178,
+      "release": "0.2.12"
     }
   ]
 }
