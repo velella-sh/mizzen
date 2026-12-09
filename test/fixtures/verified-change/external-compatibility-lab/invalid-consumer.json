@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "versions": [
+    {
+      "mizzen": "0.2.12",
+      "theme": { "major": 1, "minor": 12 },
+      "envelope": 1,
+      "bundle": 1,
+      "cli": ["build"]
+    }
+  ],
+  "consumers": [
+    {
+      "id": "lateen",
+      "kind": "theme",
+      "version": "0.3.0",
+      "requires": { "theme": { "major": 1, "minMinor": 8 } },
+      "source": { "file": "themes/lateen/src/index.ts", "line": 1, "column": 1, "endLine": 1, "endColumn": 42 }
+    },
+    {
+      "id": "lateen",
+      "kind": "producer",
+      "version": "0.3.0",
+      "requires": { "theme": { "major": 1 } },
+      "source": { "file": "themes/lateen/other.ts", "line": 2, "column": 1, "endLine": 2, "endColumn": 20 }
+    },
+    {
+      "id": "docs-consumer",
+      "kind": "consumer",
+      "version": "0.1.0",
+      "requires": { "bundle": 1 },
+      "source": { "file": "/absolute/index.ts", "line": 1, "column": 1, "endLine": 1, "endColumn": 5 }
+    }
+  ]
+}

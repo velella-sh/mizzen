@@ -23,6 +23,7 @@ import { verifyData } from "../data/verify.ts";
 import { checkQuality } from "../data/quality.ts";
 import { dataChanges } from "../data/changes/write.ts";
 import { conformanceCommand, type ChangeConformanceOptions } from "../verification/conformance.ts";
+import { externalCompatibilityCommand, parseExternalCompatibilityArgs, type ExternalCompatibilityOptions } from "../compat/command.ts";
 import { runEvidence } from "./evidence.ts";
 import { runExamplesRecord } from "./examples.ts";
 import { runNetwork } from "./network.ts";
@@ -569,6 +570,7 @@ type Parsed =
         | ReproduceOpts
         | CompareOpts
         | ConformanceOpts
+        | ExternalCompatibilityOptions & { readonly command: "compat" }
         | ApiCheckOpts
         | VerifyOpts
         | WatchOpts
@@ -1601,6 +1603,7 @@ export function parseArgs(args: readonly string[]): Parsed {
     if (subcommand === "rollback") return parseEditRollback(rest);
     return parseEditApply(rest);
   }
+  if (command === "compat") return parseExternalCompatibilityArgs(rest);
   if (command === "conformance") {
     let manifest: string | undefined;
     let format: "markdown" | "json" = "markdown";
@@ -2674,6 +2677,15 @@ export async function main(args: readonly string[], io: Io = {}): Promise<number
       if (result.output !== "") write(result.output);
       for (const problem of result.problems) error(`${NAME}: ${problem}`);
       return result.code;
+    } catch (err) {
+      error(`${NAME}: ${err instanceof Error ? err.message : String(err)}`);
+      return 2;
+    }
+  }
+
+  if (options.command === "compat") {
+    try {
+      return await externalCompatibilityCommand(options, { write, error });
     } catch (err) {
       error(`${NAME}: ${err instanceof Error ? err.message : String(err)}`);
       return 2;

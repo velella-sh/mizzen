@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://velella.sh/mizzen/schema/external-compatibility-lab.schema.json",
+  "title": "Mizzen external consumer compatibility lab input",
+  "description": "The versioned input `mizzen compat` tests. It names the Mizzen versions to test against, each with what that release offers, and the external consumers to test, each with what it needs. The run joins the two into one conformance report and compatibility matrix; an unknown field, an unknown kind, an unknown version, or a malformed position is refused with a stable `external-compatibility.*` code before any cell is computed.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "versions", "consumers"],
+  "properties": {
+    "version": { "const": 1, "description": "The contract version. Only 1 exists." },
+    "versions": {
+      "type": "array",
+      "description": "Every Mizzen version a cell is computed for. A repeated `mizzen` is refused.",
+      "items": { "$ref": "#/$defs/version" }
+    },
+    "consumers": {
+      "type": "array",
+      "description": "Every external consumer a cell is computed for. A repeated `id` is refused.",
+      "items": { "$ref": "#/$defs/consumer" }
+    }
+  },
+  "$defs": {
+    "text": { "type": "string", "minLength": 1, "pattern": "\\S" },
+    "whole": { "type": "integer", "minimum": 0 },
+    "positive": { "type": "integer", "minimum": 1 },
+    "version": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mizzen", "theme", "envelope", "bundle", "cli"],
+      "properties": {
+        "mizzen": { "$ref": "#/$defs/text", "description": "The engine version, such as `0.2.12`." },
+        "theme": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["major", "minor"],
+          "properties": {
+            "major": { "$ref": "#/$defs/whole" },
+            "minor": { "$ref": "#/$defs/whole" }
+          },
+          "description": "The theme contract the release implements."
+        },
+        "envelope": { "$ref": "#/$defs/positive", "description": "The Verified Change Envelope version the release writes and reads." },
+        "bundle": { "$ref": "#/$defs/positive", "description": "The Portable Knowledge Bundle version the release writes and reads." },
+        "cli": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/text" },
+          "description": "The CLI command phrases the release dispatches."
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "description": "Where the consumer's declaration appears, repository-relative, 1-based inclusive.",
+      "additionalProperties": false,
+      "required": ["file", "line", "column", "endLine", "endColumn"],
+      "properties": {
+        "file": { "$ref": "#/$defs/path" },
+        "line": { "$ref": "#/$defs/positive" },
+        "column": { "$ref": "#/$defs/positive" },
+        "endLine": { "$ref": "#/$defs/positive" },
+        "endColumn": { "$ref": "#/$defs/positive" }
+      }
+    },
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!/)(?!.*\\\\)(?!.*(?:^|/)\\.\\.(?:/|$)).*\\S.*$"
+    },
+    "requirement": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "What the consumer needs from the engine. A field it omits is not judged.",
+      "properties": {
+        "theme": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["major"],
+          "properties": {
+            "major": { "$ref": "#/$defs/whole" },
+            "minMinor": { "$ref": "#/$defs/whole" }
+          },
+          "description": "The theme contract range a theme needs; only a `theme` consumer may declare it."
+        },
+        "envelope": { "$ref": "#/$defs/positive", "description": "The envelope version the producer writes or the consumer reads." },
+        "bundle": { "$ref": "#/$defs/positive", "description": "The bundle version the producer writes or the consumer reads." },
+        "cli": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/text" },
+          "description": "The CLI command phrases the consumer calls."
+        }
+      }
+    },
+    "consumer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "version", "requires", "source"],
+      "properties": {
+        "id": { "$ref": "#/$defs/text", "description": "Stable consumer id, unique in one input." },
+        "kind": { "enum": ["theme", "producer", "consumer"], "description": "What the consumer is." },
+        "version": { "$ref": "#/$defs/text", "description": "The consumer's own version." },
+        "requires": { "$ref": "#/$defs/requirement" },
+        "source": { "$ref": "#/$defs/source" }
+      }
+    }
+  }
+}

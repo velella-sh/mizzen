@@ -20,7 +20,7 @@ export const CLI_OPTIONS: readonly CliOptionDefinition[] = [
   },
   {
     flags: "--format",
-    help: "  --format <format>    text, json, or sarif (check and doctor; default: text); html, pdf, or both for export; text, json, or markdown for diff; text or json for compare, reproduce, readiness, data schema, data transform-diff, edit apply, edit verify, urls check, and published-site check; markdown or json for pack and conformance",
+    help: "  --format <format>    text, json, or sarif (check and doctor; default: text); html, pdf, or both for export; text, json, or markdown for diff; text or json for compare, reproduce, readiness, data schema, data transform-diff, edit apply, edit verify, urls check, and published-site check; markdown or json for pack, conformance, and compat",
   },
   {
     flags: "--chain",

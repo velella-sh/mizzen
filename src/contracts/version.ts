@@ -199,3 +199,6 @@ export const UPGRADE_REPORT_VERSION = 1;
 
 /** The Index and Sync Efficiency report: the index one build wrote, how Pagefind read it, the previous index, and the change between them. */
 export const SEARCH_EFFICIENCY_VERSION = 1;
+
+/** The External Consumer Compatibility Lab: the conformance report and compatibility matrix that test themes, producers, and consumers against several Mizzen versions. */
+export const EXTERNAL_COMPATIBILITY_LAB_VERSION = 1;
