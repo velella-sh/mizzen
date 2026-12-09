@@ -32,7 +32,7 @@ Commands:
                             Compare two rule versions on one input (--collection, --format, --check)
   dev [dir]                 Serve the site, rebuild on change, and reload the browser
   diff <a> <b>              Compare two built folders, or --base <ref> a git ref with the current site
-  doctor [dir]              Check the config, content, output paths, runtime, and toolchain
+  doctor [dir]              Check the config, content, output paths, runtime, toolchain, and security
   edit apply <patch.json> [dir]
                             Apply a span patch to its source file and record a proof
   edit transaction <file.json> [dir]

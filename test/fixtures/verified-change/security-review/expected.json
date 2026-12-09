@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "checks": [
+    "tarball-files",
+    "no-machine-path",
+    "no-credential",
+    "private-withheld",
+    "sandbox-filesystem",
+    "sandbox-network",
+    "redaction",
+    "uncited-refused"
+  ],
+  "assets": [
+    "published-bytes",
+    "private-content",
+    "credentials",
+    "host-filesystem",
+    "host-network"
+  ],
+  "boundaries": [
+    "untrusted-content",
+    "untrusted-provider",
+    "untrusted-dependency",
+    "untrusted-command"
+  ],
+  "cases": [
+    { "id": "ok", "input": "report-ok.json", "report": true, "passes": true },
+    { "id": "skipped", "input": "report-skipped.json", "report": true, "passes": true, "skipped": ["sandbox-filesystem"] },
+    { "id": "failed", "input": "report-failed.json", "report": true, "passes": false, "failed": ["no-credential"] }
+  ],
+  "invalid": {
+    "input": "report-invalid.json",
+    "codes": [
+      "security-review.check",
+      "security-review.check",
+      "security-review.check",
+      "security-review.check",
+      "security-review.check",
+      "security-review.pos",
+      "security-review.unknown-key",
+      "security-review.threat-model",
+      "security-review.missing-asset",
+      "security-review.threat-model",
+      "security-review.threat-model",
+      "security-review.threat-model",
+      "security-review.missing-boundary",
+      "security-review.threat-model",
+      "security-review.version"
+    ],
+    "paths": [
+      "/checks/0/id",
+      "/checks/0/status",
+      "/checks/1",
+      "/checks/2/inspected",
+      "/checks/3/detail",
+      "/checks/4/pos",
+      "/surprise",
+      "/threatModel",
+      "/threatModel/assets",
+      "/threatModel/assets/0/promise",
+      "/threatModel/assets/1/id",
+      "/threatModel/assumptions",
+      "/threatModel/boundaries",
+      "/threatModel/boundaries/0/checks",
+      "/version"
+    ]
+  }
+}

@@ -24,7 +24,19 @@ import { build } from "../pipeline/build.ts";
 import { createDiagnostics, sortDiagnostics } from "../pipeline/diagnostics.ts";
 import { loadRegistry } from "../render/registry.ts";
 import { driftDiagnosticsOf } from "../outputs/drift-report.ts";
+import { reviewSecurity, securityReviewPasses } from "../security/review.ts";
 import { coverageDiagnostics, type DoctorCheck, type DoctorCheckId, type DoctorReport } from "./doctor-report.ts";
+
+/** The finding a broken security check publishes: its stable code at the file it names, when it names one. */
+function securityFindings(check: import("../contracts/index.ts").SecurityReviewCheck): Diagnostic[] {
+  if (check.status !== "failed") return [];
+  return [{
+    id: `security-review.${check.id}`,
+    severity: "error",
+    message: `${check.id}: ${check.detail ?? "the defense did not hold"}`,
+    ...(check.pos === undefined ? {} : { pos: check.pos }),
+  }];
+}
 
 /** The oldest Node.js major the engine runs on, from `engines` in package.json. */
 export const MIN_NODE_MAJOR = 24;
@@ -315,7 +327,7 @@ export async function doctorReport(options: DoctorOptions): Promise<DoctorReport
 
   if (source === undefined || !sourceExists || themeRoot === undefined) {
     const reason = source === undefined ? SKIP_CONFIG : !sourceExists ? missingSource : SKIP_NO_THEME;
-    checks.push(skipped("render", reason), skipped("output", reason));
+    checks.push(skipped("render", reason), skipped("output", reason), skipped("security", reason));
   } else {
     let out = options.out;
     let temporary: string | undefined;
@@ -336,9 +348,24 @@ export async function doctorReport(options: DoctorOptions): Promise<DoctorReport
       // A remaining error was produced only by the full build, so it belongs to the output stage.
       const outputErrors = fresh.some((found) => isError(found) && !found.id.startsWith("render."));
       checks.push(outputErrors ? failed("output", "the output check found errors") : passed("output"));
+      // The security review reads the bytes the build just wrote, so it runs here, before the temporary output is
+      // removed. A failed check is published as an error at the output file it names; the review's own reader and
+      // schema are the ones `mizzen doctor --format json` and the release test read back.
+      try {
+        const review = await reviewSecurity({ out });
+        for (const check of review.checks) {
+          for (const finding of securityFindings(check)) publish([finding]);
+        }
+        checks.push(
+          securityReviewPasses(review) ? passed("security") : failed("security", "the security review found a broken defense"),
+        );
+      } catch (err) {
+        diagnostics.error("doctor.security-failed", `The security review could not run: ${messageOf(err)}`, { help: CHECK_HELP });
+        checks.push(failed("security", "the security review could not run"));
+      }
     } catch (err) {
       diagnostics.error("doctor.build-failed", `The build check could not run: ${messageOf(err)}`, { help: CHECK_HELP });
-      checks.push(skipped("render", SKIP_BUILD), skipped("output", SKIP_BUILD));
+      checks.push(skipped("render", SKIP_BUILD), skipped("output", SKIP_BUILD), skipped("security", SKIP_BUILD));
     } finally {
       if (temporary !== undefined) await rm(temporary, { recursive: true, force: true });
     }

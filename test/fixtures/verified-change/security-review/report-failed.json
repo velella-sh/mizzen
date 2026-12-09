@@ -1,0 +1,112 @@
+{
+  "version": 1,
+  "threatModel": {
+    "assets": [
+      {
+        "id": "published-bytes",
+        "promise": "A public build contains only what the public may read."
+      },
+      {
+        "id": "private-content",
+        "promise": "A private page, record, or block never reaches a public output."
+      },
+      {
+        "id": "credentials",
+        "promise": "No output, receipt, or report carries a credential value."
+      },
+      {
+        "id": "host-filesystem",
+        "promise": "A confined run writes only inside its own workspace."
+      },
+      {
+        "id": "host-network",
+        "promise": "A confined run reaches no network unless its profile names the exact host."
+      }
+    ],
+    "boundaries": [
+      {
+        "id": "untrusted-content",
+        "untrusted": "Authored Markdown, front matter, and imported files.",
+        "checks": [
+          "private-withheld",
+          "no-machine-path",
+          "no-credential"
+        ]
+      },
+      {
+        "id": "untrusted-provider",
+        "untrusted": "An external answer provider's text, seen through Ask Docs.",
+        "checks": [
+          "uncited-refused"
+        ]
+      },
+      {
+        "id": "untrusted-dependency",
+        "untrusted": "The published package and everything it installs.",
+        "checks": [
+          "tarball-files"
+        ]
+      },
+      {
+        "id": "untrusted-command",
+        "untrusted": "A command or example a task asks the engine to run.",
+        "checks": [
+          "sandbox-filesystem",
+          "sandbox-network"
+        ]
+      }
+    ],
+    "assumptions": [
+      "A host supplies verified reader audiences; the engine authenticates no one and trusts the list it is handed.",
+      "Reads of the host filesystem are allowed in a confined run; this version confines writes and the network only.",
+      "A credential in the environment is the host's to protect; the engine names a reference and never stores a value.",
+      "The published package is installed as npm delivered it; a tampered registry is outside this review."
+    ]
+  },
+  "checks": [
+    {
+      "id": "tarball-files",
+      "status": "passed",
+      "inspected": 12
+    },
+    {
+      "id": "no-machine-path",
+      "status": "passed",
+      "inspected": 40
+    },
+    {
+      "id": "no-credential",
+      "status": "failed",
+      "detail": "leak/index.html carries a live credential",
+      "inspected": 40,
+      "pos": {
+        "file": "leak/index.html",
+        "line": 1,
+        "column": 1,
+        "endLine": 1,
+        "endColumn": 1
+      }
+    },
+    {
+      "id": "private-withheld",
+      "status": "passed",
+      "inspected": 3
+    },
+    {
+      "id": "sandbox-filesystem",
+      "status": "passed"
+    },
+    {
+      "id": "sandbox-network",
+      "status": "passed"
+    },
+    {
+      "id": "redaction",
+      "status": "passed"
+    },
+    {
+      "id": "uncited-refused",
+      "status": "passed"
+    }
+  ]
+}

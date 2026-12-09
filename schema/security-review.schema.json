@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Mizzen security review report",
+  "description": "`.mizzen/security-review.json`: the versioned `SecurityReviewReport` a release records. It names the threat model the engine commits to — the assets it protects, the trust boundaries it enforces, and the attacker capabilities it assumes — and the outcome of every defense that model rests on. A check whose status is `failed` is a defense that would have let an attacker through.",
+  "type": "object",
+  "required": ["version", "threatModel", "checks"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "description": "The report format. Only 1 exists; Mizzen 0.2.12 reads it."
+    },
+    "threatModel": { "$ref": "#/$defs/threatModel" },
+    "checks": {
+      "type": "array",
+      "description": "Every check, one per check id, in canonical order.",
+      "items": { "$ref": "#/$defs/check" }
+    }
+  },
+  "$defs": {
+    "assetId": {
+      "enum": ["published-bytes", "private-content", "credentials", "host-filesystem", "host-network"],
+      "description": "One asset the release protects, in the order a report lists them."
+    },
+    "boundaryId": {
+      "enum": ["untrusted-content", "untrusted-provider", "untrusted-dependency", "untrusted-command"],
+      "description": "One trust boundary an attacker must cross, in the order a report lists them."
+    },
+    "checkId": {
+      "enum": [
+        "tarball-files",
+        "no-machine-path",
+        "no-credential",
+        "private-withheld",
+        "sandbox-filesystem",
+        "sandbox-network",
+        "redaction",
+        "uncited-refused"
+      ],
+      "description": "One defense the review exercises, in the order a report lists them."
+    },
+    "pos": {
+      "type": "object",
+      "required": ["file", "line", "column", "endLine", "endColumn"],
+      "additionalProperties": false,
+      "properties": {
+        "file": { "type": "string", "minLength": 1 },
+        "line": { "type": "integer", "minimum": 1 },
+        "column": { "type": "integer", "minimum": 1 },
+        "endLine": { "type": "integer", "minimum": 1 },
+        "endColumn": { "type": "integer", "minimum": 1 }
+      },
+      "description": "Where a failed check points, 1-based, so a reader opens the file instead of a summary."
+    },
+    "asset": {
+      "type": "object",
+      "required": ["id", "promise"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/assetId" },
+        "promise": { "type": "string", "minLength": 1 }
+      }
+    },
+    "boundary": {
+      "type": "object",
+      "required": ["id", "untrusted", "checks"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/boundaryId" },
+        "untrusted": { "type": "string", "minLength": 1 },
+        "checks": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/checkId" }
+        }
+      }
+    },
+    "threatModel": {
+      "type": "object",
+      "required": ["assets", "boundaries", "assumptions"],
+      "additionalProperties": false,
+      "properties": {
+        "assets": { "type": "array", "items": { "$ref": "#/$defs/asset" } },
+        "boundaries": { "type": "array", "items": { "$ref": "#/$defs/boundary" } },
+        "assumptions": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+      }
+    },
+    "check": {
+      "type": "object",
+      "required": ["id", "status"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/checkId" },
+        "status": { "enum": ["passed", "failed", "skipped", "not-applicable"] },
+        "detail": { "type": "string", "minLength": 1 },
+        "inspected": { "type": "integer", "minimum": 0 },
+        "pos": { "$ref": "#/$defs/pos" }
+      }
+    }
+  }
+}

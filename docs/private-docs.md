@@ -42,6 +42,10 @@ Published to a reader who holds `internal`.
 :::
 ```
 
+A block a reader may not see is blanked from that page's rendered HTML **and** from the Markdown it publishes — its
+twin and `llms-full.txt` — so no agent-facing output carries it. The blanked range keeps its line breaks, so every
+other block's span still points at the same place.
+
 ## Build a variant
 
 ```bash

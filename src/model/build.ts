@@ -61,7 +61,7 @@ import {
   redactPageLinks,
   resolveVisibility,
   siteAccessOf,
-  stripVisibilityBlocks,
+  stripVisibilityBlocksAndText,
   visibilityConfigured,
   visibleTo,
 } from "../permissions/visibility.ts";
@@ -563,13 +563,14 @@ export async function buildModel(root: string, options: BuildModelOptions = {}):
     const pageVisibility = declaredVisibility.problem === undefined
       ? resolveVisibility(declaredVisibility.visibility, undefined, config.visibility)
       : "private";
-    const restrictedBlocks = isMarkdown && stripVisibilityBlocks(tree, options.audience ?? []);
-    if (restrictedBlocks) visibilityBlocks = true;
+    const stripped = stripVisibilityBlocksAndText(tree, options.audience ?? [], body);
+    visibilityBlocks ||= stripped.restricted;
+    body = stripped.text;
     const translationReview = config.languages.length === 0 ? undefined : translationReviewSource({
       text,
       file: rel,
       raw: fm.data.translation_review,
-      supported: isMarkdown && !restrictedBlocks && frontMatter.list === undefined && fm.diagnostics.length === 0,
+      supported: isMarkdown && !stripped.restricted && frontMatter.list === undefined && fm.diagnostics.length === 0,
     });
     const pageDocument = isMarkdown && useBlocks
       ? markdownDocumentOf({ file: rel, tree, markdown: isMdx ? fm.body : body, bodyLine: fm.bodyLine })
