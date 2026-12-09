@@ -18,13 +18,14 @@ import { loadConfig } from "../config/load.ts";
 import { loadCollections } from "../data/collections.ts";
 import { readLock } from "../data/lock.ts";
 import { staleSnapshots } from "../data/snapshot.ts";
-import type { DataStats, Diagnostic, SiteConfig } from "../contracts/index.ts";
+import type { DataStats, Diagnostic, SiteConfig, UpgradeReport } from "../contracts/index.ts";
 import { buildModel } from "../model/build.ts";
 import { build } from "../pipeline/build.ts";
 import { createDiagnostics, sortDiagnostics } from "../pipeline/diagnostics.ts";
 import { loadRegistry } from "../render/registry.ts";
 import { driftDiagnosticsOf } from "../outputs/drift-report.ts";
 import { reviewSecurity, securityReviewPasses } from "../security/review.ts";
+import { upgradeReport, upgradeReportIsDeclared } from "../upgrade/report.ts";
 import { coverageDiagnostics, type DoctorCheck, type DoctorCheckId, type DoctorReport } from "./doctor-report.ts";
 
 /** The finding a broken security check publishes: its stable code at the file it names, when it names one. */
@@ -227,6 +228,28 @@ export async function doctorReport(options: DoctorOptions): Promise<DoctorReport
     checks.push(failed("config", SKIP_CONFIG));
   }
 
+  // The upgrade check reads the version the site pins, so it is independent of the config and runs even when it cannot
+  // be read. A site that pins nothing reports no finding; a version this release cannot read is an error at its line.
+  let upgrade: UpgradeReport | undefined;
+  try {
+    const planned = await upgradeReport({ root });
+    upgrade = planned;
+    const findings = planned.diagnostics.map(
+      (found): Diagnostic => ({
+        id: found.code,
+        severity: found.severity,
+        message: found.message,
+        ...(found.help === undefined ? {} : { help: found.help }),
+        ...(found.pos === undefined ? {} : { pos: found.pos }),
+      }),
+    );
+    publish(findings);
+    checks.push(findings.some(isError) ? failed("upgrade", "the upgrade report found errors") : passed("upgrade"));
+  } catch (err) {
+    diagnostics.error("doctor.upgrade-failed", `The upgrade check could not run: ${messageOf(err)}`, { help: CHECK_HELP });
+    checks.push(failed("upgrade", "the upgrade check could not run"));
+  }
+
   const sourceExists = source !== undefined && (await exists(source));
   const missingSource = `the source folder "${sourceName ?? ""}" does not exist`;
 
@@ -372,5 +395,6 @@ export async function doctorReport(options: DoctorOptions): Promise<DoctorReport
   }
 
   for (const found of coverageDiagnostics(checks)) diagnostics.report(found);
-  return { checks, diagnostics: finalize(diagnostics.all) };
+  const report: DoctorReport = { checks, diagnostics: finalize(diagnostics.all) };
+  return upgradeReportIsDeclared(upgrade) ? { ...report, upgrade } : report;
 }
