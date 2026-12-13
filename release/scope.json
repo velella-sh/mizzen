@@ -3799,6 +3799,34 @@
       "release": "0.2.12"
     },
     {
+      "id": "actionable-observability-1",
+      "title": "Actionable Observability: public contract and fixtures",
+      "status": "shipped",
+      "test": "test/actionable-spec.test.ts",
+      "epic": 2236,
+      "issue": 2237,
+      "release": "0.2.13"
+    },
+    {
+      "id": "actionable-observability-2",
+      "title": "Actionable Observability: the bottleneck, the rebuild cause, and the fix through build --report and trace show",
+      "status": "shipped",
+      "test": "test/actionable-build.test.ts",
+      "epic": 2236,
+      "issue": 2238,
+      "release": "0.2.13"
+    },
+    {
+      "id": "actionable-observability-3",
+      "title": "Actionable Observability verified from the installed package",
+      "status": "shipped",
+      "case": "acc-0213-actionable-observability",
+      "test": "test/verified-change/actionable-observability.test.ts",
+      "epic": 2236,
+      "issue": 2239,
+      "release": "0.2.13"
+    },
+    {
       "id": "upgrade-simplification-1",
       "title": "Low-Touch Upgrades: public contract and fixtures",
       "status": "shipped",
