@@ -127,6 +127,9 @@ export const INVALIDATION_PLAN_VERSION = 1;
 /** The Explicit Build Stage Boundaries report: each stage's declared inputs and outputs, its status, and the codes it reported. */
 export const BUILD_STAGE_VERSION = 1;
 
+/** The Real-Profile Optimization report and corpus: where one build spent its wall time and the ceilings a later build is compared against. */
+export const BUILD_PROFILE_VERSION = 1;
+
 /** The Dependency and Package Footprint report and budget: what `npm audit` and `npm pack --dry-run` report and the limits it is checked against. */
 export const DEPENDENCY_FOOTPRINT_VERSION = 1;
 
@@ -185,8 +188,14 @@ export const API_SNAPSHOT_VERSION = 1;
 /** The Long-Running Reliability soak report: the reference output's digest and the outcome of every repeated build, watch session, concurrent gateway call, and crash recovery. */
 export const SOAK_REPORT_VERSION = 1;
 
+/** The Existing Importer Efficiency report: how many parses, front-matter splits, source reads, cache hits, and temporary files one import spent. */
+export const IMPORT_EFFICIENCY_VERSION = 1;
+
 /** The Comprehensive Security Review: the threat model a release commits to and the outcome of every defense that model rests on. */
 export const SECURITY_REVIEW_VERSION = 1;
+
+/** The Actionable Observability report: one bottleneck, the rebuild causes, the next fixes, and located failures for `mizzen build --report` and `mizzen trace show`. */
+export const ACTIONABLE_REPORT_VERSION = 1;
 
 /** The Recovery Without State Loss report: the hazards one `mizzen reproduce` pass found and what it did with each. */
 export const RECOVERY_VERSION = 1;

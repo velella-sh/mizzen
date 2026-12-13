@@ -1,0 +1,26 @@
+{
+  "version": 2,
+  "source": "deploy",
+  "bottleneck": {
+    "kind": "page",
+    "id": "",
+    "detail": "",
+    "measure": { "unit": "bytes", "value": -1 },
+    "extra": true
+  },
+  "rebuild": [
+    { "kind": "event", "detail": "", "nope": 1 }
+  ],
+  "fix": [
+    { "code": "", "detail": "" }
+  ],
+  "failures": [
+    {
+      "code": "",
+      "detail": "",
+      "sequence": -2,
+      "pos": { "file": "/absolute/install.md", "line": 0, "column": 1, "endLine": 1, "endColumn": 1 }
+    }
+  ],
+  "surprise": true
+}

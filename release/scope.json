@@ -3799,6 +3799,34 @@
       "release": "0.2.12"
     },
     {
+      "id": "actionable-observability-1",
+      "title": "Actionable Observability: public contract and fixtures",
+      "status": "shipped",
+      "test": "test/actionable-spec.test.ts",
+      "epic": 2236,
+      "issue": 2237,
+      "release": "0.2.13"
+    },
+    {
+      "id": "actionable-observability-2",
+      "title": "Actionable Observability: the bottleneck, the rebuild cause, and the fix through build --report and trace show",
+      "status": "shipped",
+      "test": "test/actionable-build.test.ts",
+      "epic": 2236,
+      "issue": 2238,
+      "release": "0.2.13"
+    },
+    {
+      "id": "actionable-observability-3",
+      "title": "Actionable Observability verified from the installed package",
+      "status": "shipped",
+      "case": "acc-0213-actionable-observability",
+      "test": "test/verified-change/actionable-observability.test.ts",
+      "epic": 2236,
+      "issue": 2239,
+      "release": "0.2.13"
+    },
+    {
       "id": "upgrade-simplification-1",
       "title": "Low-Touch Upgrades: public contract and fixtures",
       "status": "shipped",
@@ -3882,6 +3910,7 @@
       "release": "0.2.13"
     },
     {
+<<<<<<< HEAD
       "id": "external-compatibility-lab-1",
       "title": "External Consumer Compatibility Lab: public contract and fixtures",
       "status": "shipped",
@@ -3907,6 +3936,61 @@
       "test": "test/verified-change/external-compatibility-lab.test.ts",
       "epic": 2244,
       "issue": 2247,
+=======
+      "id": "import-efficiency-1",
+      "title": "Existing Importer Efficiency: public contract and fixtures",
+      "status": "shipped",
+      "test": "test/import-efficiency-spec.test.ts",
+      "epic": 2232,
+      "issue": 2233,
+      "release": "0.2.13"
+    },
+    {
+      "id": "import-efficiency-2",
+      "title": "Existing Importer Efficiency: one parse per page, a source read cache, and no temporary file",
+      "status": "shipped",
+      "test": "test/import-efficiency-cli.test.ts",
+      "epic": 2232,
+      "issue": 2234,
+      "release": "0.2.13"
+    },
+    {
+      "id": "import-efficiency-3",
+      "title": "Existing Importer Efficiency verified from the installed package",
+      "status": "shipped",
+      "case": "acc-0213-import-efficiency",
+      "test": "test/verified-change/import-efficiency.test.ts",
+      "epic": 2232,
+      "issue": 2235,
+      "release": "0.2.13"
+    },
+    {
+      "id": "real-profile-optimization-1",
+      "title": "Real-Profile Optimization: public contract, corpus, and fixtures",
+      "status": "shipped",
+      "test": "test/build-profile-spec.test.ts",
+      "epic": 2216,
+      "issue": 2217,
+      "release": "0.2.13"
+    },
+    {
+      "id": "real-profile-optimization-2",
+      "title": "Real-Profile Optimization: measured stages, outputs, and the corpus comparison",
+      "status": "shipped",
+      "test": "test/build-profile-diagnose.test.ts",
+      "epic": 2216,
+      "issue": 2218,
+      "release": "0.2.13"
+    },
+    {
+      "id": "real-profile-optimization-3",
+      "title": "Real-Profile Optimization: verify the profile from the installed package",
+      "status": "shipped",
+      "case": "acc-0213-real-profile-optimization",
+      "test": "test/verified-change/real-profile-optimization.test.ts",
+      "epic": 2216,
+      "issue": 2219,
+>>>>>>> origin/main
       "release": "0.2.13"
     }
   ]

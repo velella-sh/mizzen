@@ -51,9 +51,11 @@ test("the packed entry points export version and the contracts, and nothing else
 
   const contracts = await importEntry("@velella/mizzen/contracts");
   assert.deepEqual(Object.keys(contracts).sort(), [
+    "ACTIONABLE_REPORT_VERSION",
     "AGENT_HANDOFF_VERSION",
     "API_SNAPSHOT_VERSION",
     "ASTRO_COLLECTIONS_VERSION",
+    "BUILD_PROFILE_VERSION",
     "BUILD_STAGE_VERSION",
     "CACHE_PROOF_VERSION",
     "CHANGE_ATTESTATION_VERSION",
@@ -80,6 +82,7 @@ test("the packed entry points export version and the contracts, and nothing else
     "GATEWAY_SESSION_VERSION",
     "HOSTING_CONFIG_IMPORT_VERSION",
     "HUGO_IMPORT_VERSION",
+    "IMPORT_EFFICIENCY_VERSION",
     "INVALIDATION_PLAN_VERSION",
     "JUPYTER_IMPORT_VERSION",
     "MAINTAINABILITY_GATES_VERSION",
