@@ -1,0 +1,117 @@
+{
+  "version": 1,
+  "stages": ["config", "discover", "front-matter", "markdown", "html", "model", "render", "outputs"],
+  "site": "fixtures/docs-site",
+  "pages": 598,
+  "budgets": {
+    "totalMs": 30000,
+    "stages": {
+      "config": 4000,
+      "discover": 100,
+      "front-matter": 600,
+      "markdown": 4000,
+      "html": 800,
+      "model": 12000,
+      "render": 12000,
+      "outputs": 12000
+    },
+    "outputs": { "drift-report": 3000, "related": 1000 }
+  },
+  "reports": [
+    { "id": "clean", "input": "report-clean.json", "report": true },
+    { "id": "cached", "input": "report-cached.json", "report": true },
+    {
+      "id": "invalid",
+      "input": "report-invalid.json",
+      "report": false,
+      "codes": [
+        "build-profile.bottleneck",
+        "build-profile.type",
+        "build-profile.unknown-key",
+        "build-profile.counts",
+        "build-profile.counts",
+        "build-profile.unknown-key",
+        "build-profile.unsorted",
+        "build-profile.stage",
+        "build-profile.stage",
+        "build-profile.type",
+        "build-profile.version",
+        "build-profile.type"
+      ],
+      "paths": [
+        "/bottlenecks",
+        "/cached",
+        "/counts/extra",
+        "/counts/pages",
+        "/counts/renderedPages",
+        "/extra",
+        "/outputs",
+        "/stages",
+        "/stages/1/id",
+        "/totalMs",
+        "/version",
+        "/writeMs"
+      ]
+    }
+  ],
+  "corpus": {
+    "valid": "corpus-valid.json",
+    "invalid": {
+      "input": "corpus-invalid.json",
+      "codes": [
+        "profile-corpus.unknown-key",
+        "profile-corpus.budget",
+        "profile-corpus.budget",
+        "profile-corpus.budget",
+        "profile-corpus.budget",
+        "profile-corpus.budget",
+        "profile-corpus.budget",
+        "profile-corpus.budget",
+        "profile-corpus.budget",
+        "profile-corpus.stage",
+        "profile-corpus.budget",
+        "profile-corpus.unknown-key",
+        "profile-corpus.format",
+        "profile-corpus.pages",
+        "profile-corpus.site",
+        "profile-corpus.version"
+      ],
+      "paths": [
+        "/budgets/extra",
+        "/budgets/outputs/related",
+        "/budgets/stages/discover",
+        "/budgets/stages/front-matter",
+        "/budgets/stages/html",
+        "/budgets/stages/markdown",
+        "/budgets/stages/model",
+        "/budgets/stages/outputs",
+        "/budgets/stages/render",
+        "/budgets/stages/settings",
+        "/budgets/totalMs",
+        "/extra",
+        "/format",
+        "/pages",
+        "/site",
+        "/version"
+      ],
+      "positions": [
+        [15, 5],
+        [13, 7],
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        [10, 7],
+        [7, 5],
+        [17, 3],
+        [3, 3],
+        [5, 3],
+        [4, 3],
+        [2, 3]
+      ]
+    }
+  }
+}

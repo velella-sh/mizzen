@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "source": "trace",
+  "bottleneck": {
+    "kind": "stage",
+    "id": "verify",
+    "detail": "verify is the slowest stage: it recorded 40 ms across 1 event.",
+    "measure": { "unit": "ms", "value": 40 }
+  },
+  "rebuild": [
+    {
+      "kind": "event",
+      "detail": "The install page is the source of truth.",
+      "output": "pack/install.json"
+    },
+    {
+      "kind": "event",
+      "detail": "The doctor found one error.",
+      "output": "install.proof.json",
+      "pos": { "file": "docs/install.md", "line": 4, "column": 1, "endLine": 4, "endColumn": 9 }
+    }
+  ],
+  "fix": [
+    {
+      "code": "actionable.rerun-failed",
+      "detail": "Resolve edit.verify at docs/install.md:4 and re-run the verify stage.",
+      "pos": { "file": "docs/install.md", "line": 4, "column": 1, "endLine": 4, "endColumn": 9 }
+    },
+    {
+      "code": "actionable.slowest-stage",
+      "detail": "Spend less time in the verify stage: it recorded 40 ms, the largest share."
+    }
+  ],
+  "failures": [
+    {
+      "code": "actionable.failed",
+      "detail": "edit.verify failed: The doctor found one error.",
+      "sequence": 3,
+      "pos": { "file": "docs/install.md", "line": 4, "column": 1, "endLine": 4, "endColumn": 9 },
+      "output": "install.proof.json"
+    }
+  ]
+}

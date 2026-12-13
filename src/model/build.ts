@@ -2,7 +2,7 @@ import { buildReportPages } from "../reports/pages.ts";
 import { prepareReport, REPORT_SOURCE } from "../reports/prepare.ts";
 import { readFile } from "node:fs/promises";
 import { join, posix, relative, resolve } from "node:path";
-import type { Heading as MdHeading, Root } from "mdast";
+import type { Root } from "mdast";
 import { loadConfig } from "../config/load.ts";
 import { markdownDocumentOf } from "../markdown/document.ts";
 import { blocksLockOf, readBlocksLock, type BlocksLock } from "../blocks/lock.ts";
@@ -35,7 +35,7 @@ import { translationReviewSource } from "../stale/translations.ts";
 import { DEFAULT_TOC, resolveSiteToc, resolveToc } from "./toc.ts";
 import { BEHAVIOR_KEY, parseBehaviors } from "../behavior/parse.ts";
 import { applyEditorial, editorialPolicyValue, readEditorialLock, resolveEditorialPolicy } from "../editorial/index.ts";
-import { sourceSpanOf, type IncludeSpan } from "../content/include-spans.ts";
+import type { IncludeSpan } from "../content/include-spans.ts";
 import { expandIncludes } from "../content/includes.ts";
 import { pageLang } from "../content/lang.ts";
 import { normalizeBase, permalink } from "../content/permalink.ts";
@@ -43,6 +43,7 @@ import { resolveTitle } from "../content/title.ts";
 import type { Block, Diagnostic, FrontMatter, Heading, NavItem, NavTree, Page, Plugin, PreviewPolicy, Site, SiteConfig, SourcePos } from "../contracts/index.ts";
 import { stripHeadingFlags } from "../markdown/heading-attrs.ts";
 import { markdownToHtml } from "../markdown/to-html.ts";
+import { headingsOf } from "./headings.ts";
 import { parseMarkdown } from "../markdown/parse.ts";
 import { applyPageLinks, applyRecordLinks } from "../markdown/plugins/links.ts";
 import { navFromFolders, type FolderPage } from "../nav/from-folders.ts";
@@ -78,6 +79,17 @@ export interface ModelResult {
   readonly urls: UrlsPlan;
   /** Every page block's id, as `blocks.lock.json` holds it; the build writes it with `--update-blocks`. */
   readonly blocksLock: BlocksLock;
+  /** Where the model's own stages spent wall time, so a diagnose build can split its data phase between them. */
+  readonly timings: ModelTimings;
+}
+
+/** The model's measured stage times, in milliseconds. `discoverMs` is discovery alone; the per-page times are summed
+ * over every page, and whatever the model spent elsewhere (config, data, site assembly) is the caller's remainder. */
+export interface ModelTimings {
+  readonly discoverMs: number;
+  readonly frontMatterMs: number;
+  readonly markdownMs: number;
+  readonly htmlMs: number;
 }
 
 /** Options of {@link buildModel}. */
@@ -182,34 +194,6 @@ function withBlockIds(html: string, blocks: readonly Block[]): string {
   return result;
 }
 
-/** Headings with their positions, from the top-level `h` nodes and the expanded body's source spans. */
-function headingsOf(
-  tree: { readonly children: readonly { readonly type: string }[] },
-  collected: readonly { readonly depth: number; readonly text: string; readonly id: string; readonly toc?: false }[],
-  file: string,
-  spans: readonly IncludeSpan[] = [],
-): Heading[] {
-  const nodes = tree.children.filter((n): n is MdHeading => n.type === "heading");
-  return collected.map((h, i) => {
-    const position = nodes[i]?.position;
-    const start = position?.start;
-    const end = position?.end;
-    const line = start?.line ?? 1;
-    const column = start?.column ?? 1;
-    const endLine = end?.line ?? line;
-    const endColumn =
-      endLine === line ? Math.max(column, (end?.column ?? column) - 1) : Math.max(1, (end?.column ?? 1) - 1);
-    const mapped = position === undefined || spans.length === 0 ? undefined : sourceSpanOf(spans, position.start, position.end);
-    return {
-      depth: h.depth as Heading["depth"],
-      id: h.id,
-      text: h.text,
-      pos: mapped ?? { file, line, column, endLine, endColumn },
-      ...(h.toc === false ? { toc: false as const } : {}),
-    };
-  });
-}
-
 /** The page URL a folder of app files shares: `dashboard/index.html` is `/dashboard/`. */
 function appUrl(folder: string, base: string): string {
   return permalink(`${folder}/index.html`, { base });
@@ -273,7 +257,9 @@ export async function buildModel(root: string, options: BuildModelOptions = {}):
     .join("/");
   const fileOf = (path: string): string => (sourcePrefix === "" ? path : posix.join(sourcePrefix, path));
 
+  const discoverStartedAt = performance.now();
   const files: DiscoveredFile[] = await discover(sourceDir, { include: config.include, exclude: config.exclude });
+  const discoverMs = performance.now() - discoverStartedAt;
 
   const data = await loadData(sourceDir, files);
   for (const d of data.diagnostics) diagnostics.report(d);
@@ -422,6 +408,9 @@ export async function buildModel(root: string, options: BuildModelOptions = {}):
     }
   };
 
+  let frontMatterMs = 0;
+  let markdownMs = 0;
+  let htmlMs = 0;
   for (const file of files) {
     if (file.kind === "app") {
       const folder = file.path.split("/")[0]!;
@@ -453,6 +442,7 @@ export async function buildModel(root: string, options: BuildModelOptions = {}):
     // A post the blog planner refused (a draft, or a bad date, author, or slug) gets no page; the planner said why.
     if (postFiles.has(file.path) && !postUrl.has(file.path)) continue;
 
+    const frontMatterStartedAt = performance.now();
     const text = await readFile(join(sourceDir, file.disk), "utf8");
     const rel = fileOf(file.path);
     const fm = parseFrontMatter(text, rel);
@@ -525,6 +515,8 @@ export async function buildModel(root: string, options: BuildModelOptions = {}):
     }
 
     const isMarkdown = MARKDOWN.test(file.path) || isMdx;
+    frontMatterMs += performance.now() - frontMatterStartedAt;
+    const markdownStartedAt = performance.now();
     // Includes expand before the Markdown stage: only here is the site root known, so a Markdown plugin cannot read
     // the included file. The expanded body is the page's Markdown from then on, so twins, search, and links see it.
     let body = mdx?.markdown ?? fm.body;
@@ -559,6 +551,7 @@ export async function buildModel(root: string, options: BuildModelOptions = {}):
       tree = await parseMarkdown(body, fm.bodyLine);
       parsedPages += 1;
     }
+    markdownMs += performance.now() - markdownStartedAt;
     const declaredVisibility = normalizeVisibility(frontMatter.visibility);
     const pageVisibility = declaredVisibility.problem === undefined
       ? resolveVisibility(declaredVisibility.visibility, undefined, config.visibility)
@@ -611,6 +604,7 @@ export async function buildModel(root: string, options: BuildModelOptions = {}):
 
     let html = body;
     let headings: Heading[] = [];
+    const htmlStartedAt = performance.now();
     if (isMarkdown) {
       const out = await markdownToHtml(tree, rel, spans);
       html = out.html;
@@ -625,6 +619,7 @@ export async function buildModel(root: string, options: BuildModelOptions = {}):
         );
       });
     }
+    htmlMs += performance.now() - htmlStartedAt;
 
     const draft: Page = {
       url,
@@ -1069,5 +1064,6 @@ export async function buildModel(root: string, options: BuildModelOptions = {}):
     parsedPages,
     urls,
     blocksLock: blocksLockOf(pages, blocksLock.lock),
+    timings: { discoverMs, frontMatterMs, markdownMs, htmlMs },
   };
 }

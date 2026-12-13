@@ -24,8 +24,10 @@ import { acceptHostingConfigImport } from "./hosting-config-import.ts";
 import { astroCollectionsImport } from "./astro-collections-import.ts";
 import { acceptVersionArchiveMigration } from "./version-archive-migration.ts";
 import { acceptIncrementalOutputs } from "./incremental-outputs.ts";
+import { acceptLargeSiteIncremental } from "./large-site-incremental.ts";
 import { acceptPipelineBoundaries } from "./pipeline-boundaries.ts";
 import { acceptDocsAcceptance } from "./docs-acceptance.ts";
+import { acceptActionableObservability } from "./actionable-observability.ts";
 import { acceptMarkdownDocument } from "./markdown-document.ts";
 import { acceptRuntimeMatrix } from "./runtime-matrix.ts";
 import { acceptArtifactStore } from "./artifact-store.ts";
@@ -39,9 +41,12 @@ import { acceptReceiptChain } from "./receipt-chain.ts";
 import { acceptIndependentConformance } from "./independent-conformance.ts";
 import { acceptProductionProof } from "./production-proof.ts";
 import { acceptSoakReliability } from "./soak-reliability.ts";
+import { acceptImportEfficiency } from "./import-efficiency.ts";
 import { acceptSecurityReview } from "./security-review.ts";
 import { acceptSessionBenchmark } from "./session-benchmark.ts";
+import { acceptRealProfileOptimization } from "./real-profile-optimization.ts";
 import { acceptUpgradeSimplification } from "./upgrade-simplification.ts";
+import { acceptExternalCompatibilityLab } from "./external-compatibility-lab.ts";
 
 /** Runs one CLI command and returns its exit status and output. */
 export interface RunResult {
@@ -2307,8 +2312,10 @@ export const CASES: readonly AcceptanceCase[] = [
   astroCollectionsImport,
   { id: "acc-030-version-archive-migration", title: "Migrate archived documentation versions with canonical URLs, banners, and equivalent-page links", run: acceptVersionArchiveMigration },
   { id: "acc-0210-incremental-outputs", title: "Run only affected outputs and write a deterministic invalidation plan from the installed package", run: acceptIncrementalOutputs },
+  { id: "acc-0213-large-site-incremental", title: "Optimize a warm build at scale with precise dependencies and selective writes, observable through the invalidation plan from the installed package", run: acceptLargeSiteIncremental },
   { id: "acc-0211-pipeline-boundaries", title: "Write each build stage's independent inputs and outputs from the installed package", run: acceptPipelineBoundaries },
   { id: "acc-0212-docs-acceptance", title: "Prove a first-time guide's commands and surface a failed block at its own line from the installed package", run: acceptDocsAcceptance },
+  { id: "acc-0213-actionable-observability", title: "Name the bottleneck, the rebuild cause, and the fix twice from the installed package", run: acceptActionableObservability },
   { id: "acc-0211-markdown-document", title: "Read one Markdown document for the twin and the HTML and write the same blocks from the installed package", run: acceptMarkdownDocument },
   { id: "acc-0211-runtime-matrix", title: "Record the Node and OS compatibility matrix twice from the installed package and compare a run against it", run: acceptRuntimeMatrix },
   { id: "acc-0211-artifact-store", title: "Reuse unchanged artifacts between builds from the installed package", run: acceptArtifactStore },
@@ -2317,6 +2324,7 @@ export const CASES: readonly AcceptanceCase[] = [
   { id: "acc-0211-data-iterators", title: "Report each collection's lazy processing and prove an aggregate keeps one accumulator per group from the installed package", run: acceptDataIterators },
   { id: "acc-0212-migration-assurance", title: "Prove an upgrade and a site migration are lossless through mizzen diff and mizzen import from the installed package", run: acceptMigrationAssurance },
   { id: "acc-0213-recovery-assurance", title: "Recover corrupt caches and locks, half-finished builds, and an interrupted migration from the installed package, then roll the quarantine back", run: acceptRecoveryAssurance },
+  { id: "acc-0213-import-efficiency", title: "Measure parses, front-matter splits, source reads, cache hits, and temporary files for one import twice from the installed package", run: acceptImportEfficiency },
   { id: "acc-0210-adoption-recipes", title: "Set up a basic site, a data-driven site, and a verified change from the installed package", run: acceptAdoptionRecipes },
   { id: "acc-0210-real-world-corpus", title: "Evaluate pinned public-site snapshots twice from the installed package and match the recorded baseline", run: acceptRealWorldCorpus },
   { id: "acc-0212-production-proof", title: "Reproduce a production validation report over pinned sites and workflows twice from the installed package", run: acceptProductionProof },
@@ -2324,7 +2332,9 @@ export const CASES: readonly AcceptanceCase[] = [
   { id: "acc-0212-independent-conformance", title: "Verify the producer and consumer contracts with an independent implementation through conformance", run: acceptIndependentConformance },
   { id: "acc-0212-security-review", title: "Run the security review through mizzen doctor twice from the installed package", run: acceptSecurityReview },
   { id: "acc-0213-gateway-efficiency", title: "Benchmark MCP startup, a snapshot rebuild, a long session, and concurrent calls twice from the installed package", run: acceptSessionBenchmark },
+  { id: "acc-0213-real-profile-optimization", title: "Write a measured build profile twice from the installed package, compare it with a committed corpus, and fail on a regression", run: acceptRealProfileOptimization },
   { id: "acc-0213-upgrade-simplification", title: "Report low-touch upgrades through mizzen doctor twice from the installed package", run: acceptUpgradeSimplification },
+  { id: "acc-0213-external-compatibility-lab", title: "Test themes, producers, and consumers against several Mizzen versions twice from the installed package", run: acceptExternalCompatibilityLab },
   externalEvidence,
   coverageDrivenAuthoring,
   blog,
