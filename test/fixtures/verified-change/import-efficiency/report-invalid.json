@@ -1,0 +1,18 @@
+{
+  "version": 2,
+  "importer": "",
+  "source": "docs",
+  "counts": {
+    "pages": 12,
+    "markdownParses": -1,
+    "frontMatterParses": 3,
+    "reads": 20,
+    "diskReads": 14,
+    "cacheReads": 5,
+    "temporaryFiles": 1.5
+  },
+  "savings": {
+    "parsesSaved": 12,
+    "readsSaved": 9
+  }
+}

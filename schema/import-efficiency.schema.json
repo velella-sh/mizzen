@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Mizzen import efficiency",
+  "description": "The `ImportEfficiencyReport` `mizzen import <name> <dir> --efficiency` prints: what one import spent to read and parse its source. It names the content pages the import carried, the Markdown parses and front-matter splits the shared stage ran, the source reads with how many went to disk and how many the byte cache served, the temporary files the import created outside the destination, and what one parse per page and the cache saved against the old pipeline. Every count is deterministic for the same source, and any unknown field is refused.",
+  "type": "object",
+  "required": ["version", "importer", "source", "counts", "savings"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "description": "The report format. Only 1 exists; Mizzen 0.2.13 reads it."
+    },
+    "importer": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The importer the measured import named, such as `docusaurus`."
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The source path the import read, relative to the working directory, using `/`."
+    },
+    "counts": { "$ref": "#/$defs/counts" },
+    "savings": { "$ref": "#/$defs/savings" }
+  },
+  "$defs": {
+    "counts": {
+      "type": "object",
+      "description": "What the import spent. `reads` equals `diskReads` plus `cacheReads`, and `frontMatterParses` equals `pages` because the stage splits each page's front matter once.",
+      "required": ["pages", "markdownParses", "frontMatterParses", "reads", "diskReads", "cacheReads", "temporaryFiles"],
+      "additionalProperties": false,
+      "properties": {
+        "pages": { "type": "integer", "minimum": 0, "description": "Content pages the importer produced." },
+        "markdownParses": { "type": "integer", "minimum": 0, "description": "Markdown parses the shared stage ran: one per page, plus one per `.mdx` page read for its block declarations." },
+        "frontMatterParses": { "type": "integer", "minimum": 0, "description": "Front-matter splits the shared stage ran: one per page." },
+        "reads": { "type": "integer", "minimum": 0, "description": "Every source read the import made, cached or not." },
+        "diskReads": { "type": "integer", "minimum": 0, "description": "The reads that went to disk. A file is read from disk at most once." },
+        "cacheReads": { "type": "integer", "minimum": 0, "description": "The reads the source served from bytes it had already read." },
+        "temporaryFiles": { "type": "integer", "minimum": 0, "description": "Temporary files the import created and removed outside the destination. The shared pipeline creates none." }
+      }
+    },
+    "savings": {
+      "type": "object",
+      "description": "What one parse per page and the byte cache saved against the old pipeline. `readsSaved` cannot exceed `cacheReads`.",
+      "required": ["parsesSaved", "readsSaved"],
+      "additionalProperties": false,
+      "properties": {
+        "parsesSaved": { "type": "integer", "minimum": 0, "description": "Markdown parses the old pipeline would have run beyond this one." },
+        "readsSaved": { "type": "integer", "minimum": 0, "description": "Source reads the old pipeline would have made from disk beyond this one; equal to the cache reads." }
+      }
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "importer": "docusaurus",
+  "source": "docs",
+  "counts": {
+    "pages": 12,
+    "markdownParses": 12,
+    "frontMatterParses": 12,
+    "reads": 20,
+    "diskReads": 14,
+    "cacheReads": 6,
+    "temporaryFiles": 0,
+    "extra": 1
+  },
+  "savings": {
+    "parsesSaved": 12,
+    "readsSaved": 6
+  },
+  "note": "an unknown top-level key"
+}

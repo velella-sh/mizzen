@@ -12,6 +12,7 @@
  * only. Receipts and the trace id are derived from content, so two runs over the same events give
  * the same bytes.
  */
+import type { ActionableReport } from "./actionable.ts";
 import type { AccessCapability, DelegatorKind } from "./permissions.ts";
 import type { TaskSnapshot } from "./task.ts";
 
@@ -224,6 +225,8 @@ export interface TraceSummary {
   readonly statuses: readonly TraceStatusCount[];
   /** Every result reference and receipt reference, deduplicated in first-appearance order. */
   readonly evidence: readonly string[];
+  /** The bottleneck, rebuild causes, fixes, and located failures this trace makes actionable. */
+  readonly actionable: ActionableReport;
   /** Present when the trace was bounded. */
   readonly truncation?: TraceTruncation;
 }

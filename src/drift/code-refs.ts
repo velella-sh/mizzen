@@ -264,8 +264,7 @@ export function codeRefsIn(tree: Root, file?: string): CodeRef[] {
  * Every code reference in a page, parsed from `page.markdown` at `page.source.line`, with paths resolved
  * from the page's source folder. HTML pages hold no Markdown, so they return no references.
  */
-export async function codeRefsOf(page: Page): Promise<CodeRef[]> {
+export async function codeRefsOf(page: Page, tree?: Root): Promise<CodeRef[]> {
   if (page.kind !== "doc" || !MARKDOWN_FILE.test(page.source.file)) return [];
-  const tree = await parseMarkdown(page.markdown, page.source.line);
-  return codeRefsIn(tree, page.source.file);
+  return codeRefsIn(tree ?? (await parseMarkdown(page.markdown, page.source.line)), page.source.file);
 }

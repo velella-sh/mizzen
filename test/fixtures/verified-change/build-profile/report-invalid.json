@@ -1,0 +1,22 @@
+{
+  "version": 2,
+  "cached": "no",
+  "totalMs": -1,
+  "writeMs": 1.5,
+  "stages": [
+    { "id": "config", "ms": 1 },
+    { "id": "settings", "ms": 2 }
+  ],
+  "outputs": [
+    { "name": "search", "ms": 2 },
+    { "name": "api", "ms": 1 }
+  ],
+  "bottlenecks": [
+    { "kind": "phase", "id": "", "ms": 1, "share": 1 },
+    { "kind": "stage", "id": "render", "ms": 1, "share": 1 },
+    { "kind": "stage", "id": "markdown", "ms": 1, "share": 1 },
+    { "kind": "stage", "id": "outputs", "ms": 1, "share": 1 }
+  ],
+  "counts": { "pages": -1, "renderedPages": "ten", "cachedPages": 0, "extra": 0 },
+  "extra": true
+}
