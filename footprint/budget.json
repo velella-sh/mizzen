@@ -10,6 +10,6 @@
     "maxUnpackedBytes": 13000000,
     "required": ["bin", "dist", "schema"],
     "allowed": ["(root)", "bin", "dist", "schema", "skills"],
-    "groupMaxFiles": { "dist": 2400, "schema": 82, "skills": 20 }
+    "groupMaxFiles": { "dist": 2400, "schema": 84, "skills": 20 }
   }
 }

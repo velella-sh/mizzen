@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "ok": "report-ok.json",
+  "unknownKey": {
+    "input": "report-unknown-key.json",
+    "codes": ["import-efficiency.unknown-key", "import-efficiency.unknown-key"],
+    "paths": ["/counts/extra", "/note"]
+  },
+  "invalid": {
+    "input": "report-invalid.json",
+    "codes": [
+      "import-efficiency.count",
+      "import-efficiency.count",
+      "import-efficiency.string",
+      "import-efficiency.version"
+    ],
+    "paths": ["/counts/markdownParses", "/counts/temporaryFiles", "/importer", "/version"]
+  }
+}

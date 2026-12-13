@@ -2,10 +2,15 @@
  * Reads a source project into the shape an importer receives: every regular file below the root, in code-point order.
  * Hidden folders are read because a framework's config often lives in one (`.vitepress`), while `.git` and
  * `node_modules` are not input.
+ *
+ * One file's bytes are read from disk at most once per run. Several importers read the same file twice — a Sphinx page
+ * for its title and again for its body, an external export's pinned page once for its hash and once for its text — so
+ * the source hands every caller the same bytes and counts the reads, the disk reads, and the cache hits it served. Two
+ * runs over the same source count the same values, which is what `mizzen import --efficiency` reports.
  */
 import { readFileSync, readdirSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
-import type { ImportSource } from "./contract.ts";
+import type { ImportSource, ImportSourceStats } from "./contract.ts";
 
 const SKIP = new Set([".git", "node_modules"]);
 
@@ -38,11 +43,37 @@ export function readImportSource(root: string): ImportSource {
   const absoluteRoot = resolve(root);
   const files: string[] = [];
   walk(absoluteRoot, "", files);
+  const cache = new Map<string, Buffer>();
+  const counters = { reads: 0, diskReads: 0, cacheHits: 0 };
+  /** A snapshot of the counters, so a caller cannot write through the shared object. */
+  const stats = (): ImportSourceStats => ({ reads: counters.reads, diskReads: counters.diskReads, cacheHits: counters.cacheHits });
+  /** The bytes of one file, from the cache or disk; the cache is what makes the second read free. */
+  const bytesOf = (path: string): Buffer => {
+    const absolute = inside(absoluteRoot, path);
+    const cached = cache.get(absolute);
+    if (cached !== undefined) {
+      counters.cacheHits += 1;
+      return cached;
+    }
+    const read = readFileSync(absolute);
+    cache.set(absolute, read);
+    counters.diskReads += 1;
+    return read;
+  };
   return {
     root: absoluteRoot,
     files,
-    read: (path) => readFileSync(inside(absoluteRoot, path), "utf8"),
-    bytes: (path) => readFileSync(inside(absoluteRoot, path)),
+    get stats(): ImportSourceStats {
+      return stats();
+    },
+    read: (path) => {
+      counters.reads += 1;
+      return bytesOf(path).toString("utf8");
+    },
+    bytes: (path) => {
+      counters.reads += 1;
+      return bytesOf(path);
+    },
   };
 }
 

@@ -39,6 +39,7 @@ import { acceptReceiptChain } from "./receipt-chain.ts";
 import { acceptIndependentConformance } from "./independent-conformance.ts";
 import { acceptProductionProof } from "./production-proof.ts";
 import { acceptSoakReliability } from "./soak-reliability.ts";
+import { acceptImportEfficiency } from "./import-efficiency.ts";
 import { acceptSecurityReview } from "./security-review.ts";
 import { acceptUpgradeSimplification } from "./upgrade-simplification.ts";
 
@@ -2316,6 +2317,7 @@ export const CASES: readonly AcceptanceCase[] = [
   { id: "acc-0211-data-iterators", title: "Report each collection's lazy processing and prove an aggregate keeps one accumulator per group from the installed package", run: acceptDataIterators },
   { id: "acc-0212-migration-assurance", title: "Prove an upgrade and a site migration are lossless through mizzen diff and mizzen import from the installed package", run: acceptMigrationAssurance },
   { id: "acc-0213-recovery-assurance", title: "Recover corrupt caches and locks, half-finished builds, and an interrupted migration from the installed package, then roll the quarantine back", run: acceptRecoveryAssurance },
+  { id: "acc-0213-import-efficiency", title: "Measure parses, front-matter splits, source reads, cache hits, and temporary files for one import twice from the installed package", run: acceptImportEfficiency },
   { id: "acc-0210-adoption-recipes", title: "Set up a basic site, a data-driven site, and a verified change from the installed package", run: acceptAdoptionRecipes },
   { id: "acc-0210-real-world-corpus", title: "Evaluate pinned public-site snapshots twice from the installed package and match the recorded baseline", run: acceptRealWorldCorpus },
   { id: "acc-0212-production-proof", title: "Reproduce a production validation report over pinned sites and workflows twice from the installed package", run: acceptProductionProof },

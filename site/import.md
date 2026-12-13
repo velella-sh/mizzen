@@ -81,9 +81,9 @@ error, or while a manual item has no recorded decision under `--fail-on-manual`.
 
 See the [command line](/cli/) for `--out`, `--fail-on-manual`, and `--allow`.
 
-## Prove a migration and check the real-world corpus
+## Prove a migration, check the real-world corpus, and measure an import
 
-Two flags ride on `mizzen import`:
+Three flags ride on `mizzen import`:
 
 - `mizzen import <name> <dir> --proof-card <file>` writes the public migration proof card: one canonical JSON document
   recording how many files and blocks arrived full, approximately, or manually, what each measure carried before and
@@ -95,8 +95,15 @@ Two flags ride on `mizzen import`:
   a common error that reappears, or a case that cannot run exits `1`; `--out <file>` writes the observed corpus so a
   contributor can review and commit it. The check reads no network: the snapshots are checked in. See
   [Real-world corpus](https://github.com/velella-sh/mizzen/blob/main/docs/verified-change/real-world-corpus.md).
+- `mizzen import <name> <dir> --efficiency` prints one versioned report of what the import spent: the content pages it
+  carried, the Markdown parses and front-matter splits the shared stage ran, the source reads with how many went to disk
+  and how many the byte cache served, the temporary files it created outside the destination, and what one parse per page
+  and the cache saved. Each page is parsed once and its front matter is split once, and a file is read from disk at most
+  once, so the report is deterministic for the same source. It writes nothing. See
+  [Import efficiency](https://github.com/velella-sh/mizzen/blob/main/docs/verified-change/import-efficiency.md).
 
 ```sh
 mizzen import plain docs --proof-card proof-card.json
 mizzen import --corpus test/fixtures/verified-change/real-world-corpus/baseline.json
+mizzen import plain docs --efficiency
 ```
