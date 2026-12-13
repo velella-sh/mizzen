@@ -200,7 +200,9 @@ export class SiteState implements SiteView {
   #seq = 0;
   #print = "";
   #snapshot = "";
-  #queue: Promise<unknown> = Promise.resolve();
+  #refresh: Promise<boolean> | undefined;
+  #fingerprints = 0;
+  #rebuilds = 0;
   /** Finished builds still readable by the sessions pinned to them, oldest first. */
   #generations = new Map<string, Generation>();
   out = "";
@@ -231,6 +233,11 @@ export class SiteState implements SiteView {
   /** The content fingerprint every tool of a session is pinned to. */
   get snapshot(): string {
     return this.#snapshot;
+  }
+
+  /** How many full source-tree fingerprints and full builds this state has run; the session benchmark reports them. */
+  get stats(): { readonly fingerprints: number; readonly rebuilds: number } {
+    return { fingerprints: this.#fingerprints, rebuilds: this.#rebuilds };
   }
 
   /** The explicit as-of date this site is built with; absent when neither the server nor the config sets one. */
@@ -280,21 +287,38 @@ export class SiteState implements SiteView {
     return info === undefined || readablePage(this.access, info.page);
   }
 
-  /** Rebuilds when a source file changed since the last build; returns whether it did. Builds never overlap. */
+  /**
+   * Rebuilds when a source file changed since the last build; returns whether it did. Callers that arrive while a
+   * refresh is running share it, so a batch of concurrent calls walks the tree and rebuilds once, not once per call.
+   * Builds never overlap.
+   */
   refresh(force = false): Promise<boolean> {
-    const run = this.#queue.then(async () => {
-      const print = await fingerprint(this.root);
-      if (!force && print === this.#print) return false;
-      await this.#rebuild();
-      return true;
-    });
-    this.#queue = run.catch(() => undefined);
-    return run;
+    if (this.#refresh === undefined) {
+      this.#refresh = this.#refreshOnce(force).finally(() => {
+        this.#refresh = undefined;
+      });
+    }
+    return this.#refresh;
   }
 
-  async #rebuild(): Promise<void> {
-    const print = await fingerprint(this.root);
-    const snapshot = `snap:${print.slice(0, 32)}`;
+  async #refreshOnce(force: boolean): Promise<boolean> {
+    const print = await this.#fingerprint();
+    if (!force && print === this.#print) return false;
+    await this.#rebuild(print);
+    return true;
+  }
+
+  /** One full source-tree walk, counted so a benchmark can prove a refresh or a batch walked once. */
+  async #fingerprint(): Promise<string> {
+    this.#fingerprints += 1;
+    return fingerprint(this.root);
+  }
+
+  /** Builds one snapshot. `print` is the walk the caller already ran, so a rebuild never walks the tree twice. */
+  async #rebuild(print?: string): Promise<void> {
+    this.#rebuilds += 1;
+    const current = print ?? (await this.#fingerprint());
+    const snapshot = `snap:${current.slice(0, 32)}`;
     const kept = this.#generations.get(snapshot);
     const source = kept?.source ?? join(this.#parent, `src-${this.#seq}`);
     if (kept === undefined) await cp(this.root, source, { recursive: true, filter: (path) => !SKIPPED(basename(path)) });
@@ -310,7 +334,7 @@ export class SiteState implements SiteView {
     this.out = out;
     this.site = model.site;
     this.diagnostics = result.diagnostics;
-    this.#print = print;
+    this.#print = current;
     this.#snapshot = snapshot;
     this.pages = await this.#readPages();
     if (kept !== undefined) await rm(kept.out, { recursive: true, force: true });
@@ -382,7 +406,7 @@ export class SiteState implements SiteView {
   }
 
   async close(): Promise<void> {
-    await this.#queue.catch(() => undefined);
+    await this.#refresh?.catch(() => undefined);
     await rm(this.#parent, { recursive: true, force: true });
   }
 }

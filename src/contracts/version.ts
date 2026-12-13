@@ -188,6 +188,9 @@ export const API_SNAPSHOT_VERSION = 1;
 /** The Long-Running Reliability soak report: the reference output's digest and the outcome of every repeated build, watch session, concurrent gateway call, and crash recovery. */
 export const SOAK_REPORT_VERSION = 1;
 
+/** The MCP and Session Efficiency benchmark: what `mizzen mcp --benchmark` measured for startup, a snapshot rebuild, a long session, and concurrent calls. */
+export const SESSION_BENCHMARK_VERSION = 1;
+
 /** The Existing Importer Efficiency report: how many parses, front-matter splits, source reads, cache hits, and temporary files one import spent. */
 export const IMPORT_EFFICIENCY_VERSION = 1;
 
