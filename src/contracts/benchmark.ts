@@ -46,6 +46,12 @@ export interface DataBenchmarkMeasurement {
   readonly cachedPages?: number;
   /** Size of the search index in kilobytes for the `search` case; `0` for the others. Absent from a history entry that does not keep it. */
   readonly indexKb?: number;
+  /** Output files written because their bytes changed (`0213-large-site-incremental`); selective writes. Absent from older reports. */
+  readonly writtenFiles?: number;
+  /** Output files linked from the previous build because their bytes did not change. Absent from older reports. */
+  readonly reusedFiles?: number;
+  /** Pages whose dependencies were replayed from a persisted slice rather than read again. Absent from older reports. */
+  readonly persistedDeps?: number;
   /** Median of each build stage's time; absent for `search` and for `warm`, where no stage ran. */
   readonly timings?: DataBenchmarkStages;
 }

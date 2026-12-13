@@ -29,6 +29,11 @@ export interface CopyAssetsOptions {
    * the theme root once symbolic links are resolved; anything else is refused before a byte is read or written.
    */
   readonly themeFiles?: readonly string[];
+  /**
+   * Places a read file at its output path, in place of a plain write (#2220). A selective writer uses it to link a file
+   * whose bytes the previous output already holds instead of writing them again. The checks below still run first.
+   */
+  readonly place?: (path: string, bytes: Uint8Array) => Promise<void>;
 }
 
 /** What the assets unit wrote. */
@@ -213,13 +218,23 @@ export async function copyAssets(options: CopyAssetsOptions): Promise<CopyAssets
   }
 
   const copied: CopiedFile[] = [];
+  const at = options.place;
+  const placeAt = async (from: string, path: string, abs: string, bytes: Uint8Array): Promise<CopiedFile> => {
+    // A selective writer places by output-relative path; use it only when the checked target is exactly that path, so a
+    // resolved symbolic link is never bypassed.
+    if (at !== undefined && abs === join(out, path)) {
+      await at(path, bytes);
+      return { from, path, hash: hashOf(bytes) };
+    }
+    return write(from, path, abs, bytes);
+  };
   for (const file of files) {
     if (file.kind !== "asset" && file.kind !== "app") continue;
     const bytes = await readFile(join(source, file.disk));
-    copied.push(await write(file.path, file.path, join(out, file.path), bytes));
+    copied.push(await placeAt(file.path, file.path, join(out, file.path), bytes));
   }
   for (const item of theme) {
-    copied.push(await write(item.from, item.path, item.abs, item.bytes));
+    copied.push(await placeAt(item.from, item.path, item.abs, item.bytes));
   }
 
   copied.sort((a, b) => byCodePoint(a.path, b.path));
