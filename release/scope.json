@@ -3910,33 +3910,6 @@
       "release": "0.2.13"
     },
     {
-<<<<<<< HEAD
-      "id": "external-compatibility-lab-1",
-      "title": "External Consumer Compatibility Lab: public contract and fixtures",
-      "status": "shipped",
-      "test": "test/external-compatibility-lab-spec.test.ts",
-      "epic": 2244,
-      "issue": 2245,
-      "release": "0.2.13"
-    },
-    {
-      "id": "external-compatibility-lab-2",
-      "title": "External Consumer Compatibility Lab: the conformance report and compatibility matrix",
-      "status": "shipped",
-      "test": "test/external-compatibility-lab.test.ts",
-      "epic": 2244,
-      "issue": 2246,
-      "release": "0.2.13"
-    },
-    {
-      "id": "external-compatibility-lab-3",
-      "title": "External Consumer Compatibility Lab verified from the installed package",
-      "status": "shipped",
-      "case": "acc-0213-external-compatibility-lab",
-      "test": "test/verified-change/external-compatibility-lab.test.ts",
-      "epic": 2244,
-      "issue": 2247,
-=======
       "id": "import-efficiency-1",
       "title": "Existing Importer Efficiency: public contract and fixtures",
       "status": "shipped",
@@ -3990,7 +3963,34 @@
       "test": "test/verified-change/real-profile-optimization.test.ts",
       "epic": 2216,
       "issue": 2219,
->>>>>>> origin/main
+      "release": "0.2.13"
+    },
+    {
+      "id": "external-compatibility-lab-1",
+      "title": "External Consumer Compatibility Lab: public contract and fixtures",
+      "status": "shipped",
+      "test": "test/external-compatibility-lab-spec.test.ts",
+      "epic": 2244,
+      "issue": 2245,
+      "release": "0.2.13"
+    },
+    {
+      "id": "external-compatibility-lab-2",
+      "title": "External Consumer Compatibility Lab: the conformance report and compatibility matrix",
+      "status": "shipped",
+      "test": "test/external-compatibility-lab.test.ts",
+      "epic": 2244,
+      "issue": 2246,
+      "release": "0.2.13"
+    },
+    {
+      "id": "external-compatibility-lab-3",
+      "title": "External Consumer Compatibility Lab verified from the installed package",
+      "status": "shipped",
+      "case": "acc-0213-external-compatibility-lab",
+      "test": "test/verified-change/external-compatibility-lab.test.ts",
+      "epic": 2244,
+      "issue": 2247,
       "release": "0.2.13"
     }
   ]
