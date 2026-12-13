@@ -213,20 +213,16 @@ test("a report names the changed input and the chain to every rebuilt page, and 
     writeFileSync(join(root, "_snippets/shared.md"), "Shared snippet, edited twice.\n");
     const warm = await build({ root, out, themeRoot: theme, defaultLayout: "doc", cache: true, cacheDir, report: true });
     assert.equal(warm.renderedPages, 2, "the second snippet edit rebuilds its two includers");
-    // The includers' expanded bodies changed with the snippet, so the plan names them as changed pages as well.
-    assert.equal(
-      warm.report,
-      [
-        "changed: _snippets/shared.md (changed), alpha.md (changed), beta.md (changed)",
-        "rebuild: /alpha/",
-        "  /alpha/ → alpha.md (changed)",
-        "  /alpha/ → alpha.md → _snippets/shared.md (changed)",
-        "rebuild: /beta/",
-        "  /beta/ → beta.md (changed)",
-        "  /beta/ → beta.md → _snippets/shared.md (changed)",
-        "",
-      ].join("\n"),
-    );
+    // The includers' expanded bodies changed with the snippet, so the report names both, the shared input, and the
+    // chain to each rebuilt page, and leaves the page that shares nothing out.
+    assert.ok(warm.report !== undefined, "a warm rebuild with changes writes the report");
+    assert.match(warm.report, /actionable v1 \(build\)/);
+    assert.match(warm.report, /bottleneck output \/alpha\//);
+    assert.match(warm.report, /rebuild changed: _snippets\/shared\.md \(changed\)/);
+    assert.match(warm.report, /\/alpha\/ → alpha\.md → _snippets\/shared\.md \(changed\)/);
+    assert.match(warm.report, /\/beta\/ → beta\.md → _snippets\/shared\.md \(changed\)/);
+    assert.match(warm.report, /fix actionable\.inspect-input:/);
+    assert.doesNotMatch(warm.report, /\/gamma\//);
 
     const again = await build({ root, out, themeRoot: theme, defaultLayout: "doc", cache: true, cacheDir, report: true });
     assert.equal(again.renderedPages, 0, "nothing changed, so nothing is rebuilt");

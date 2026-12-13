@@ -408,8 +408,8 @@ export const CLI_COMMANDS: readonly CliCommandDefinition[] = [
     phrase: "import",
     command: "import",
     args: ["<name>", "<dir>"],
-    summary: "Preview a migration; --out <dir> writes it, --fail-on-manual gates on manual items, --proof-card writes the proof card, --corpus checks the pinned sites",
-    help: "  import <name> <dir>         Preview a migration; --out <dir> writes it, --fail-on-manual gates, --proof-card writes the card, --corpus checks pinned sites",
+    summary: "Preview a migration; --out <dir> writes it, --fail-on-manual gates, --proof-card writes the card, --corpus checks pinned sites, --efficiency reports cost",
+    help: "  import <name> <dir>         Preview a migration; --out <dir> writes it, --fail-on-manual gates, --proof-card writes the card, --corpus checks pinned sites, --efficiency reports cost",
   },
   {
     phrase: "import redirects",
@@ -555,8 +555,8 @@ export const CLI_COMMANDS: readonly CliCommandDefinition[] = [
     phrase: "trace show",
     command: "trace",
     args: ["<trace.json>"],
-    summary: "Print a recorded agent trace: task, snapshot, stages, and evidence",
-    help: "  trace show <trace.json>   Print a recorded agent trace: task, snapshot, stages, and evidence",
+    summary: "Print a recorded trace and its bottleneck, rebuild causes, failures, and fixes",
+    help: "  trace show <trace.json>   Print a recorded trace and its bottleneck, rebuild causes, failures, and fixes",
   },
   {
     phrase: "trace search",

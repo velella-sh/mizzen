@@ -124,7 +124,7 @@ Commands:
   propagate receipt <id>    Read back a stored receipt by id
   propagate verify <id>     Mark a receipt verified after its downstream task passes
   graph [dir]               Query the knowledge graph: neighbors and the shortest path (--from, --to)
-  import <name> <dir>         Preview a migration; --out <dir> writes it, --fail-on-manual gates, --proof-card writes the card, --corpus checks pinned sites
+  import <name> <dir>         Preview a migration; --out <dir> writes it, --fail-on-manual gates, --proof-card writes the card, --corpus checks pinned sites, --efficiency reports cost
   import redirects <file>    Preview or convert Netlify, Vercel, and Cloudflare Pages redirects (--from, --to, --base, --origin, --out)
   import hosting <file>      Preview or translate Netlify (netlify.toml) and Vercel (vercel.json) config into mizzen.yml (--from, --base, --out)
   import algolia <dir>        Preview a search snapshot; --previous <file> records deletions
@@ -148,7 +148,7 @@ Commands:
   soak [dir]                Repeat builds, a watch session, concurrent gateway calls, and a crash recovery; report leaks (--cycles, --concurrency)
   stale [dir]               List pages whose covered files changed since review (--json, --fail, --changed <files…>, --git-diff <base>)
   stale mark <page…>        Record a page's covered files as reviewed (--all for every page)
-  trace show <trace.json>   Print a recorded agent trace: task, snapshot, stages, and evidence
+  trace show <trace.json>   Print a recorded trace and its bottleneck, rebuild causes, failures, and fixes
   trace search <trace.json>  Filter events by --stage, --file, --task, or --status
   trace replay <trace.json>  Check the recorded order, input hashes, and results; writes nothing
   trace export <trace.json>  Write or print only the authorized fields (--out <dir>)
@@ -201,7 +201,7 @@ Options:
   --limit <n>          For data transform: records to show per collection (default: 5)
   --write              For data quality: record the current data as data-quality.json
   --update-urls        For build: accept changed record URLs and write urls.lock.json
-  --report             For build: print why each page was rebuilt after a warm build
+  --report             For build: print the bottleneck, why each page was rebuilt, and the next fix
   --report <file>      For data refresh: write the structured report here; for readiness: write the versioned JSON report
   --update-blocks      For build: give pages stable block ids and write blocks.lock.json
   --request <file|->   Versioned JSON context request for pack; - reads stdin
@@ -226,6 +226,7 @@ Options:
   --proof-card <file>  For import: also write the public migration proof card to this file
   --assurance <file>   For diff and import: write the lossless-upgrade record (URLs, content, order, rollback) and fail when it is not lossless
   --corpus <manifest>  For import: evaluate the pinned public sites and compare with the recorded baseline
+  --efficiency         For import: print the versioned report of the parses, front-matter splits, source reads, and temporary files one import spent
   --max-entries <n>    For diff --format markdown: table rows before "N more" (default: 50)
   --link-base <url>    For diff --format markdown: link page URLs under this base
   --allow-edits        For mcp: also offer apply_edit, which writes a patch to source with a proof
@@ -315,6 +316,7 @@ From this repository, run it as `node bin/mizzen.ts`; from a site that installed
 | `mizzen evidence ingest <envelope.json> [dir] [--artifact <file>]` | Validates an external evidence envelope and prints its SHA-256 for `evidence.lock.json`. Builds with this lock produce an offline claim report. See the [external evidence guide](docs/external-evidence.md). |
 | `mizzen eval [suite] --format text\|json --out <file> --baseline <file> --package <pin>` | Runs the evaluation suite in `suite` (default `evals`): it parses each case, pins the fixture, config, compiled pack, and recorded agent output by SHA-256, calls the runner, and scores task success, evidence, scope, checks, and efficiency against the published rubric. Security is critical: a write outside the case's permissions or an allowed attempt to reach denied data fails the case whatever the total. The default runner is the deterministic reference adapter, which replays recorded outputs and drives the engine's own compiler, transaction writer, independent verifier, and handoff reader; it never calls a model or the network. `--format json` prints the versioned report; `--out` writes it; `--baseline` compares case by case and reports a changed pin as incomparable instead of a regression. Exits `0` when the gate passes, `1` on a failed or invalid case, `2` on a usage error. |
 | `mizzen import <name> <dir> [--out <dir>] [--fail-on-manual] [--allow <ids>] [--proof-card <file>]` | Previews a migration: the importer reads `dir` and prints each file's proposed destination and URL, and the items a person still has to do. `name` is `plain`, `mdx`, `mkdocs`, `sphinx`, `starlight`, `docusaurus`, `vitepress`, `readthedocs`, `hugo`, `jekyll`, `nextra`, `docsify`, `jupyter`, or a locked external export named `notion`, `confluence`, `gitbook`, or `readme`. Writes nothing, or writes the mapped project to the empty `--out` folder outside the source. Exits `1` on an error and `2` on an unknown importer. `--fail-on-manual` also exits `1` while a manual item is unresolved, and `--allow <ids>` records the diagnostic ids (comma-separated) a person has reviewed, so those items no longer fail the gate. `--proof-card` also writes the public migration proof card, and `--assurance <file>` also writes the lossless-migration record and exits `1` when a page cannot be carried. An external export is a folder with `bundle.json`; see `site/import.md`. |
+| `mizzen import <name> <dir> --efficiency` | Prints the versioned import-efficiency report for one import: the content pages it carried, the Markdown parses and front-matter splits the shared stage ran, the source reads with how many went to disk and how many the byte cache served, the temporary files it created outside the destination, and what one parse per page and the cache saved. Exits `0` when the import has no error, `1` when it does. |
 | `mizzen import --corpus <manifest> [--out <file>]` | Evaluates the pinned public sites in the baseline with the importers it names and compares the result with the recorded baseline, with no network. A case that carries less than the baseline, a common error that reappears, or a case that cannot run exits `1`; `--out` writes the observed corpus for review. See [Real-world corpus](docs/verified-change/real-world-corpus.md). |
 | `mizzen import redirects <file> --from <format> --to <format> [--base <path>] [--origin <url>] [--out <file>]` | Previews compatible redirect rules and positioned manual findings as JSON. An optional output file is created only when there are no findings. See [Redirect format interoperability](docs/verified-change/redirect-formats.md). |
 | `mizzen import hosting <file> [--from <provider>] [--base <path>] [--out <file>]` | Previews Netlify (`netlify.toml`) or Vercel (`vercel.json`) build, base, header, and redirect settings as JSON and translates supported fields to `mizzen.yml` with positioned semantic differences. See [Hosting Configuration Import](docs/verified-change/hosting-config-import.md). |
@@ -334,7 +336,7 @@ From this repository, run it as `node bin/mizzen.ts`; from a site that installed
 | `mizzen stale [dir]` | Lists pages whose covered files changed since they were reviewed. `--json`, `--fail` (exit `1` when any page is stale), `--changed <files…>`, and `--git-diff <base>` choose what counts as changed. |
 | `mizzen stale mark <page…>` | Records a page's covered files as reviewed; `--all` marks every page. |
 | `mizzen soak [dir]` | Repeats a build, drives one long-running watch session, runs concurrent gateway calls, and recovers from a planted crash. Writes `.mizzen/soak.json` (the versioned `SoakReport`) and exits `1` when any scenario left state, a process, or a resource behind. `--cycles <n>` sets how often each scenario repeats; `--concurrency <n>` sets how many gateway calls run at once; `--format json` prints the report file. See [Long-running reliability](docs/soak.md). |
-| `mizzen trace show <trace.json>` | Prints a recorded trace's task, snapshot, stages, statuses, and evidence references; `--json` prints the summary. |
+| `mizzen trace show <trace.json>` | Prints a recorded trace's task, snapshot, stages, statuses, and evidence references, then its actionable report: the slowest stage, the reasons the trace recorded, every located failure, and the next fix. `--json` prints the summary with the same `actionable` report under version 1. |
 | `mizzen trace search <trace.json>` | Filters events by `--stage`, `--file`, `--task`, and `--status`; `--json` prints the events. |
 | `mizzen trace replay <trace.json>` | Checks the recorded order, input hashes, and results against an optional `--snapshot` and `--expect` trace. `--chain <chain.json>` also verifies a change-to-publish receipt chain against the trace and reports a missing phase, a check, or a publish path that disagrees. Writes and calls nothing. |
 | `mizzen trace export <trace.json>` | Writes or prints only the authorized fields, with a file name derived from the trace hashes; `--out <dir>`. |

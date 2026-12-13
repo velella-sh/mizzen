@@ -3,8 +3,13 @@
  * becomes `[x](/guide/intro.md)`, keeping `?query#anchor`. The engine turns a `.md` link into its pretty URL at build
  * time, so a rewritten link needs no config here. External links and links to anything that is not a page are left
  * alone; a page link the mapping cannot resolve is reported at its source file and line and left as written.
+ *
+ * Every page is parsed once. The tree answers both questions the rewrite asks — where a page's links point, and which
+ * heading anchors a target page publishes — so a page that is the target of an anchor link is not parsed a second time.
+ * The pipeline can hand in trees it already parsed (see {@link rewriteLinksOf}) so one tree serves the rewrite and the
+ * block reader too.
  */
-import type { Nodes } from "mdast";
+import type { Nodes, Root } from "mdast";
 import { posix } from "node:path";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
@@ -35,6 +40,18 @@ export interface LinkRewriteResult {
   readonly diagnostics: readonly Diagnostic[];
   /** One entry per page, in the order the pages were given. */
   readonly counts: readonly PageLinkCount[];
+}
+
+/**
+ * One page ready for rewriting: its body, the front matter before it, the parsed tree, and the source line the tree's
+ * line 1 names. A tree parsed from the body alone starts at line 1 of the body, so `lineBase` is the body's first source
+ * line; a tree already offset to the source file starts at line 1 of the file, so `lineBase` is `1`.
+ */
+export interface ParsedLinkPage {
+  readonly body: string;
+  readonly prefix: string;
+  readonly tree: Root | undefined;
+  readonly lineBase: number;
 }
 
 /** A link, an image, or a reference definition, the places a URL is written. */
@@ -91,13 +108,8 @@ function urlOffset(body: string, node: PageLink): number | undefined {
   return slice.startsWith(node.url, offset) ? from + offset : undefined;
 }
 
-/** The heading anchors a page publishes, using the same slug rules as the build. */
-function headingIdsOf(page: ImportedPage): ReadonlySet<string> {
-  const { body } = parseFrontMatter(page.contents, page.source);
-  const processor = unified().use(remarkParse).use(slugPlugin);
-  const tree = MDX.test(page.destination)
-    ? lowerMdx(body, page.source, 1).tree
-    : processor.runSync(processor.parse(body));
+/** The heading anchors a parsed tree publishes, using the same slug rules as the build; the tree already carries them. */
+function headingIdsOf(tree: Root | undefined): ReadonlySet<string> {
   const ids = new Set<string>();
   for (const node of tree?.children ?? []) {
     if (node.type !== "heading") continue;
@@ -121,9 +133,9 @@ function fragmentOf(tail: string): string | undefined {
 }
 
 /** A finding at one node's start, in the page's own lines. */
-function linkFinding(id: string, message: string, page: ImportedPage, bodyLine: number, node: PageLink): Diagnostic {
+function linkFinding(id: string, message: string, page: ImportedPage, lineBase: number, node: PageLink): Diagnostic {
   const start = node.position?.start;
-  const line = start === undefined ? 0 : bodyLine + start.line - 1;
+  const line = start === undefined ? 0 : lineBase + start.line - 1;
   const origin = page.sourceRanges?.find((range) => range.firstLine <= line && line <= range.lastLine);
   return {
     id,
@@ -143,6 +155,13 @@ function linkFinding(id: string, message: string, page: ImportedPage, bodyLine: 
   };
 }
 
+/** The tree a page's rewrite reads, with positions in the page body from line 1: `.md` from the full Markdown stack with slugs, `.mdx` from the lowering. A caller offsets a finding by the body's first source line. */
+function parseLinkTree(page: ImportedPage, body: string): Root | undefined {
+  if (MDX.test(page.destination)) return lowerMdx(body, page.source, 1).tree;
+  const processor = unified().use(remarkParse).use(slugPlugin);
+  return processor.runSync(processor.parse(body)) as Root;
+}
+
 /**
  * Rewrites every page link in every page, and reports each one the mapping cannot resolve. A link to an imported
  * asset whose copy has a new name is rewritten to that name; a page link whose fragment names no heading on its target
@@ -153,6 +172,36 @@ export function rewriteLinks(
   pages: readonly ImportedPage[],
   mappings: readonly ImportMapping[],
   options: LinkRewriteOptions = {},
+): LinkRewriteResult {
+  const views = new Map<string, ParsedLinkPage>();
+  for (const page of pages) {
+    const { body, bodyLine } = parseFrontMatter(page.contents, page.source);
+    const prefix = page.contents.slice(0, page.contents.length - body.length);
+    views.set(page.source, { body, prefix, tree: parseLinkTree(page, body), lineBase: bodyLine });
+  }
+  return rewritePages(pages, mappings, options, views);
+}
+
+/**
+ * Rewrites links using pages the caller already parsed. `views` must hold one entry per page, keyed by source; a tree
+ * offset to the source file uses `lineBase` 1. The pipeline calls this so one parse of each page serves both the link
+ * rewrite and the block reader.
+ */
+export function rewriteLinksOf(
+  pages: readonly ImportedPage[],
+  mappings: readonly ImportMapping[],
+  views: ReadonlyMap<string, ParsedLinkPage>,
+  options: LinkRewriteOptions = {},
+): LinkRewriteResult {
+  return rewritePages(pages, mappings, options, views);
+}
+
+/** The shared rewrite over one prepared view per page. */
+function rewritePages(
+  pages: readonly ImportedPage[],
+  mappings: readonly ImportMapping[],
+  options: LinkRewriteOptions,
+  views: ReadonlyMap<string, ParsedLinkPage>,
 ): LinkRewriteResult {
   const base = options.base ?? "";
   const contentRoot = options.contentRoot ?? "";
@@ -170,7 +219,7 @@ export function rewriteLinks(
   const anchorsOf = (page: ImportedPage): ReadonlySet<string> => {
     let ids = anchors.get(page.source);
     if (ids === undefined) {
-      ids = headingIdsOf(page);
+      ids = headingIdsOf(views.get(page.source)?.tree);
       anchors.set(page.source, ids);
     }
     return ids;
@@ -179,11 +228,11 @@ export function rewriteLinks(
   const rewritten: ImportedPage[] = [];
   const counts: PageLinkCount[] = [];
   for (const page of pages) {
-    const { body, bodyLine } = parseFrontMatter(page.contents, page.source);
-    const prefix = page.contents.slice(0, page.contents.length - body.length);
-    const tree = MDX.test(page.destination)
-      ? lowerMdx(body, page.source, 1).tree
-      : unified().use(remarkParse).parse(body);
+    const view = views.get(page.source);
+    const body = view?.body ?? page.contents;
+    const prefix = view?.prefix ?? "";
+    const lineBase = view?.lineBase ?? 1;
+    const tree = view?.tree;
     const edits: Edit[] = [];
     let links = 0;
     let resolved = 0;
@@ -224,7 +273,7 @@ export function rewriteLinks(
       }
       if (destination === undefined) {
         if (!pageLink) return; // an extensionless URL that names no page may be a real non-page URL
-        diagnostics.push(linkFinding("import.unresolved-link", `\`${node.url}\` names no imported page; the link is left as written.`, page, bodyLine, node));
+        diagnostics.push(linkFinding("import.unresolved-link", `\`${node.url}\` names no imported page; the link is left as written.`, page, lineBase, node));
         return;
       }
       const fragment = fragmentOf(tail);
@@ -235,7 +284,7 @@ export function rewriteLinks(
             "import.unresolved-anchor",
             `\`#${fragment}\` names no heading in \`${destinationPage.source}\`; the link is rewritten without a matching anchor.`,
             page,
-            bodyLine,
+            lineBase,
             node,
           ),
         );
