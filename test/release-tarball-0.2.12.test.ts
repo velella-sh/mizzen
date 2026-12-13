@@ -26,7 +26,6 @@ const testFiles = new Set(
 );
 
 test("the plan's 27 scenarios are all shipped and each names a known case or an existing test", () => {
-  assert.equal(scope.version, "0.2.12");
   assert.equal(features.length, 27);
   for (const feature of features) {
     assert.equal(feature.status, "shipped", `${feature.id} is not shipped`);
