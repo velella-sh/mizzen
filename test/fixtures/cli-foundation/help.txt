@@ -63,7 +63,7 @@ Commands:
   propagate receipt <id>    Read back a stored receipt by id
   propagate verify <id>     Mark a receipt verified after its downstream task passes
   graph [dir]               Query the knowledge graph: neighbors and the shortest path (--from, --to)
-  import <name> <dir>         Preview a migration; --out <dir> writes it, --fail-on-manual gates, --proof-card writes the card, --corpus checks pinned sites
+  import <name> <dir>         Preview a migration; --out <dir> writes it, --fail-on-manual gates, --proof-card writes the card, --corpus checks pinned sites, --efficiency reports cost
   import redirects <file>    Preview or convert Netlify, Vercel, and Cloudflare Pages redirects (--from, --to, --base, --origin, --out)
   import hosting <file>      Preview or translate Netlify (netlify.toml) and Vercel (vercel.json) config into mizzen.yml (--from, --base, --out)
   import algolia <dir>        Preview a search snapshot; --previous <file> records deletions
@@ -164,6 +164,7 @@ Options:
   --proof-card <file>  For import: also write the public migration proof card to this file
   --assurance <file>   For diff and import: write the lossless-upgrade record (URLs, content, order, rollback) and fail when it is not lossless
   --corpus <manifest>  For import: evaluate the pinned public sites and compare with the recorded baseline
+  --efficiency         For import: print the versioned report of the parses, front-matter splits, source reads, and temporary files one import spent
   --max-entries <n>    For diff --format markdown: table rows before "N more" (default: 50)
   --link-base <url>    For diff --format markdown: link page URLs under this base
   --allow-edits        For mcp: also offer apply_edit, which writes a patch to source with a proof
