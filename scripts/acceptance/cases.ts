@@ -44,6 +44,8 @@ import { acceptImportEfficiency } from "./import-efficiency.ts";
 import { acceptSecurityReview } from "./security-review.ts";
 import { acceptRealProfileOptimization } from "./real-profile-optimization.ts";
 import { acceptUpgradeSimplification } from "./upgrade-simplification.ts";
+import { acceptExternalCompatibilityLab } from "./external-compatibility-lab.ts";
+
 /** Runs one CLI command and returns its exit status and output. */
 export interface RunResult {
   readonly status: number;
@@ -2328,6 +2330,7 @@ export const CASES: readonly AcceptanceCase[] = [
   { id: "acc-0212-security-review", title: "Run the security review through mizzen doctor twice from the installed package", run: acceptSecurityReview },
   { id: "acc-0213-real-profile-optimization", title: "Write a measured build profile twice from the installed package, compare it with a committed corpus, and fail on a regression", run: acceptRealProfileOptimization },
   { id: "acc-0213-upgrade-simplification", title: "Report low-touch upgrades through mizzen doctor twice from the installed package", run: acceptUpgradeSimplification },
+  { id: "acc-0213-external-compatibility-lab", title: "Test themes, producers, and consumers against several Mizzen versions twice from the installed package", run: acceptExternalCompatibilityLab },
   externalEvidence,
   coverageDrivenAuthoring,
   blog,

@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "versions": [
+    {
+      "mizzen": "0.2.11",
+      "theme": { "major": 1, "minor": 12 },
+      "envelope": 1,
+      "bundle": 1,
+      "cli": ["build", "conformance", "doctor"]
+    },
+    {
+      "mizzen": "0.2.12",
+      "theme": { "major": 1, "minor": 12 },
+      "envelope": 1,
+      "bundle": 1,
+      "cli": ["build", "compat", "conformance", "doctor"]
+    }
+  ],
+  "consumers": [
+    {
+      "id": "lateen",
+      "kind": "theme",
+      "version": "0.2.3",
+      "requires": { "theme": { "major": 1, "minMinor": 8 } },
+      "source": { "file": "themes/lateen/src/index.ts", "line": 1, "column": 1, "endLine": 1, "endColumn": 42 }
+    },
+    {
+      "id": "docs-producer",
+      "kind": "producer",
+      "version": "0.1.0",
+      "requires": { "envelope": 1, "bundle": 1, "cli": ["conformance"] },
+      "source": { "file": "tools/producer/index.ts", "line": 3, "column": 1, "endLine": 3, "endColumn": 40 }
+    },
+    {
+      "id": "docs-consumer",
+      "kind": "consumer",
+      "version": "0.1.0",
+      "requires": { "bundle": 1, "cli": ["conformance"] },
+      "source": { "file": "tools/consumer/index.ts", "line": 3, "column": 1, "endLine": 3, "endColumn": 40 }
+    },
+    {
+      "id": "site-only",
+      "kind": "consumer",
+      "version": "0.1.0",
+      "requires": {},
+      "source": { "file": "tools/site/index.ts", "line": 1, "column": 1, "endLine": 1, "endColumn": 10 }
+    }
+  ]
+}
