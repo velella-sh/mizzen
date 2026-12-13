@@ -19,6 +19,10 @@ export const CLI_OPTIONS: readonly CliOptionDefinition[] = [
     help: "  --diagnose           For build: write .mizzen/build-report.json, .mizzen/invalidation-plan.json, .mizzen/build-stages.json, and .mizzen/contents.json after the build",
   },
   {
+    flags: "--profile-corpus",
+    help: "  --profile-corpus <file>  For build with --diagnose: write .mizzen/build-profile.json and compare it with a committed profile corpus, failing on any stage or output over its ceiling",
+  },
+  {
     flags: "--format",
     help: "  --format <format>    text, json, or sarif (check and doctor; default: text); html, pdf, or both for export; text, json, or markdown for diff; text or json for compare, reproduce, readiness, data schema, data transform-diff, edit apply, edit verify, urls check, and published-site check; markdown or json for pack and conformance",
   },

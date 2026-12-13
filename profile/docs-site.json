@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "format": "mizzen-profile-corpus",
+  "site": "fixtures/docs-site",
+  "pages": 594,
+  "budgets": {
+    "totalMs": 79442,
+    "stages": {
+      "config": 3802,
+      "discover": 102,
+      "front-matter": 1172,
+      "markdown": 7212,
+      "html": 868,
+      "model": 18952,
+      "render": 21558,
+      "outputs": 19650
+    },
+    "outputs": {
+      "code-meta-check": 2344,
+      "drift-report": 5150,
+      "footnote-check": 2728,
+      "link-check": 1796,
+      "related": 1954,
+      "search": 890,
+      "sourcemap": 2634,
+      "trust": 3094
+    }
+  }
+}
