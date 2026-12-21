@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "checks": [
     "tarball-files",
     "no-machine-path",
@@ -8,7 +8,8 @@
     "sandbox-filesystem",
     "sandbox-network",
     "redaction",
-    "uncited-refused"
+    "uncited-refused",
+    "dependency-audit"
   ],
   "assets": [
     "published-bytes",

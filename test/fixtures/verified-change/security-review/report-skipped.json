@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "threatModel": {
     "assets": [
       {
@@ -44,7 +44,8 @@
         "id": "untrusted-dependency",
         "untrusted": "The published package and everything it installs.",
         "checks": [
-          "tarball-files"
+          "tarball-files",
+          "dependency-audit"
         ]
       },
       {
@@ -100,6 +101,11 @@
     {
       "id": "uncited-refused",
       "status": "passed"
+    },
+    {
+      "id": "dependency-audit",
+      "status": "not-applicable",
+      "detail": "the dependency audit was not provided"
     }
   ]
 }

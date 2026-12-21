@@ -15,7 +15,8 @@
  * - The host's sandbox capability is probed, never assumed: a host that cannot confine writes reports `skipped` with
  *   the reason rather than a boundary it did not get.
  * - Redaction and the provider boundary are engine invariants proven in memory, so they cost no I/O.
- * - The published tarball's file set is a package-level fact this module can only check when it is handed the list.
+ * - The published tarball's file set and its audited dependency tree are package-level facts this module can only
+ *   check when it is handed them.
  *
  * Nothing here reads a clock, a network, or an unordered map, so two reviews of the same input serialize byte-identical
  * reports and name the same findings in the same order.
@@ -24,6 +25,8 @@ import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type {
+  DependencyFootprintBudget,
+  DependencyFootprintReport,
   SecurityAssetId,
   SecurityBoundaryId,
   SecurityCheckId,
@@ -37,7 +40,9 @@ import type {
 import { askDocs, buildAskIndex, createAskProvider, type AskIndex, type AskProvider } from "../knowledge/ask.ts";
 import { redactText } from "../trace/safe.ts";
 import { build } from "../pipeline/build.ts";
+import { checkDependencyFootprint } from "../runtime/footprint.ts";
 import { bwrapNetworkAvailable, sandboxEnforcementAvailable } from "../runtime/sandbox-enforcement.ts";
+import { SECURITY_REVIEW_VERSION } from "../contracts/version.ts";
 
 /** Where a written review lives, relative to the site root. Not publishable, like the build report beside it. */
 export const SECURITY_REVIEW_PATH = ".mizzen/security-review.json";
@@ -52,6 +57,7 @@ export const SECURITY_CHECK_ORDER: readonly SecurityCheckId[] = [
   "sandbox-network",
   "redaction",
   "uncited-refused",
+  "dependency-audit",
 ];
 
 /** Every protected asset, in the order a report lists it. */
@@ -84,7 +90,7 @@ const ASSETS: readonly { readonly id: SecurityAssetId; readonly promise: string 
 const BOUNDARIES: readonly { readonly id: SecurityBoundaryId; readonly untrusted: string; readonly checks: readonly SecurityCheckId[] }[] = [
   { id: "untrusted-content", untrusted: "Authored Markdown, front matter, and imported files.", checks: ["private-withheld", "no-machine-path", "no-credential"] },
   { id: "untrusted-provider", untrusted: "An external answer provider's text, seen through Ask Docs.", checks: ["uncited-refused"] },
-  { id: "untrusted-dependency", untrusted: "The published package and everything it installs.", checks: ["tarball-files"] },
+  { id: "untrusted-dependency", untrusted: "The published package and everything it installs.", checks: ["tarball-files", "dependency-audit"] },
   { id: "untrusted-command", untrusted: "A command or example a task asks the engine to run.", checks: ["sandbox-filesystem", "sandbox-network"] },
 ];
 
@@ -376,12 +382,32 @@ export function tarballFilesCheck(files: readonly string[] | undefined): Securit
   return check("tarball-files", "passed", undefined, files.length);
 }
 
+/**
+ * The dependency-audit check: the advisory counts `npm audit` measured stay within the committed budget. Both the
+ * footprint and the budget are the caller's, because this module runs no network; without either it does not apply.
+ */
+export function dependencyAuditCheck(footprint: DependencyFootprintReport | undefined, budget: DependencyFootprintBudget | undefined): SecurityReviewCheck {
+  if (footprint === undefined || budget === undefined) {
+    return check("dependency-audit", "not-applicable", "the dependency audit is checked by `npm run footprint`");
+  }
+  const findings = checkDependencyFootprint(footprint, budget).findings.filter((finding) => finding.code.startsWith("footprint.audit"));
+  if (findings.length === 0) return check("dependency-audit", "passed", undefined, footprint.audit.counts.total);
+  return {
+    ...check("dependency-audit", "failed", findings.map((finding) => finding.message).join("; "), footprint.audit.counts.total),
+    pos: filePos("package-lock.json"),
+  };
+}
+
 /** What {@link reviewSecurity} may observe; every field is optional so a caller hands over only what it has. */
 export interface SecurityReviewOptions {
   /** Built output to scan for machine paths and credentials. Without it those checks do not apply. */
   readonly out?: string;
   /** The files `npm pack` would publish, when the caller has them; without it the file-set check does not apply. */
   readonly tarballFiles?: readonly string[];
+  /** The measured dependency footprint, when the caller ran `npm audit`; without it the audit check does not apply. */
+  readonly footprint?: DependencyFootprintReport;
+  /** The committed dependency budget; the audit check needs it together with the footprint. */
+  readonly budget?: DependencyFootprintBudget;
   /** Skip the self-contained private-content probe. Default: run it. */
   readonly probe?: boolean;
 }
@@ -394,6 +420,7 @@ export async function reviewSecurity(options: SecurityReviewOptions = {}): Promi
   const checks: SecurityReviewCheck[] = [];
 
   checks.push(tarballFilesCheck(options.tarballFiles));
+  checks.push(dependencyAuditCheck(options.footprint, options.budget));
 
   const published = options.out === undefined ? undefined : await readPublished(options.out);
   if (published === undefined) {
@@ -451,7 +478,7 @@ export function serializeSecurityReviewReport(report: SecurityReviewReport): str
   const model = report.threatModel;
   return `${JSON.stringify(
     {
-      version: 1,
+      version: SECURITY_REVIEW_VERSION,
       threatModel: {
         assets: SECURITY_ASSET_ORDER.map((id) => model.assets.find((asset) => asset.id === id)).filter((asset) => asset !== undefined),
         boundaries: SECURITY_BOUNDARY_ORDER.map((id) => model.boundaries.find((boundary) => boundary.id === id)).filter((boundary) => boundary !== undefined),
@@ -483,7 +510,7 @@ export function securityReviewPasses(report: SecurityReviewReport): boolean {
   return report.checks.every((entry) => entry.status !== "failed");
 }
 
-/** The top-level fields version 1 names; anything else is refused instead of guessed or dropped. */
+/** The top-level fields the current version names; anything else is refused instead of guessed or dropped. */
 const REPORT_KEYS = ["version", "threatModel", "checks"] as const;
 const MODEL_KEYS = ["assets", "boundaries", "assumptions"] as const;
 const ASSET_KEYS = ["id", "promise"] as const;
@@ -613,11 +640,11 @@ export function parseSecurityReviewReport(value: unknown): SecurityReviewParseRe
   const problems: SecurityReviewProblem[] = [];
   for (const key of Object.keys(value)) {
     if (!(REPORT_KEYS as readonly string[]).includes(key)) {
-      problems.push(problem(`/${key}`, "security-review.unknown-key", `Remove /${key}; version 1 does not name that field.`));
+      problems.push(problem(`/${key}`, "security-review.unknown-key", `Remove /${key}; version ${SECURITY_REVIEW_VERSION} does not name that field.`));
     }
   }
-  if (value["version"] !== 1) {
-    problems.push(problem("/version", "security-review.version", "Set version to 1; this release reads no other version."));
+  if (value["version"] !== SECURITY_REVIEW_VERSION) {
+    problems.push(problem("/version", "security-review.version", `Set version to ${SECURITY_REVIEW_VERSION}; this release reads no other version.`));
   }
   problems.push(...modelProblems(value["threatModel"]));
 
