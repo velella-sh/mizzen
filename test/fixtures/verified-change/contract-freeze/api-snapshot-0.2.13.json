@@ -1,0 +1,1771 @@
+{
+  "version": 1,
+  "package": "0.2.13",
+  "entries": [
+    {
+      "surface": "cli",
+      "id": "agent capabilities",
+      "kind": "command"
+    },
+    {
+      "surface": "cli",
+      "id": "agent schema",
+      "kind": "command",
+      "signature": "[name]"
+    },
+    {
+      "surface": "cli",
+      "id": "agent task cancel",
+      "kind": "command",
+      "signature": "<id> [dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "agent task preview",
+      "kind": "command",
+      "signature": "[dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "agent task register",
+      "kind": "command",
+      "signature": "[dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "agent task resume",
+      "kind": "command",
+      "signature": "<id> [dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "agent task run",
+      "kind": "command",
+      "signature": "<id> [dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "agent task status",
+      "kind": "command",
+      "signature": "<id> [dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "api check",
+      "kind": "command",
+      "signature": "[dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "author",
+      "kind": "command",
+      "signature": "<subcommand> [dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "behavior",
+      "kind": "command",
+      "signature": "[dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "build",
+      "kind": "command",
+      "signature": "[dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "check",
+      "kind": "command",
+      "signature": "[dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "compare",
+      "kind": "command",
+      "signature": "<a> <b>"
+    },
+    {
+      "surface": "cli",
+      "id": "compat",
+      "kind": "command",
+      "signature": "<file>"
+    },
+    {
+      "surface": "cli",
+      "id": "conformance",
+      "kind": "command",
+      "signature": "<manifest>"
+    },
+    {
+      "surface": "cli",
+      "id": "data changes",
+      "kind": "command",
+      "signature": "[name] [dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "data explain",
+      "kind": "command",
+      "signature": "<collection> <id> [dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "data extract",
+      "kind": "command",
+      "signature": "[dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "data fetch",
+      "kind": "command",
+      "signature": "[dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "data migrate",
+      "kind": "command",
+      "signature": "[name] [dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "data quality",
+      "kind": "command",
+      "signature": "[dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "data refresh",
+      "kind": "command",
+      "signature": "[dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "data schema",
+      "kind": "command",
+      "signature": "[dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "data snapshot",
+      "kind": "command",
+      "signature": "<name> [dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "data transform",
+      "kind": "command",
+      "signature": "[name] [dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "data transform-diff",
+      "kind": "command",
+      "signature": "<baseline> <proposed> [dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "data verify",
+      "kind": "command",
+      "signature": "[dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "decisions",
+      "kind": "command",
+      "signature": "[dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "dev",
+      "kind": "command",
+      "signature": "[dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "diff",
+      "kind": "command",
+      "signature": "<a> <b>"
+    },
+    {
+      "surface": "cli",
+      "id": "doctor",
+      "kind": "command",
+      "signature": "[dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "edit apply",
+      "kind": "command",
+      "signature": "<patch.json> [dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "edit rollback",
+      "kind": "command",
+      "signature": "<receipt.json> [dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "edit transaction",
+      "kind": "command",
+      "signature": "<file.json> [dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "edit verify",
+      "kind": "command",
+      "signature": "<proof.json>"
+    },
+    {
+      "surface": "cli",
+      "id": "eval",
+      "kind": "command",
+      "signature": "[suite]"
+    },
+    {
+      "surface": "cli",
+      "id": "evidence ingest",
+      "kind": "command",
+      "signature": "<envelope.json> [dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "examples embeds lock",
+      "kind": "command",
+      "signature": "[dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "examples embeds run",
+      "kind": "command",
+      "signature": "[dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "examples lock",
+      "kind": "command",
+      "signature": "[dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "examples record",
+      "kind": "command",
+      "signature": "[dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "export",
+      "kind": "command",
+      "signature": "[dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "federation chain",
+      "kind": "command",
+      "signature": "[dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "federation fetch",
+      "kind": "command",
+      "signature": "[dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "federation graph",
+      "kind": "command",
+      "signature": "[dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "federation pack",
+      "kind": "command",
+      "signature": "[dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "federation query",
+      "kind": "command",
+      "signature": "[dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "federation resolve",
+      "kind": "command",
+      "signature": "[dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "federation status",
+      "kind": "command",
+      "signature": "[dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "graph",
+      "kind": "command",
+      "signature": "[dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "import",
+      "kind": "command",
+      "signature": "<name> <dir>"
+    },
+    {
+      "surface": "cli",
+      "id": "import algolia",
+      "kind": "command",
+      "signature": "<dir>"
+    },
+    {
+      "surface": "cli",
+      "id": "import hosting",
+      "kind": "command",
+      "signature": "<file>"
+    },
+    {
+      "surface": "cli",
+      "id": "import redirects",
+      "kind": "command",
+      "signature": "<file>"
+    },
+    {
+      "surface": "cli",
+      "id": "init",
+      "kind": "command",
+      "signature": "[dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "inputs export",
+      "kind": "command",
+      "signature": "[dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "inputs import",
+      "kind": "command",
+      "signature": "<file> [dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "inputs inspect",
+      "kind": "command",
+      "signature": "<file>"
+    },
+    {
+      "surface": "cli",
+      "id": "inputs verify",
+      "kind": "command",
+      "signature": "<file>"
+    },
+    {
+      "surface": "cli",
+      "id": "knowledge",
+      "kind": "command",
+      "signature": "[dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "mcp",
+      "kind": "command",
+      "signature": "[dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "network check",
+      "kind": "command",
+      "signature": "<file>"
+    },
+    {
+      "surface": "cli",
+      "id": "network sitemap",
+      "kind": "command",
+      "signature": "[dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "network update",
+      "kind": "command",
+      "signature": "[dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "pack",
+      "kind": "command",
+      "signature": "[dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "propagate apply",
+      "kind": "command",
+      "signature": "[dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "propagate check",
+      "kind": "command",
+      "signature": "[dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "propagate diff",
+      "kind": "command",
+      "signature": "[dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "propagate preview",
+      "kind": "command",
+      "signature": "[dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "propagate propose",
+      "kind": "command",
+      "signature": "[dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "propagate receipt",
+      "kind": "command",
+      "signature": "<id>"
+    },
+    {
+      "surface": "cli",
+      "id": "propagate verify",
+      "kind": "command",
+      "signature": "<id>"
+    },
+    {
+      "surface": "cli",
+      "id": "published-site attest",
+      "kind": "command",
+      "signature": "<bundle> <provenance.json>"
+    },
+    {
+      "surface": "cli",
+      "id": "published-site check",
+      "kind": "command"
+    },
+    {
+      "surface": "cli",
+      "id": "published-site verify",
+      "kind": "command",
+      "signature": "<bundle> <attestation.json> <trust-policy.json>"
+    },
+    {
+      "surface": "cli",
+      "id": "readiness",
+      "kind": "command",
+      "signature": "[built]"
+    },
+    {
+      "surface": "cli",
+      "id": "references check",
+      "kind": "command",
+      "signature": "<file|-> [dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "reproduce",
+      "kind": "command",
+      "signature": "<report> [dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "soak",
+      "kind": "command",
+      "signature": "[dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "stale",
+      "kind": "command",
+      "signature": "[dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "stale mark",
+      "kind": "command",
+      "signature": "<page…>"
+    },
+    {
+      "surface": "cli",
+      "id": "surface",
+      "kind": "command",
+      "signature": "[dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "tool check",
+      "kind": "command",
+      "signature": "<module>"
+    },
+    {
+      "surface": "cli",
+      "id": "trace audit",
+      "kind": "command",
+      "signature": "<audit.json>"
+    },
+    {
+      "surface": "cli",
+      "id": "trace export",
+      "kind": "command",
+      "signature": "<trace.json>"
+    },
+    {
+      "surface": "cli",
+      "id": "trace handoff",
+      "kind": "command",
+      "signature": "<trace.json>"
+    },
+    {
+      "surface": "cli",
+      "id": "trace replay",
+      "kind": "command",
+      "signature": "<trace.json>"
+    },
+    {
+      "surface": "cli",
+      "id": "trace search",
+      "kind": "command",
+      "signature": "<trace.json>"
+    },
+    {
+      "surface": "cli",
+      "id": "trace show",
+      "kind": "command",
+      "signature": "<trace.json>"
+    },
+    {
+      "surface": "cli",
+      "id": "urls check",
+      "kind": "command",
+      "signature": "[dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "verify",
+      "kind": "command",
+      "signature": "[dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "versions snapshot",
+      "kind": "command",
+      "signature": "<vN> [dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "watch",
+      "kind": "command",
+      "signature": "[dir]"
+    },
+    {
+      "surface": "cli",
+      "id": "workflow",
+      "kind": "command",
+      "signature": "<subcommand>"
+    },
+    {
+      "surface": "schema",
+      "id": "access-policy.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "actionable-report.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "api-index.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "api-snapshot.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "audit.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "authoring-draft.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "behavior-report.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "benchmark-ratchet.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "blocks.lock.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "build-profile.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "build-report.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "build-stages.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "cache-proof.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "change-conformance.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "change-envelope.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "cli.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "collection-json.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "config.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "content-manifest.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "context-pack.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "context-request.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "data-changes.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "data-iterators.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "data-lock.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "decision-report.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "diagnostics.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "docs-acceptance.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "docs-review.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "drift.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "durable-task-state.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "edit-audit.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "edit-transaction.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "eval-case.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "eval-report.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "eval-suite.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "evidence-envelope.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "evidence-lock.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "evidence-report.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "external-compatibility-lab.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "federation-lock.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "footprint.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "front-matter.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "graph.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "import-efficiency.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "invalidation-plan.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "knowledge-bundle.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "knowledge-report.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "knowledge-status.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "maintainability.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "manifest.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "markdown-document.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "migration-assurance.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "network-lock.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "network.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "page-json.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "production-validation.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "profile-corpus.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "propagation-ledger.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "propagation-manifest.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "provenance-interop.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "readiness-report.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "real-world-corpus.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "receipt-chain.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "recovery-receipt.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "recovery.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "report-set.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "review-coverage.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "runtime-matrix.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "search-efficiency.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "security-review.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "session-benchmark.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "site-attestation.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "site-diff.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "soak.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "sourcemap.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "starter.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "surface-report.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "task-contract.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "task.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "test-suites.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "tool-result.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "trace.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "trust.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "upgrade-report.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "urls.lock.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "urls.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "verification-proof.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "schema",
+      "id": "workflow-pack.schema",
+      "kind": "schema"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:ACCESS_POLICY_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:ACCESS_STAGES",
+      "kind": "variable",
+      "signature": "const ACCESS_STAGES: readonly AccessStage[]"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:CONSUMER_SDK_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:EVIDENCE_REPORT_INTEROP_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:EVIDENCE_VOCABULARY_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:POLICY_DECISION_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:REDACTED_CITATION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:REDACTED_RATIONALE",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:accessPolicyFingerprint",
+      "kind": "function",
+      "signature": "function accessPolicyFingerprint(policy:AccessPolicy): string"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:claimCoverageHtml",
+      "kind": "function",
+      "signature": "function claimCoverageHtml(report:ClaimCoverageReport): string"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:claimCoverageJson",
+      "kind": "function",
+      "signature": "function claimCoverageJson(report:ClaimCoverageReport): string"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:createClaimCoverage",
+      "kind": "function",
+      "signature": "function createClaimCoverage(input:ClaimCoverageInput): ClaimCoverageResult"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:createUnknownEvidenceMap",
+      "kind": "function",
+      "signature": "function createUnknownEvidenceMap(input:UnknownEvidenceInput): UnknownEvidenceResult"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:decideAccess",
+      "kind": "function",
+      "signature": "function decideAccess(policy:AccessPolicy, request:AccessRequest): AccessDecision"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:defaultAccessPolicy",
+      "kind": "function",
+      "signature": "function defaultAccessPolicy(task?:string): AccessPolicy"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:denialOf",
+      "kind": "function",
+      "signature": "function denialOf(policy:AccessPolicy, request:AccessRequest, decision:AccessDecision): AccessDenial|undefined"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:diffKnowledgeSnapshots",
+      "kind": "function",
+      "signature": "function diffKnowledgeSnapshots(baseline:PortableKnowledgeBundle, current:PortableKnowledgeBundle): KnowledgeSnapshotDiff"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:parseAccessPolicy",
+      "kind": "function",
+      "signature": "function parseAccessPolicy(value:unknown): AccessPolicyParseResult"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:parseAccessPolicyText",
+      "kind": "function",
+      "signature": "function parseAccessPolicyText(text:string, file:string): AccessPolicyParseResult"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:portableDecisionOf",
+      "kind": "function",
+      "signature": "function portableDecisionOf(policy:AccessPolicy, request:AccessRequest): PortablePolicyDecision"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:publicDeclarationOf",
+      "kind": "function",
+      "signature": "function publicDeclarationOf(declaration:KnowledgeDeclaration, review:KnowledgeReview): KnowledgePublicDeclaration"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:publicSpan",
+      "kind": "function",
+      "signature": "function publicSpan(span:SourcePos): string"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:readEvidenceReport",
+      "kind": "function",
+      "signature": "function readEvidenceReport(input:EvidenceReportInput): EvidenceReport"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:readEvidenceVocabulary",
+      "kind": "function",
+      "signature": "function readEvidenceVocabulary(input:EvidenceVocabularyInput): EvidenceVocabularyReport"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:readKnowledgeSnapshot",
+      "kind": "function",
+      "signature": "function readKnowledgeSnapshot(dir:string): Promise<KnowledgeSnapshotReadResult>"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:readPortableKnowledgeBundle",
+      "kind": "function",
+      "signature": "function readPortableKnowledgeBundle(value:unknown): KnowledgeBundleReadResult"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:reconcileUnknownEvidenceMaps",
+      "kind": "function",
+      "signature": "function reconcileUnknownEvidenceMaps(baseline:UnknownEvidenceReport, current:UnknownEvidenceReport): UnknownEvidenceComparison"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:unknownEvidenceHtml",
+      "kind": "function",
+      "signature": "function unknownEvidenceHtml(report:UnknownEvidenceReport): string"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:unknownEvidenceJson",
+      "kind": "function",
+      "signature": "function unknownEvidenceJson(report:UnknownEvidenceReport): string"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:verifyKnowledgeSnapshot",
+      "kind": "function",
+      "signature": "function verifyKnowledgeSnapshot(dir:string): Promise<KnowledgeSnapshotReadResult>"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:verifyPortableKnowledgeBundle",
+      "kind": "function",
+      "signature": "function verifyPortableKnowledgeBundle(value:unknown, files:ReadonlyMap<string string|Uint8Array>): KnowledgeBundleReadResult"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:ACTIONABLE_REPORT_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:AGENT_HANDOFF_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:API_SNAPSHOT_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:ASTRO_COLLECTIONS_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:BUILD_PROFILE_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:BUILD_STAGE_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:CACHE_PROOF_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:CHANGE_ATTESTATION_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:CHANGE_CONFORMANCE_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:CHANGE_IMPACT_STORY_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:CHANGE_PROOF_CARD_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:CITATION_QUALITY_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:CLAIM_COVERAGE_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:CONFIG_CONTRACT_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:CONSUMER_SDK_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:CONTENT_MANIFEST_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:DATA_BENCHMARK_RATCHET_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:DATA_BENCHMARK_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:DATA_ITERATOR_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:DECISION_PROVENANCE_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:DEPENDENCY_FOOTPRINT_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:DOCSIFY_IMPORT_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:DOCS_ACCEPTANCE_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:DOCS_TRUTH_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:EVIDENCE_REPORT_INTEROP_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:EVIDENCE_VOCABULARY_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:EXTENSION_MANIFEST_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:EXTERNAL_COMPATIBILITY_LAB_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:GATEWAY_SESSION_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:HOSTING_CONFIG_IMPORT_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:HUGO_IMPORT_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:IMPORT_EFFICIENCY_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:INVALIDATION_PLAN_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:JUPYTER_IMPORT_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:MAINTAINABILITY_GATES_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:MARKDOWN_DOCUMENT_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:MIGRATION_ASSURANCE_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:MIGRATION_PROOF_CARD_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:NEXTRA_IMPORT_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:ORGANIZATION_TRUST_MAP_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:PERFORMANCE_BASELINE_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:PLAYGROUND_CONTRACT_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:POLICY_DECISION_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:PRODUCER_SDK_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:PRODUCTION_VALIDATION_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:PROOF_EXPLAINER_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:READTHEDOCS_CONFIG_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:REAL_WORLD_CORPUS_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:RECEIPT_CHAIN_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:RECOVERY_RECEIPT_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:RECOVERY_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:RELEASE_EVIDENCE_PACK_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:REPRODUCIBILITY_COMPARISON_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:RUNTIME_MATRIX_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:SANDBOX_ENFORCEMENT_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:SANDBOX_PROFILE_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:SEARCH_EFFICIENCY_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:SECURITY_REVIEW_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:SESSION_BENCHMARK_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:SOAK_REPORT_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:SOURCE_TOUR_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:STABILITY_CONTRACT_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:STARTER_CONTRACT_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:TEST_SUITES_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:THEME_CONTRACT_MAJOR",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:THEME_CONTRACT_MINOR",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:TOOL_CONTRACT_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:TRANSLATION_REVIEW_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:UNKNOWN_EVIDENCE_MAP_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:UPGRADE_REPORT_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:VERIFICATION_TIMELINE_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:VERIFIED_DIFF_SHARE_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:VERSION_ARCHIVE_MIGRATION_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "hosting-config:previewHostingConfig",
+      "kind": "function",
+      "signature": "function previewHostingConfig(input:HostingConfigImportInput): HostingConfigImportResult"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:ACCESS_POLICY_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:ACCESS_STAGES",
+      "kind": "variable",
+      "signature": "const ACCESS_STAGES: readonly AccessStage[]"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:EVIDENCE_REPORT_INTEROP_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:EVIDENCE_VOCABULARY_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:POLICY_DECISION_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:PRODUCER_SDK_VERSION",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:accessPolicyFingerprint",
+      "kind": "function",
+      "signature": "function accessPolicyFingerprint(policy:AccessPolicy): string"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:canonicalChangeEnvelope",
+      "kind": "function",
+      "signature": "function canonicalChangeEnvelope(envelope:ChangeEnvelope): string"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:canonicalPolicyDecisionReport",
+      "kind": "function",
+      "signature": "function canonicalPolicyDecisionReport(report:PolicyDecisionReport): string"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:claimCoverageHtml",
+      "kind": "function",
+      "signature": "function claimCoverageHtml(report:ClaimCoverageReport): string"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:claimCoverageJson",
+      "kind": "function",
+      "signature": "function claimCoverageJson(report:ClaimCoverageReport): string"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:createClaimCoverage",
+      "kind": "function",
+      "signature": "function createClaimCoverage(input:ClaimCoverageInput): ClaimCoverageResult"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:createUnknownEvidenceMap",
+      "kind": "function",
+      "signature": "function createUnknownEvidenceMap(input:UnknownEvidenceInput): UnknownEvidenceResult"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:decideAccess",
+      "kind": "function",
+      "signature": "function decideAccess(policy:AccessPolicy, request:AccessRequest): AccessDecision"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:defaultAccessPolicy",
+      "kind": "function",
+      "signature": "function defaultAccessPolicy(task?:string): AccessPolicy"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:denialOf",
+      "kind": "function",
+      "signature": "function denialOf(policy:AccessPolicy, request:AccessRequest, decision:AccessDecision): AccessDenial|undefined"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:knowledgeBundleText",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:parseAccessPolicy",
+      "kind": "function",
+      "signature": "function parseAccessPolicy(value:unknown): AccessPolicyParseResult"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:parseAccessPolicyText",
+      "kind": "function",
+      "signature": "function parseAccessPolicyText(text:string, file:string): AccessPolicyParseResult"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:parseChangeEnvelope",
+      "kind": "function",
+      "signature": "function parseChangeEnvelope(value:unknown): ChangeEnvelopeParseResult"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:portableDecisionOf",
+      "kind": "function",
+      "signature": "function portableDecisionOf(policy:AccessPolicy, request:AccessRequest): PortablePolicyDecision"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:produceChangeEnvelope",
+      "kind": "function",
+      "signature": "function produceChangeEnvelope(input:ProducerChangeInput): ProducerChangeResult"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:produceKnowledgeBundle",
+      "kind": "function",
+      "signature": "function produceKnowledgeBundle(input:ProducerBundleInput): ProducerBundleResult"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:readEvidenceReport",
+      "kind": "function",
+      "signature": "function readEvidenceReport(input:EvidenceReportInput): EvidenceReport"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:readEvidenceVocabulary",
+      "kind": "function",
+      "signature": "function readEvidenceVocabulary(input:EvidenceVocabularyInput): EvidenceVocabularyReport"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:readPortableKnowledgeBundle",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:reconcileUnknownEvidenceMaps",
+      "kind": "function",
+      "signature": "function reconcileUnknownEvidenceMaps(baseline:UnknownEvidenceReport, current:UnknownEvidenceReport): UnknownEvidenceComparison"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:replayPolicyDecisions",
+      "kind": "function",
+      "signature": "function replayPolicyDecisions(input:PolicyDecisionInput): PolicyDecisionReplayResult"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:unknownEvidenceHtml",
+      "kind": "function",
+      "signature": "function unknownEvidenceHtml(report:UnknownEvidenceReport): string"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:unknownEvidenceJson",
+      "kind": "function",
+      "signature": "function unknownEvidenceJson(report:UnknownEvidenceReport): string"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:verifyPortableKnowledgeBundle",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:writeKnowledgeBundle",
+      "kind": "function",
+      "signature": "function writeKnowledgeBundle(dir:string, input:ProducerBundleInput): Promise<ProducerBundleResult>"
+    },
+    {
+      "surface": "sdk",
+      "id": "redirect-formats:previewRedirectFormats",
+      "kind": "function",
+      "signature": "function previewRedirectFormats(input:RedirectFormatInput): RedirectFormatResult"
+    },
+    {
+      "surface": "sdk",
+      "id": "reports:collectDoctorRun",
+      "kind": "function",
+      "signature": "function collectDoctorRun(options:DoctorOptions, meta:DoctorRunMeta): Promise<ReportRun>"
+    },
+    {
+      "surface": "sdk",
+      "id": "version",
+      "kind": "variable"
+    },
+    {
+      "surface": "sdk",
+      "id": "version-archive:previewVersionArchive",
+      "kind": "function",
+      "signature": "function previewVersionArchive(input:VersionArchiveInput): VersionArchiveResult"
+    }
+  ]
+}

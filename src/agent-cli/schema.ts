@@ -10,9 +10,10 @@
  * top-level keys, so a validator catches a client that reads the wrong document.
  */
 import type { TaskProblem } from "../contracts/task.ts";
+import { AGENT_SCHEMA_VERSION } from "../contracts/version.ts";
 
 /** The schema document version. */
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = AGENT_SCHEMA_VERSION;
 
 /** One command's documented contract. */
 export interface AgentCommandSchema {
@@ -267,6 +268,37 @@ const COMMANDS: readonly AgentCommandSchema[] = [
         options: { type: "array", items: { type: "string" }, description: "Every documented `--flag`, in help order." },
       },
       ["package", "commands", "options"],
+    ),
+  },
+  {
+    name: "contract",
+    summary: "Read the frozen public contracts: the API snapshot, the schema set, the CLI surface, the theme surface, the agent schema, and the stability contract, each with the version a consumer reads it with.",
+    cli: "mizzen agent schema contract [--format json|text]",
+    input: {
+      type: "object",
+      properties: { format: { type: "string", enum: ["json", "text"], default: "json" } },
+      additionalProperties: false,
+    },
+    output: success(
+      "agent.schema",
+      {
+        package: { type: "string", description: "The installed Mizzen version." },
+        contracts: {
+          type: "array",
+          description: "Every frozen contract, in surface then id order.",
+          items: {
+            type: "object",
+            required: ["surface", "id", "version"],
+            properties: {
+              surface: { type: "string", description: "api, schema, cli, theme, agent, or stability." },
+              id: { type: "string", description: "The contract's stable name within its surface." },
+              version: { type: "string", description: "The version a consumer reads it with, such as `1` or `1.12`." },
+            },
+          },
+        },
+        policy: { type: "string", description: "When a contract version may change." },
+      },
+      ["package", "contracts", "policy"],
     ),
   },
   {

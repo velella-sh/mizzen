@@ -185,6 +185,15 @@ export const DOCS_ACCEPTANCE_VERSION = 1;
 /** The API Stability and Deprecation snapshot: the exports one release publishes and its compatibility with a baseline. */
 export const API_SNAPSHOT_VERSION = 1;
 
+/** The Contract Freeze record: every public contract a release publishes, its version, and its deprecation state. */
+export const CONTRACT_FREEZE_VERSION = 1;
+
+/** The public CLI surface contract: the commands, arguments, and options `mizzen --help` and `mizzen agent schema cli` publish. */
+export const CLI_CONTRACT_VERSION = 1;
+
+/** The agent schema contract: the command documents `mizzen agent schema` prints and the exit codes they share. */
+export const AGENT_SCHEMA_VERSION = 1;
+
 /** The Long-Running Reliability soak report: the reference output's digest and the outcome of every repeated build, watch session, concurrent gateway call, and crash recovery. */
 export const SOAK_REPORT_VERSION = 1;
 

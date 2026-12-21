@@ -1,0 +1,20 @@
+{
+  "version": 2,
+  "package": "next",
+  "extra": true,
+  "entries": [
+    {
+      "surface": "runtime",
+      "id": "",
+      "version": "v1",
+      "state": "removed",
+      "removeIn": "soon"
+    },
+    {
+      "surface": "api",
+      "id": "snapshot",
+      "version": "1",
+      "state": "active"
+    }
+  ]
+}

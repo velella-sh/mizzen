@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "package": "0.2.13",
+  "entries": [
+    {
+      "surface": "api",
+      "id": "snapshot",
+      "version": "1",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "api-snapshot",
+      "version": "1",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "cli",
+      "version": "1",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "surface",
+      "version": "1",
+      "state": "active"
+    },
+    {
+      "surface": "theme",
+      "id": "lateen",
+      "version": "1.12",
+      "state": "active"
+    },
+    {
+      "surface": "agent",
+      "id": "schema",
+      "version": "1",
+      "state": "active"
+    },
+    {
+      "surface": "stability",
+      "id": "contract",
+      "version": "1",
+      "state": "active"
+    }
+  ]
+}
