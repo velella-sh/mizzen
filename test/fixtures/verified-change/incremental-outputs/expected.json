@@ -10,6 +10,8 @@
       "outputs": ["output:/alpha/"],
       "actions": ["rebuild"],
       "collections": [],
+      "dependencies": { "parsed": 1, "persisted": 2, "edges": 5 },
+      "writes": { "written": 1, "reused": 2, "deleted": 0 },
       "codes": [],
       "paths": []
     },
@@ -44,7 +46,8 @@
         "invalidation-plan.reason",
         "invalidation-plan.reason",
         "invalidation-plan.unknown-key",
-        "invalidation-plan.version"
+        "invalidation-plan.version",
+        "invalidation-plan.writes"
       ],
       "paths": [
         "/changes/0/kind",
@@ -61,7 +64,8 @@
         "/reasons/0/detail",
         "/reasons/0/kind",
         "/surprise",
-        "/version"
+        "/version",
+        "/writes"
       ]
     }
   ]

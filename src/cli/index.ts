@@ -9,7 +9,9 @@ import { version } from "../index.ts";
 import { build } from "../pipeline/build.ts";
 import { INVALIDATION_PLAN_PATH, serializeInvalidationPlan } from "../pipeline/invalidation.ts";
 import { BUILD_STAGES_PATH, serializeBuildStageReport } from "../pipeline/stages.ts";
+import { recordProfile } from "../pipeline/profile.ts";
 import { CONTENT_MANIFEST_PATH, serializeContentManifest } from "../pipeline/contents.ts";
+import type { Diagnostic } from "../contracts/index.ts";
 import { diagnosticsReport, formatJson, formatSarif, formatText } from "../pipeline/diagnostics.ts";
 import { SEARCH_EFFICIENCY_PATH, serializeSearchEfficiencyReport } from "../search-efficiency/report.ts";
 import { DEFAULT_DEV_HOST, DEFAULT_DEV_OUT, DEFAULT_DEV_PORT, dev } from "./dev.ts";
@@ -23,6 +25,7 @@ import { verifyData } from "../data/verify.ts";
 import { checkQuality } from "../data/quality.ts";
 import { dataChanges } from "../data/changes/write.ts";
 import { conformanceCommand, type ChangeConformanceOptions } from "../verification/conformance.ts";
+import { externalCompatibilityCommand, parseExternalCompatibilityArgs, type ExternalCompatibilityOptions } from "../compat/command.ts";
 import { runEvidence } from "./evidence.ts";
 import { runExamplesRecord } from "./examples.ts";
 import { runNetwork } from "./network.ts";
@@ -41,7 +44,7 @@ import { runBehavior } from "./behavior.ts";
 import { runFederation } from "./federation.ts";
 import { runPropagation } from "./propagation.ts";
 import { runAuthor } from "./author.ts";
-import { runImport } from "./import.ts";
+import { importEfficiencyConflict, runImport } from "./import.ts";
 import { runCorpusImport } from "./import-corpus.ts";
 import { runHostingConfigImport } from "./import-hosting.ts";
 import { runRedirectImport } from "./import-redirects.ts";
@@ -68,7 +71,7 @@ import {
 } from "./edit-transaction.ts";
 import { EditTransactionError } from "../edits/edit-transaction.ts";
 import { formatVerifyProofJson, verifyProof, verifyProofMessage } from "./edit-verify.ts";
-import { clientConfig, isClient, serveMcp, CLIENTS } from "./mcp.ts";
+import { benchmarkMcp, clientConfig, isClient, parseMcpArgs, serveMcp, type McpOpts } from "./mcp.ts";
 import { readCredentialFile } from "../mcp/transport.ts";
 import { pack } from "./pack.ts";
 import { verifyCommand } from "./verify-command.ts";
@@ -157,6 +160,7 @@ type BuildOpts = {
   readonly baseline?: string;
   readonly commit?: string;
   readonly diagnose?: boolean;
+  readonly profileCorpus?: string;
   readonly audience?: readonly string[];
 };
 
@@ -518,18 +522,6 @@ type ApiCheckOpts = {
   readonly theme?: string;
 };
 
-type McpOpts = {
-  readonly command: "mcp";
-  readonly root: string;
-  readonly theme?: string;
-  readonly allowEdits: boolean;
-  readonly printConfig?: string;
-  readonly policy?: string;
-  readonly bind?: string;
-  readonly port?: number;
-  readonly credentials?: string;
-};
-
 type ImportOpts = {
   readonly command: "import";
   /** Absent only for `--corpus`, which names no importer and reads the manifest instead. */
@@ -545,6 +537,8 @@ type ImportOpts = {
   readonly proofCard?: string;
   /** `--assurance <file>`: also write the lossless-migration record for this import. */
   readonly assurance?: string;
+  /** `--efficiency`: print the versioned import-efficiency report instead of the migration preview. */
+  readonly efficiency?: boolean;
 };
 
 type ConformanceOpts = ChangeConformanceOptions & { readonly command: "conformance" };
@@ -569,6 +563,7 @@ type Parsed =
         | ReproduceOpts
         | CompareOpts
         | ConformanceOpts
+        | ExternalCompatibilityOptions & { readonly command: "compat" }
         | ApiCheckOpts
         | VerifyOpts
         | WatchOpts
@@ -1374,62 +1369,6 @@ function parseCompare(args: readonly string[]): Parsed {
   return { options: { command: "compare", before: reports[0]!, after: reports[1]!, format } };
 }
 
-/** Parses `mcp [dir] [--theme <dir>] [--allow-edits] [--print-config <client>] [--bind <host>] [--port <n>]`. */
-function parseMcp(args: readonly string[]): Parsed {
-  let root: string | undefined;
-  let theme: string | undefined;
-  let allowEdits = false;
-  let printConfig: string | undefined;
-  let policy: string | undefined;
-  let bind: string | undefined;
-  let port: number | undefined;
-  let credentials: string | undefined;
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i]!;
-    if (arg === "-h" || arg === "--help") return { help: true };
-    if (arg === "--allow-edits") allowEdits = true;
-    else if (arg === "--bind" || arg === "--port" || arg === "--credentials") {
-      const next = args[++i];
-      if (next === undefined || next.startsWith("-")) return { error: `${arg} needs a value` };
-      if (arg === "--bind") bind = next;
-      else if (arg === "--credentials") credentials = next;
-      else {
-        const parsed = Number(next);
-        if (!Number.isInteger(parsed) || parsed < 0 || parsed > 65535) return { error: `--port must be a port number, not ${next}` };
-        port = parsed;
-      }
-    } else if (arg === "--policy") {
-      const next = args[++i];
-      if (next === undefined || next.startsWith("-")) return { error: "--policy needs a file" };
-      policy = next;
-    } else if (arg === "--theme" || arg === "--print-config") {
-      const next = args[++i];
-      if (next === undefined || next.startsWith("-")) return { error: `${arg} needs a value` };
-      if (arg === "--theme") theme = next;
-      else {
-        if (!isClient(next)) return { error: `--print-config must be one of ${Object.keys(CLIENTS).join(", ")}, not ${next}` };
-        printConfig = next;
-      }
-    } else if (arg.startsWith("-")) return { error: `unknown option for mcp: ${arg}` };
-    else if (root === undefined) root = arg;
-    else return { error: `unexpected argument: ${arg}` };
-  }
-  if (port !== undefined && bind === undefined) return { error: "--port needs --bind" };
-  return {
-    options: {
-      command: "mcp",
-      root: root ?? ".",
-      allowEdits,
-      ...(theme === undefined ? {} : { theme }),
-      ...(printConfig === undefined ? {} : { printConfig }),
-      ...(policy === undefined ? {} : { policy }),
-      ...(bind === undefined ? {} : { bind }),
-      ...(port === undefined ? {} : { port }),
-      ...(credentials === undefined ? {} : { credentials }),
-    },
-  };
-}
-
 /**
  * Parses `import <name> [dir] [--out <dir>] [--previous <file>] [--fail-on-manual] [--allow <ids>]`,
  * `import <name> [dir] --proof-card <file>`, and `import --corpus <manifest> [--out <file>]`.
@@ -1442,6 +1381,7 @@ function parseImport(args: readonly string[]): Parsed {
   let corpus: string | undefined;
   let proofCard: string | undefined;
   let assurance: string | undefined;
+  let efficiency = false;
   let failOnManual = false;
   const allow: string[] = [];
   for (let i = 0; i < args.length; i++) {
@@ -1455,7 +1395,8 @@ function parseImport(args: readonly string[]): Parsed {
       else if (arg === "--corpus") corpus = next;
       else if (arg === "--proof-card") proofCard = next;
       else assurance = next;
-    } else if (arg === "--fail-on-manual") {
+    } else if (arg === "--efficiency") efficiency = true;
+    else if (arg === "--fail-on-manual") {
       failOnManual = true;
     } else if (arg === "--allow") {
       const next = args[++i];
@@ -1475,7 +1416,7 @@ function parseImport(args: readonly string[]): Parsed {
     if (failOnManual || allow.length > 0) return { error: "--fail-on-manual and --allow are not valid with --corpus" };
     if (proofCard !== undefined) return { error: "--proof-card is not valid with --corpus" };
     if (assurance !== undefined) return { error: "--assurance is not valid with --corpus" };
-    return { options: { command: "import", root: root ?? ".", corpus, ...(out === undefined ? {} : { out }) } };
+    return { options: { command: "import", root: root ?? ".", corpus, ...(out === undefined ? {} : { out }), ...(efficiency ? { efficiency: true } : {}) } };
   }
   if (name === undefined) return { error: "import needs an importer name: mizzen import <name> [dir]" };
   return {
@@ -1484,6 +1425,7 @@ function parseImport(args: readonly string[]): Parsed {
       name,
       root: root ?? ".",
       ...(out === undefined ? {} : { out }),
+      ...(efficiency ? { efficiency: true } : {}),
       ...(failOnManual ? { failOnManual: true } : {}),
       ...(allow.length === 0 ? {} : { allow }),
       ...(previous === undefined ? {} : { previous }),
@@ -1601,6 +1543,7 @@ export function parseArgs(args: readonly string[]): Parsed {
     if (subcommand === "rollback") return parseEditRollback(rest);
     return parseEditApply(rest);
   }
+  if (command === "compat") return parseExternalCompatibilityArgs(rest);
   if (command === "conformance") {
     let manifest: string | undefined;
     let format: "markdown" | "json" = "markdown";
@@ -1728,7 +1671,7 @@ export function parseArgs(args: readonly string[]): Parsed {
   if (command === "readiness") return parseReadiness(rest);
   if (command === "soak") return parseSoak(rest);
   if (command === "api") return parseApi(rest);
-  if (command === "mcp") return parseMcp(rest);
+  if (command === "mcp") return parseMcpArgs(rest);
   // Every other registered command is dispatched above; a command missing from the registry is unknown here.
   if (!COMMANDS.includes(command)) {
     return { error: `unknown command: ${command}` };
@@ -1754,6 +1697,7 @@ export function parseArgs(args: readonly string[]): Parsed {
   let asOf: string | undefined;
   let report = false;
   let diagnose = false;
+  let profileCorpus: string | undefined;
   let basePath: string | undefined;
   let previewCanonical: string | undefined;
   let baseline: string | undefined;
@@ -1857,6 +1801,9 @@ export function parseArgs(args: readonly string[]): Parsed {
       } else if (arg === "--diagnose") {
         if (command !== "build") return { error: "--diagnose is only valid for build" };
         diagnose = true;
+      } else if (arg === "--profile-corpus") {
+        if (command !== "build") return { error: "--profile-corpus is only valid for build" };
+        profileCorpus = value();
       } else if (arg === "--update-blocks") {
         if (command !== "build") return { error: "--update-blocks is only valid for build" };
         updateBlocks = true;
@@ -1951,6 +1898,9 @@ export function parseArgs(args: readonly string[]): Parsed {
   if (baseline !== undefined && previewCanonical === undefined) {
     return { error: "--baseline is only valid with --preview-canonical" };
   }
+  if (profileCorpus !== undefined && !diagnose) {
+    return { error: "--profile-corpus needs --diagnose, because the profile it compares is the one --diagnose writes" };
+  }
   if (command === "export") {
     return {
       options: {
@@ -1977,6 +1927,7 @@ export function parseArgs(args: readonly string[]): Parsed {
         ...(updateUrls ? { updateUrls: true } : {}),
         ...(report ? { report: true } : {}),
         ...(diagnose ? { diagnose: true } : {}),
+        ...(profileCorpus === undefined ? {} : { profileCorpus }),
         ...(updateBlocks ? { updateBlocks: true } : {}),
         ...(asOf === undefined ? {} : { asOf }),
         ...(basePath === undefined ? {} : { basePath }),
@@ -2165,6 +2116,20 @@ export async function main(args: readonly string[], io: Io = {}): Promise<number
       if (themeRoot === undefined) {
         error(`${NAME}: no theme found; set theme.name in the config or pass --theme`);
         return 2;
+      }
+      if (options.benchmark === true) {
+        return await benchmarkMcp(
+          {
+            root,
+            themeRoot,
+            allowEdits: options.allowEdits,
+            version,
+            defaultLayout: DEFAULT_LAYOUT,
+            ...(options.runs === undefined ? {} : { runs: options.runs }),
+          },
+          (message) => process.stderr.write(`${message}\n`),
+          write,
+        );
       }
       const verifyCredential = options.credentials === undefined ? undefined : await readCredentialFile(options.credentials);
       const loaded = options.policy === undefined ? undefined : await readAccessPolicyFile(options.policy);
@@ -2420,11 +2385,14 @@ export async function main(args: readonly string[], io: Io = {}): Promise<number
 
   if (options.command === "import") {
     try {
-      if (options.corpus !== undefined) return await runCorpusImport(options.corpus, { log, error }, options.out);
+      if (options.corpus !== undefined) {
+        if (options.efficiency === true) return importEfficiencyConflict(error);
+        return await runCorpusImport(options.corpus, { log, error }, options.out);
+      }
       return await runImport(options.name!, options.root, { log, error }, options.out, {
         ...(options.failOnManual === undefined ? {} : { failOnManual: options.failOnManual }),
         ...(options.allow === undefined ? {} : { allow: options.allow }),
-      }, options.previous, options.proofCard, options.assurance);
+      }, options.previous, options.proofCard, options.assurance, options.efficiency);
     } catch (err) {
       error(`${NAME}: ${err instanceof Error ? err.message : String(err)}`);
       return 2;
@@ -2674,6 +2642,15 @@ export async function main(args: readonly string[], io: Io = {}): Promise<number
       if (result.output !== "") write(result.output);
       for (const problem of result.problems) error(`${NAME}: ${problem}`);
       return result.code;
+    } catch (err) {
+      error(`${NAME}: ${err instanceof Error ? err.message : String(err)}`);
+      return 2;
+    }
+  }
+
+  if (options.command === "compat") {
+    try {
+      return await externalCompatibilityCommand(options, { write, error });
     } catch (err) {
       error(`${NAME}: ${err instanceof Error ? err.message : String(err)}`);
       return 2;
@@ -3068,6 +3045,7 @@ export async function main(args: readonly string[], io: Io = {}): Promise<number
         ...(options.audience === undefined ? {} : { audience: options.audience }),
       });
       if (result.report !== undefined) write(result.report);
+      const comparison: Diagnostic[] = [];
       if (options.diagnose === true) {
         const report = await buildReportOf({
           root,
@@ -3087,12 +3065,13 @@ export async function main(args: readonly string[], io: Io = {}): Promise<number
         }
         await mkdir(join(root, ".mizzen"), { recursive: true });
         await writeFile(join(root, CONTENT_MANIFEST_PATH), serializeContentManifest(result.contents));
+        comparison.push(...(await recordProfile(root, result.profile, options.profileCorpus)));
         if (result.search !== undefined) {
           await writeFile(join(root, SEARCH_EFFICIENCY_PATH), serializeSearchEfficiencyReport(result.search));
-        }
-      }
-      if (result.diagnostics.length > 0) printDiagnostics(result.diagnostics, "text", log);
-      return result.diagnostics.some((d) => d.severity === "error") ? 1 : 0;
+        }      }
+      const findings = [...result.diagnostics, ...comparison];
+      if (findings.length > 0) printDiagnostics(findings, "text", log);
+      return findings.some((d) => d.severity === "error") ? 1 : 0;
     } catch (err) {
       error(`${NAME}: ${err instanceof Error ? err.message : String(err)}`);
       return 2;

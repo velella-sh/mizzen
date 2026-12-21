@@ -98,6 +98,15 @@ test("a cold build writes a complete plan, and a one-page edit writes a narrow p
     assert.deepEqual(second.plan!.outputs.map((output) => output.url), ["/alpha/"], "only the edited page's output rebuilds");
     const cause = second.plan!.outputs[0]!.direct[0]!;
     assert.equal(cause.chain.at(-1)!.path, "alpha.md", "the chain ends at the edited file");
+    // The additive blocks (#2220) are written by the real CLI, so `--diagnose` makes selective writes and precise
+    // dependencies observable through the file: the warm build wrote one page and linked the rest, and re-analyzed the
+    // edited page while replaying the unchanged ones.
+    const json = JSON.parse(second.text) as { writes?: { written: number; reused: number; deleted: number }; dependencies?: { parsed: number; persisted: number; edges: number } };
+    assert.ok(json.writes !== undefined, "the warm plan records what it wrote and reused");
+    assert.ok(json.writes!.written >= 1 && json.writes!.reused >= 1, "the warm build wrote one file and linked the rest");
+    if (json.dependencies !== undefined) {
+      assert.ok(json.dependencies.parsed >= 1 && json.dependencies.edges > 0, "the dependency graph resolved with counts");
+    }
 
     // The same edit, built again from an untouched copy, writes the same narrow plan byte for byte.
     const copy = site();

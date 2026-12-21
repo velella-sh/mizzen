@@ -51,6 +51,12 @@ export interface Measurement {
   readonly cachedPages: number;
   /** Size of the search index in kilobytes for the `search` case (the `search` output alone, no render); 0 for the others. */
   readonly indexKb: number;
+  /** Output files written because their bytes changed, from the plan's selective-write counts (#2220). */
+  readonly writtenFiles?: number;
+  /** Output files linked from the previous build because their bytes did not change. */
+  readonly reusedFiles?: number;
+  /** Pages whose dependencies were replayed from a persisted slice rather than read again. */
+  readonly persistedDeps?: number;
   /**
    * Median of each stage's time, when the pipeline reported them. Absent for `search`, which runs one output, and for
    * `warm`, a whole-build cache hit where no stage ran.
@@ -289,7 +295,7 @@ async function searchChild(args: Map<string, string>): Promise<void> {
   });
   const ms = performance.now() - start;
   const indexKb = Math.round(files.reduce((total, file) => total + Buffer.byteLength(file.contents), 0) / 1024);
-  console.log(JSON.stringify({ ms, ...resources(), renderedPages: 0, cachedPages: 0, indexKb }));
+  console.log(JSON.stringify({ ms, ...resources(), renderedPages: 0, cachedPages: 0, indexKb, writtenFiles: 0, reusedFiles: 0, persistedDeps: 0 }));
 }
 
 /** The child process: one build, reported as one JSON line. */
@@ -307,6 +313,8 @@ async function child(args: Map<string, string>): Promise<void> {
     ...(cache ? { cacheDir: args.get("cache-dir") as string } : {}),
   });
   const ms = performance.now() - start;
+  const writes = result.invalidation?.writes;
+  const deps = result.invalidation?.dependencies;
   console.log(
     JSON.stringify({
       ms,
@@ -314,6 +322,9 @@ async function child(args: Map<string, string>): Promise<void> {
       renderedPages: result.renderedPages,
       cachedPages: result.cachedPages,
       indexKb: 0,
+      writtenFiles: writes?.written ?? 0,
+      reusedFiles: writes?.reused ?? 0,
+      persistedDeps: deps?.persisted ?? 0,
       ...(result.timings === undefined ? {} : { timings: result.timings }),
     }),
   );
@@ -328,6 +339,12 @@ interface Run {
   readonly renderedPages: number;
   readonly cachedPages: number;
   readonly indexKb: number;
+  /** Output files written because their bytes changed, from the plan's selective-write counts. */
+  readonly writtenFiles: number;
+  /** Output files linked from the previous build because their bytes did not change. */
+  readonly reusedFiles: number;
+  /** Pages whose dependencies were replayed from a persisted slice rather than read again. */
+  readonly persistedDeps: number;
   readonly timings?: BuildTimings | undefined;
 }
 
@@ -473,6 +490,9 @@ export function bench(options: { records: readonly number[]; runs: number; theme
           renderedPages: median(runs.map((r) => r.renderedPages)),
           cachedPages: median(runs.map((r) => r.cachedPages)),
           indexKb: Math.round(median(runs.map((r) => r.indexKb))),
+          writtenFiles: Math.round(median(runs.map((r) => r.writtenFiles))),
+          reusedFiles: Math.round(median(runs.map((r) => r.reusedFiles))),
+          persistedDeps: Math.round(median(runs.map((r) => r.persistedDeps))),
           ...(timed.length === 0
             ? {}
             : {

@@ -4,6 +4,48 @@ Releases of this package are tagged `v<version>`. Add a one-line fragment in `ch
 
 ## Unreleased
 
+## 0.2.13 — 2026-12-13
+
+This release makes `0.2.12` cheaper to run and easier to trust without adding a new format, provider, service, or theme
+surface: a build profile names where a real build spends its time and fails a stage over its committed ceiling, a warm
+build at scale replays unchanged dependencies and links unchanged files, `mizzen mcp --benchmark` measures an MCP
+session, one search index serves Pagefind, the stored index, and a provider sync, an import parses each page once, the
+build report and trace name the bottleneck, the rebuild cause, and the next fix, `mizzen reproduce` recovers abandoned
+state without losing healthy state, `mizzen compat` tests themes, producers, and consumers against several Mizzen
+versions, and `mizzen doctor` reports the upgrade window a site is in. An existing `0.2.12` site needs no content
+migration: every new command, flag, report, and contract is opt-in, and a site that sets none of them writes the same 197
+public files, 33 canonical links, two redirect rules, and 31 sitemap URLs as before. See
+[upgrade notes](docs/upgrade-0.2.13.md) and `fixtures/compat-0.2.12/README.md`.
+
+### Added
+
+- The build profile is version 1: `mizzen build --diagnose` writes `.mizzen/build-profile.json`, a strict reader refuses a field version 1 does not name, and the committed `profile/` corpus records a ceiling per stage and output for the real fixture sites. See `docs/build-profile.md`.
+- A diagnose build measures every stage and every output, names the three largest costs, and `mizzen build --diagnose --profile-corpus <file>` fails a stage, recorded output, or whole build over its committed ceiling. The first profile found two repeated Markdown parses on the real docs fixture: `related` now uses a link-only parse (2.7x faster over 593 pages) and `drift-report` parses each page once instead of twice.
+- `test/verified-change/real-profile-optimization.test.ts` runs `acc-0213-real-profile-optimization` from the installed tarball twice and records the test identifier, commit, and tarball SHA-256.
+- A warm build at scale now replays unchanged pages' dependencies and links unchanged files instead of rewriting them, with the work visible in the invalidation plan's new `writes` and `dependencies` blocks.
+- `mizzen mcp --benchmark` prints a versioned session benchmark for MCP startup, snapshot rebuilds, long sessions, and concurrent calls; a refresh now walks the source tree once, and concurrent calls share one refresh.
+- Publish the Index and Sync Efficiency contract, version 1: `SEARCH_EFFICIENCY_VERSION`, the `SearchEfficiencyReport` types and `search-efficiency.*` codes, `readSearchEfficiencyReport`, `readSearchIndex`, and `readStoredSearchIndex`, with valid first and incremental reports, an invalid report, a stored index, and their expected pointers. The report says what one build made of its provider-neutral index, how Pagefind read it, the previous index, and the change the next sync sends.
+- Read the search index once and reuse it: Pagefind no longer runs again when its exact documents are unchanged, because the build caches the files it wrote by a digest of those documents and returns them byte for byte; the published `pagefind/` bytes stay the same as 0.2.12. `.mizzen/search-index.json` stores the provider-neutral index the next sync reads as `previous`, and `mizzen build --diagnose` writes `.mizzen/search-efficiency.json` with the index digest, Pagefind mode and records, previous digest, and added, updated, deleted, and unchanged counts. `diffIndex` keeps one digest per document instead of a second copy of both indexes, `visibleIndex` reuses its digest when an audience drops nothing, and the `syncSearch` receipt records the `previousDigest` it diffed against.
+- Verify Index and Sync Efficiency from the installed package: case `acc-0213-index-efficiency-3` packs and installs the tarball, builds two clean sites with the installed binary, and requires byte-identical `.mizzen/search-index.json` and `.mizzen/search-efficiency.json`; a third build reads the stored index as `previous` and changes nothing; the installed `syncSearch` sends every document once, writes nothing on the repeat, and returns byte-identical receipts, recording the test identifier, commit, and tarball SHA-256.
+- Document the Existing Importer Efficiency contract, version 1: the versioned `ImportEfficiencyReport` that `mizzen import <name> <dir> --efficiency` prints, with `schema/import-efficiency.schema.json`, its strict reader, and valid and invalid fixtures. See [Import efficiency](https://github.com/velella-sh/mizzen/blob/main/docs/verified-change/import-efficiency.md).
+- Verify Existing Importer Efficiency twice from the installed tarball as case `acc-0213-import-efficiency`, confirming one parse and one front-matter split per page, no temporary file, and reads that add up, and recording the test identifier, commit, and tarball SHA-256.
+- Document the Actionable Observability contract, version 1: one `ActionableReport` that names the bottleneck, the rebuild causes, the next fixes, and every located failure, rendered by `mizzen build --report` and `mizzen trace show`, shipped as `ACTIONABLE_REPORT_VERSION`, `schema/actionable-report.schema.json`, and valid, invalid, and build fixtures whose unknown keys are refused at their own JSON Pointer.
+- Connect reports to the bottleneck, the rebuild cause, and the fix without hidden telemetry: `mizzen build --report` projects the warm build's invalidation plan into the widest rebuild, every changed input with its position, and the graph entry or input to inspect, while `mizzen trace show` names the slowest stage, every recorded reason, each failed or refused event with its source position, and the next fix; `--json` carries the same version 1 report under `actionable`.
+- Verify Actionable Observability twice from the installed tarball as case `acc-0213-actionable-observability`: two warm rebuilds of one edit report the same actionable build report, two reads of one trace report the same actionable trace report and refuse an unknown field, and the case records its test identifier, commit, and tarball SHA-256.
+- `mizzen reproduce` now writes `.mizzen/recovery.json` and, when it moves state, `.mizzen/recovery-receipt.json`, with a versioned contract and both JSON schemas.
+- `mizzen reproduce` recovers abandoned cache locks and staging, corrupt or incompatible cache entries, half-finished build output, and interrupted migration journals into `.mizzen/recovery/` without deleting healthy state.
+- `mizzen reproduce --recover` cleans a project with no build report, and `mizzen reproduce --rollback <receipt>` restores the quarantine while preserving any path that changed since.
+- Publish `EXTERNAL_COMPATIBILITY_LAB_VERSION` and the external consumer compatibility contract: one input that names the Mizzen versions to test against and the themes, producers, and consumers to test, with `schema/external-compatibility-lab.schema.json`, stable `external-compatibility.*` codes for every refusal, and valid and invalid fixtures. Tests: `test/external-compatibility-lab-spec.test.ts`.
+- Test themes, producers, and consumers independently against several Mizzen versions with `mizzen compat <file>`: a conformance report as canonical JSON and a compatibility matrix as Markdown built from the same document, one `compatible`, `incompatible`, or `skipped` cell per consumer and version, and a stable `external-compatibility.*` code with its declaration's source position for every real incompatibility. Tests: `test/external-compatibility-lab.test.ts`.
+- Verify the external consumer compatibility lab twice from the installed tarball as case `acc-0213-external-compatibility-lab`, recording the test identifier, commit, and tarball SHA-256.
+- Publish the Low-Touch Upgrades contract, version 1: `UPGRADE_REPORT_VERSION`, the `UpgradeReport` types, the six scopes an upgrade can touch, the stable `upgrade.*` codes, `schema/upgrade-report.schema.json`, and valid and invalid fixtures. Tests: `test/upgrade-report-spec.test.ts`.
+- Report low-touch upgrades through `mizzen doctor`: a new `upgrade` check reads the version a site pins in `package.json`, reports `upgrade.package-behind` or `upgrade.package-ahead` at the dependency line, refuses a version it cannot read with `upgrade.package-unparseable`, and includes the full `UpgradeReport` in `--format json` so the window is reviewed from one deterministic document. A site that pins nothing sees no change. Tests: `test/upgrade-report-doctor.test.ts`.
+- Verify low-touch upgrades from the installed tarball as case `acc-0213-upgrade-simplification`: a site pinned one release behind prints the same upgrade window twice, a site pinned at the installed version needs nothing, and an unreadable pin fails at its own line, recording the test identifier, commit, and tarball SHA-256. Tests: `test/verified-change/upgrade-report.test.ts`.
+
+### Changed
+
+- Import each page once: the shared stage splits a page's front matter once and parses it once, and the link rewriter and block reader read the same tree instead of parsing it two or three times; a source read cache reads a file from disk at most once, so an importer that reads a page twice pays for one read. `mizzen import <name> <dir> --efficiency` reports the parses, splits, reads, cache hits, and temporary files one import spent.
+
 ## 0.2.12 — 2026-12-09
 
 This release hardens `0.2.11` without adding a new format, provider, service, or theme surface: a comprehensive security

@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "format": "mizzen-external-compatibility",
+  "valid": {
+    "input": "valid.json",
+    "passed": true,
+    "summary": { "compatible": 6, "incompatible": 0, "skipped": 2 },
+    "versions": ["0.2.11", "0.2.12"],
+    "consumers": ["docs-consumer", "docs-producer", "lateen", "site-only"],
+    "outcomes": ["compatible", "compatible", "compatible", "skipped"]
+  },
+  "incompatible": {
+    "input": "incompatible.json",
+    "passed": false,
+    "summary": { "compatible": 0, "incompatible": 3, "skipped": 0 },
+    "cellReasons": {
+      "docs-producer": ["external-compatibility.bundle", "external-compatibility.cli", "external-compatibility.envelope"],
+      "lateen": ["external-compatibility.theme-minor"],
+      "next-theme": ["external-compatibility.theme-major"]
+    }
+  },
+  "invalid": [
+    {
+      "input": "invalid-top.json",
+      "codes": ["external-compatibility.version", "external-compatibility.unknown-key", "external-compatibility.type"],
+      "paths": ["", "/extra", "/versions"]
+    },
+    {
+      "input": "invalid-version.json",
+      "codes": ["external-compatibility.version-field", "external-compatibility.duplicate-version"],
+      "paths": ["/versions/1/bundle", "/versions/1/mizzen"]
+    },
+    {
+      "input": "invalid-consumer.json",
+      "codes": ["external-compatibility.duplicate-consumer", "external-compatibility.requirement", "external-compatibility.source"],
+      "paths": ["/consumers/1/id", "/consumers/1/requires/theme", "/consumers/2/source"],
+      "pos": { "file": "themes/lateen/other.ts", "line": 2, "column": 1, "endLine": 2, "endColumn": 20 }
+    }
+  ]
+}

@@ -111,6 +111,13 @@ export const CLI_COMMANDS: readonly CliCommandDefinition[] = [
     help: "  compare <a> <b>           Compare two build diagnostic reports",
   },
   {
+    phrase: "compat",
+    command: "compat",
+    args: ["<file>"],
+    summary: "Test themes, producers, and consumers against several Mizzen versions (--format markdown|json)",
+    help: "  compat <file>             Test themes, producers, and consumers against several Mizzen versions (--format markdown|json)",
+  },
+  {
     phrase: "conformance",
     command: "conformance",
     args: ["<manifest>"],
@@ -408,8 +415,8 @@ export const CLI_COMMANDS: readonly CliCommandDefinition[] = [
     phrase: "import",
     command: "import",
     args: ["<name>", "<dir>"],
-    summary: "Preview a migration; --out <dir> writes it, --fail-on-manual gates on manual items, --proof-card writes the proof card, --corpus checks the pinned sites",
-    help: "  import <name> <dir>         Preview a migration; --out <dir> writes it, --fail-on-manual gates, --proof-card writes the card, --corpus checks pinned sites",
+    summary: "Preview a migration; --out <dir> writes it, --fail-on-manual gates, --proof-card writes the card, --corpus checks pinned sites, --efficiency reports cost",
+    help: "  import <name> <dir>         Preview a migration; --out <dir> writes it, --fail-on-manual gates, --proof-card writes the card, --corpus checks pinned sites, --efficiency reports cost",
   },
   {
     phrase: "import redirects",
@@ -457,8 +464,8 @@ export const CLI_COMMANDS: readonly CliCommandDefinition[] = [
     phrase: "mcp",
     command: "mcp",
     args: ["[dir]"],
-    summary: "Serve the site to an AI client over MCP on stdio (read-only; --allow-edits adds apply_edit)",
-    help: "  mcp [dir]                 Serve the site to an AI client over MCP on stdio (read-only; --allow-edits adds apply_edit)",
+    summary: "Serve the site to an AI client over MCP on stdio (read-only; --allow-edits adds apply_edit; --benchmark measures a session)",
+    help: "  mcp [dir]                 Serve the site to an AI client over MCP on stdio (read-only; --allow-edits adds apply_edit; --benchmark measures a session)",
   },
   {
     phrase: "network check",
@@ -555,8 +562,8 @@ export const CLI_COMMANDS: readonly CliCommandDefinition[] = [
     phrase: "trace show",
     command: "trace",
     args: ["<trace.json>"],
-    summary: "Print a recorded agent trace: task, snapshot, stages, and evidence",
-    help: "  trace show <trace.json>   Print a recorded agent trace: task, snapshot, stages, and evidence",
+    summary: "Print a recorded trace and its bottleneck, rebuild causes, failures, and fixes",
+    help: "  trace show <trace.json>   Print a recorded trace and its bottleneck, rebuild causes, failures, and fixes",
   },
   {
     phrase: "trace search",

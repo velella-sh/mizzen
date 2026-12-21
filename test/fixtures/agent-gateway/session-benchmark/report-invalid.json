@@ -1,0 +1,40 @@
+{
+  "version": 2,
+  "platform": 5,
+  "runs": 0,
+  "digest": "nope",
+  "measurements": [
+    {
+      "case": "startup",
+      "ms": 1,
+      "calls": 1,
+      "perCallMs": 1,
+      "fingerprints": 1,
+      "rebuilds": 1
+    },
+    {
+      "case": "snapshot",
+      "ms": -1,
+      "calls": 0,
+      "perCallMs": 1,
+      "fingerprints": -1,
+      "rebuilds": 0
+    },
+    {
+      "case": "smoke",
+      "ms": 1,
+      "calls": 1,
+      "perCallMs": 1,
+      "fingerprints": 0,
+      "rebuilds": 0
+    },
+    {
+      "case": "startup",
+      "ms": 1,
+      "calls": 1,
+      "perCallMs": 1,
+      "fingerprints": 0,
+      "rebuilds": 0
+    }
+  ]
+}

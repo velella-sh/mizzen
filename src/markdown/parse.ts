@@ -101,3 +101,21 @@ export async function parseMarkdown(body: string, bodyLine = 1): Promise<Root> {
   offsetPositions(tree, bodyLine - 1);
   return tree;
 }
+
+let linkProcessor: { parse(file: string): Root } | undefined;
+
+/**
+ * Parse Markdown into mdast with positions for a reader that only needs links.
+ *
+ * The related-pages output reads `link`, `linkReference`, and `definition` nodes and nothing the discovered plugins
+ * add, so it parses with `remark-parse` alone. The full pipeline is measurably slower on a real site (about 2.7× the
+ * link-only parse over the 593-page fixture) and its only link rewrite, {@link applyPageLinks}, is a no-op unless a
+ * page path was announced, which never happens here. The tree and its positions are the same for the nodes a link
+ * reader visits, so a relation map does not change.
+ */
+export function parseMarkdownLinks(body: string, bodyLine = 1): Root {
+  linkProcessor ??= unified().use(remarkParse).freeze() as unknown as { parse(file: string): Root };
+  const tree = linkProcessor.parse(body);
+  offsetPositions(tree, bodyLine - 1);
+  return tree;
+}

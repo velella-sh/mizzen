@@ -4,7 +4,7 @@ import type { Heading, Page, Site } from "../contracts/index.ts";
 import type { Output, OutputFile } from "../contracts/output.ts";
 import { htmlLinks } from "../content/html-text.ts";
 import { permalink } from "../content/permalink.ts";
-import { parseMarkdown } from "../markdown/parse.ts";
+import { parseMarkdownLinks } from "../markdown/parse.ts";
 
 /*
  * `related.json`: for every doc page, the few other pages it is most related to, read from the links its body makes
@@ -17,8 +17,8 @@ import { parseMarkdown } from "../markdown/parse.ts";
  * when the text is empty. A page with a score of zero is not related. Ties break by URL in code-point order, and the
  * five highest scores are kept.
  *
- * Links are read from the Markdown body with the same parser the rest of the engine uses, so reference-style links
- * resolve too. A page whose source is HTML has no Markdown nodes, so its body's `<a href>` values are read instead.
+ * Links are read from a link-only parse of the Markdown body, which reads the same `link`, `linkReference`, and
+ * `definition` nodes the full pipeline leaves in place, so reference-style links resolve too. A page whose source is HTML has no Markdown nodes, so its body's `<a href>` values are read instead.
  * Relative link targets resolve against the page's URL, except a link to a source file (`.md` or `.markdown`), which
  * resolves against the page's source folder and goes through the same pretty-URL rules the build uses. External
  * links (a scheme or `//`) are ignored, since a page cannot relate to another page through a site that is not this
@@ -188,9 +188,9 @@ function headingKey(heading: Heading): string | undefined {
 }
 
 /** The page's cached link and heading sets. */
-async function profileOf(page: Page, base: string): Promise<Profile> {
+function profileOf(page: Page, base: string): Profile {
   const raw = /\.(?:md|markdown)$/i.test(page.source.file)
-    ? markdownLinks(await parseMarkdown(page.markdown, page.source.line))
+    ? markdownLinks(parseMarkdownLinks(page.markdown, page.source.line))
     : htmlLinks(page.html);
   const links = new Set<string>();
   for (const href of raw) {
@@ -258,7 +258,7 @@ export async function relatedPages(site: Site): Promise<readonly RelatedPage[]> 
   // never alive together: the chunk bounds the parse scratch, and the retained entries bound the result.
   const profiles: Profile[] = new Array<Profile>(pages.length);
   for (let start = 0; start < pages.length; start += PAGE_CHUNK) {
-    const chunk = await Promise.all(pages.slice(start, start + PAGE_CHUNK).map((page) => profileOf(page, base)));
+    const chunk = pages.slice(start, start + PAGE_CHUNK).map((page) => profileOf(page, base));
     for (const [offset, profile] of chunk.entries()) profiles[start + offset] = profile;
   }
 

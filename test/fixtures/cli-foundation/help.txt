@@ -15,6 +15,7 @@ Commands:
   build [dir]               Build the site into --out (default: dist)
   check [dir]               Build to a temp folder and print diagnostics only
   compare <a> <b>           Compare two build diagnostic reports
+  compat <file>             Test themes, producers, and consumers against several Mizzen versions (--format markdown|json)
   conformance <manifest>    Run the public change conformance cases a manifest names (--format markdown|json)
   data extract [dir]        Lock local SQLite and NDJSON collection results (--check verifies only)
   data fetch [dir]          Fetch and pin HTTPS collection sources (--check verifies only)
@@ -63,14 +64,14 @@ Commands:
   propagate receipt <id>    Read back a stored receipt by id
   propagate verify <id>     Mark a receipt verified after its downstream task passes
   graph [dir]               Query the knowledge graph: neighbors and the shortest path (--from, --to)
-  import <name> <dir>         Preview a migration; --out <dir> writes it, --fail-on-manual gates, --proof-card writes the card, --corpus checks pinned sites
+  import <name> <dir>         Preview a migration; --out <dir> writes it, --fail-on-manual gates, --proof-card writes the card, --corpus checks pinned sites, --efficiency reports cost
   import redirects <file>    Preview or convert Netlify, Vercel, and Cloudflare Pages redirects (--from, --to, --base, --origin, --out)
   import hosting <file>      Preview or translate Netlify (netlify.toml) and Vercel (vercel.json) config into mizzen.yml (--from, --base, --out)
   import algolia <dir>        Preview a search snapshot; --previous <file> records deletions
   init [dir]                Start a site from a theme starter: --starter <name> copies it, --list names them
   knowledge [dir]           Report explicit unknowns, documentation gaps, and unsupported cases (--json, --baseline)
   decisions [dir]           Report versioned decisions and answer why a behavior or page exists (why <subject>, --json)
-  mcp [dir]                 Serve the site to an AI client over MCP on stdio (read-only; --allow-edits adds apply_edit)
+  mcp [dir]                 Serve the site to an AI client over MCP on stdio (read-only; --allow-edits adds apply_edit; --benchmark measures a session)
   network check <file>      Check the shared network file: ids, paths, titles
   network update [dir]      Fetch the network and write network.lock.json (--check, --accept)
   network sitemap [dir]     Write the organization's sitemap index (--url <origin>, --out <dir>)
@@ -87,7 +88,7 @@ Commands:
   soak [dir]                Repeat builds, a watch session, concurrent gateway calls, and a crash recovery; report leaks (--cycles, --concurrency)
   stale [dir]               List pages whose covered files changed since review (--json, --fail, --changed <files…>, --git-diff <base>)
   stale mark <page…>        Record a page's covered files as reviewed (--all for every page)
-  trace show <trace.json>   Print a recorded agent trace: task, snapshot, stages, and evidence
+  trace show <trace.json>   Print a recorded trace and its bottleneck, rebuild causes, failures, and fixes
   trace search <trace.json>  Filter events by --stage, --file, --task, or --status
   trace replay <trace.json>  Check the recorded order, input hashes, and results; writes nothing
   trace export <trace.json>  Write or print only the authorized fields (--out <dir>)
@@ -111,7 +112,8 @@ Options:
   --out <path>         Output folder: build (default: dist), doctor (default: temporary), dev (default: .mizzen/dev), watch (default: .mizzen/watch), export (default: _export), import (the generated project), author preview (a folder; other author commands write a file here); pack writes a file here instead of stdout; inputs export writes the package here; verify --validation writes the observed report here
   --theme <dir>        Theme root folder (layouts/, chrome/, components/); author preview, verify, propose, and write build with it
   --diagnose           For build: write .mizzen/build-report.json, .mizzen/invalidation-plan.json, .mizzen/build-stages.json, and .mizzen/contents.json after the build
-  --format <format>    text, json, or sarif (check and doctor; default: text); html, pdf, or both for export; text, json, or markdown for diff; text or json for compare, reproduce, readiness, data schema, data transform-diff, edit apply, edit verify, urls check, and published-site check; markdown or json for pack and conformance
+  --profile-corpus <file>  For build with --diagnose: write .mizzen/build-profile.json and compare it with a committed profile corpus, failing on any stage or output over its ceiling
+  --format <format>    text, json, or sarif (check and doctor; default: text); html, pdf, or both for export; text, json, or markdown for diff; text or json for compare, reproduce, readiness, data schema, data transform-diff, edit apply, edit verify, urls check, and published-site check; markdown or json for pack, conformance, and compat
   --chain <file>       For trace replay: verify a change-to-publish receipt chain against the trace
   --sitemap <url>      Sitemap or sitemap index URL for published-site check
   --domain <host>      The one host published-site check may request (default: the sitemap's host)
@@ -139,7 +141,7 @@ Options:
   --limit <n>          For data transform: records to show per collection (default: 5)
   --write              For data quality: record the current data as data-quality.json
   --update-urls        For build: accept changed record URLs and write urls.lock.json
-  --report             For build: print why each page was rebuilt after a warm build
+  --report             For build: print the bottleneck, why each page was rebuilt, and the next fix
   --report <file>      For data refresh: write the structured report here; for readiness: write the versioned JSON report
   --update-blocks      For build: give pages stable block ids and write blocks.lock.json
   --request <file|->   Versioned JSON context request for pack; - reads stdin
@@ -164,6 +166,7 @@ Options:
   --proof-card <file>  For import: also write the public migration proof card to this file
   --assurance <file>   For diff and import: write the lossless-upgrade record (URLs, content, order, rollback) and fail when it is not lossless
   --corpus <manifest>  For import: evaluate the pinned public sites and compare with the recorded baseline
+  --efficiency         For import: print the versioned report of the parses, front-matter splits, source reads, and temporary files one import spent
   --max-entries <n>    For diff --format markdown: table rows before "N more" (default: 50)
   --link-base <url>    For diff --format markdown: link page URLs under this base
   --allow-edits        For mcp: also offer apply_edit, which writes a patch to source with a proof
@@ -171,6 +174,8 @@ Options:
   --bind <host>        For mcp: serve over HTTP on this address instead of stdio; a non-loopback host also needs --credentials
   --port <n>           For mcp: the HTTP port for --bind (default: 7331)
   --credentials <file> For mcp: "credential agent client" lines that authenticate callers of a remote HTTP bind
+  --benchmark          For mcp: measure startup, a snapshot rebuild, a long session, and concurrent calls; print the versioned JSON report and exit
+  --runs <n>           For mcp --benchmark: how many times the startup and snapshot cases run (default: 3)
   --starter <name>     For init: the theme starter to copy into the folder (default folder: .)
   --collections <a,b>  For inputs export: collections to carry; their references targets are added. For data refresh: collections to fetch (default: every collection)
   --collection <name>  For data transform-diff: the collection to compare when both configs declare several
