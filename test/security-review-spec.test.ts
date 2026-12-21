@@ -143,7 +143,7 @@ test("a report serializes to the same bytes its fixture holds, so the CLI writes
 
 test("the text form names the counts and every check that did not pass", () => {
   const ok = parseSecurityReviewReport(fixture("report-ok.json")).report as SecurityReviewReport;
-  assert.match(formatSecurityReview(ok), /8 checks, 8 passed, 0 failed, 0 skipped, 0 not applicable/);
+  assert.match(formatSecurityReview(ok), /9 checks, 9 passed, 0 failed, 0 skipped, 0 not applicable/);
 
   const failed = parseSecurityReviewReport(fixture("report-failed.json")).report as SecurityReviewReport;
   assert.equal(securityReviewPasses(failed), false);
@@ -184,6 +184,24 @@ test("the output scans catch a live credential and this machine's folder, and ig
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("the dependency audit fails only when the measured tree is over its committed budget", async () => {
+  const { dependencyAuditCheck } = await import("../src/security/review.ts");
+  const counts = { info: 0, low: 0, moderate: 0, high: 0, critical: 0, total: 0 };
+  const pack = { files: 1, bytes: 1, unpackedBytes: 1, groups: [{ path: "(root)", files: 1, bytes: 1 }] };
+  const budget = { audit: { max: counts }, pack: { maxFiles: 1, maxBytes: 1, maxUnpackedBytes: 1, required: ["(root)"], allowed: ["(root)"] } };
+  const clean = { version: 1 as const, audit: { counts, advisories: [] }, pack };
+  assert.equal(dependencyAuditCheck(undefined, budget).status, "not-applicable");
+  assert.equal(dependencyAuditCheck(clean, undefined).status, "not-applicable");
+  assert.equal(dependencyAuditCheck(clean, budget).status, "passed");
+
+  const advisory = { name: "left-pad", severity: "high" as const, range: "< 1.0.0", direct: true, via: ["left-pad"] };
+  const vulnerable = { ...clean, audit: { counts: { ...counts, high: 1, total: 1 }, advisories: [advisory] } };
+  const failed = dependencyAuditCheck(vulnerable, budget);
+  assert.equal(failed.status, "failed");
+  assert.equal(failed.pos?.file, "package-lock.json");
+  assert.match(failed.detail ?? "", /1 high advisories, but the budget allows 0/);
 });
 
 test("readSecurityReview names an unreadable or non-JSON file instead of throwing", async () => {

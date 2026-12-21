@@ -195,7 +195,7 @@ export const SESSION_BENCHMARK_VERSION = 1;
 export const IMPORT_EFFICIENCY_VERSION = 1;
 
 /** The Comprehensive Security Review: the threat model a release commits to and the outcome of every defense that model rests on. */
-export const SECURITY_REVIEW_VERSION = 1;
+export const SECURITY_REVIEW_VERSION = 2;
 
 /** The Actionable Observability report: one bottleneck, the rebuild causes, the next fixes, and located failures for `mizzen build --report` and `mizzen trace show`. */
 export const ACTIONABLE_REPORT_VERSION = 1;

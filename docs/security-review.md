@@ -1,6 +1,6 @@
 # Comprehensive security review
 
-Status: version 1, specified for 0.2.12 (`0212-security-assurance`, #2157, #2167, #2168, #2169). This note fixes the
+Status: version 2, specified for 0.2.14 (`0214-final-security-review`, #2256, #2257, #2258, #2259). This note fixes the
 public contract. The engine that runs the review lives in `src/security/review.ts`; the frozen types ship from
 `@velella/mizzen/contracts` with `SECURITY_REVIEW_VERSION`, the JSON schema ships as
 `schema/security-review.schema.json`, and `mizzen doctor` is the public entry point that runs it.
@@ -13,10 +13,10 @@ an attacker through, and the doctor exits `1` on it.
 
 ## Version boundary
 
-- `SECURITY_REVIEW_VERSION` is `1`, exported from `@velella/mizzen/contracts` as an integer constant.
-- Version 1 owns the field names below. A top-level field version 1 does not name is refused with
+- `SECURITY_REVIEW_VERSION` is `2`, exported from `@velella/mizzen/contracts` as an integer constant.
+- Version 2 owns the field names below. A top-level field version 2 does not name is refused with
   `security-review.unknown-key` instead of being guessed or dropped.
-- An additive field keeps version 1. A change to what an asset, a boundary, or a check means, or to the set of checks,
+- An additive field keeps version 2. A change to what an asset, a boundary, or a check means, or to the set of checks,
   bumps the version.
 - The reader is `parseSecurityReviewReport(value)`. It returns either the report or a list of `{ path, code, message }`
   problems positioned by JSON Pointer, and never both.
@@ -29,8 +29,9 @@ The report carries a fixed threat model, identical for every release until the v
 one-sentence promise the release makes about it.
 
 **Boundaries.** `untrusted-content` (authored Markdown, front matter, imports), `untrusted-provider` (an external answer
-provider through Ask Docs), `untrusted-dependency` (the published package and what it installs), and `untrusted-command`
-(a command or example a task asks the engine to run), each naming the checks that guard it.
+provider through Ask Docs), `untrusted-dependency` (the published package and what it installs, guarded by
+`tarball-files` and `dependency-audit`), and `untrusted-command` (a command or example a task asks the engine to run),
+each naming the checks that guard it.
 
 **Assumptions.** What the model assumes but does not itself enforce, so a reader knows where the guarantees stop: a host
 supplies verified audiences, reads of the host are allowed in a confined run, a credential in the environment is the
@@ -51,6 +52,11 @@ the host cannot exercise it, and `not-applicable` when the input it needs is mis
 | `sandbox-network` | The host closes a confined run's network, or reports why it cannot. |
 | `redaction` | A machine path and a credential in free text come back replaced. |
 | `uncited-refused` | An answer from an external provider with no valid citation is refused as `unsupported-answer`/`unknown`, so untrusted text never becomes a published claim. |
+| `dependency-audit` | The advisory counts `npm audit` measured stay within the committed budget (`footprint/budget.json`); a tree over budget fails at `package-lock.json` with the advisories named. |
+
+The `dependency-audit` check is fed the measured footprint and the budget by the release test, which runs `npm audit`;
+`mizzen doctor` hands it neither, so there it is `not-applicable` and the audit stays a release-gate check
+(`npm run footprint`).
 
 A `failed` check carries a `detail` sentence, and — when it points at a file — a `pos` of `{ file, line, column,
 endLine, endColumn }`, 1-based, so a reader opens the file instead of a summary.
@@ -63,8 +69,8 @@ report.
 | Code | When |
 | --- | --- |
 | `security-review.type` | The document, or the `checks` field, has the wrong JSON type. |
-| `security-review.version` | `version` is not 1. |
-| `security-review.unknown-key` | A top-level field version 1 does not name. |
+| `security-review.version` | `version` is not 2. |
+| `security-review.unknown-key` | A top-level field version 2 does not name. |
 | `security-review.threat-model` | An asset or boundary is malformed, names an unknown id, carries an unknown key, or an assumption is empty. |
 | `security-review.missing-asset` | An asset this version names is missing from the model. |
 | `security-review.missing-boundary` | A boundary this version names is missing from the model. |
@@ -81,8 +87,8 @@ the same file and code.
 `test/fixtures/verified-change/security-review/` holds the representative cases:
 
 - `report-ok.json` — every check passed.
-- `report-skipped.json` — the filesystem boundary is `skipped` on a host that cannot confine writes; the report still
-  passes.
+- `report-skipped.json` — the filesystem boundary is `skipped` on a host that cannot confine writes and the dependency
+  audit is `not-applicable` without a measured footprint; the report still passes.
 - `report-failed.json` — a published credential is `failed` at the output file that carries it; the report the doctor
   exits `1` on.
 - `report-invalid.json` — one value for every diagnostic above; the positioned problems it must produce.

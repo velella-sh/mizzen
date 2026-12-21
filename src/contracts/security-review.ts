@@ -5,8 +5,8 @@
  * The report is the public record of a release's defensive posture. It names the threat model the engine commits to —
  * the assets it protects, the trust boundaries it enforces, and the attacker capabilities it assumes — and the outcome
  * of every defense that model rests on: sandbox enforcement, secret redaction, private-content withholding, the
- * published tarball's file set, and the provider boundary that refuses uncited output. A review whose checks include
- * `failed` is a defense that would have let an attacker through.
+ * published tarball's file set, the audited dependency tree, and the provider boundary that refuses uncited output. A
+ * review whose checks include `failed` is a defense that would have let an attacker through.
  *
  * The runtime that measures a checkout or a build lives in `../security/review.ts`; these are the frozen types a
  * consumer reads. A change to a field here is a contract change and bumps `SECURITY_REVIEW_VERSION` in `version.ts`.
@@ -35,7 +35,8 @@ export type SecurityCheckId =
   | "sandbox-filesystem"
   | "sandbox-network"
   | "redaction"
-  | "uncited-refused";
+  | "uncited-refused"
+  | "dependency-audit";
 
 /** What one check produced: the promise held, it broke, it did not apply here, or the host could not exercise it. */
 export type SecurityReviewStatus = "passed" | "failed" | "skipped" | "not-applicable";

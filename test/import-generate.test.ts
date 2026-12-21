@@ -201,6 +201,26 @@ test("an importer that declares navigation writes the default navigation file", 
   assert.equal(readFileSync(join(out, "_data/navigation.yml"), "utf8"), "docs:\n  - title: Home\n    url: /\n");
 });
 
+test("a mapping that would write outside the destination is refused before anything is written", () => {
+  const root = tree({ "index.md": "# Home\n" });
+  const parent = mkdtempSync(join(tmpdir(), "import-escape-"));
+  const out = join(parent, "out");
+  mkdirSync(out);
+  const result = generateProject({
+    source: readImportSource(root),
+    destination: out,
+    mappings: [{ source: "index.md", kind: "content", destination: "../escape.md" }],
+    pages: [{ source: "index.md", destination: "index.md", contents: "# Home\n" }],
+    assets: [],
+    config: { contents: "title: Import\n" },
+  });
+
+  assert.deepEqual(result.files, []);
+  assert.deepEqual(result.diagnostics.map((finding) => finding.id), ["import.invalid-destination"]);
+  assert.equal(result.diagnostics[0]!.pos?.file, "index.md");
+  assert.deepEqual(readdirSync(parent), ["out"], "nothing was written beside the destination");
+});
+
 test("import plain --out refuses the source folder itself", async () => {
   const root = tree({ "index.md": "# Home\n" });
   const before = snapshot(root);

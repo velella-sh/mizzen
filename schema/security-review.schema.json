@@ -7,8 +7,8 @@
   "additionalProperties": false,
   "properties": {
     "version": {
-      "const": 1,
-      "description": "The report format. Only 1 exists; Mizzen 0.2.12 reads it."
+      "const": 2,
+      "description": "The report format. Only 2 exists; Mizzen 0.2.14 reads it."
     },
     "threatModel": { "$ref": "#/$defs/threatModel" },
     "checks": {
@@ -35,7 +35,8 @@
         "sandbox-filesystem",
         "sandbox-network",
         "redaction",
-        "uncited-refused"
+        "uncited-refused",
+        "dependency-audit"
       ],
       "description": "One defense the review exercises, in the order a report lists them."
     },
