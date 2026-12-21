@@ -4076,6 +4076,34 @@
       "epic": 2256,
       "issue": 2259,
       "release": "0.2.14"
+    },
+    {
+      "id": "final-performance-baseline-1",
+      "title": "Official Performance Baseline: public contract and fixtures",
+      "status": "shipped",
+      "test": "test/performance-baseline-spec.test.ts",
+      "epic": 2260,
+      "issue": 2261,
+      "release": "0.2.14"
+    },
+    {
+      "id": "final-performance-baseline-2",
+      "title": "Official Performance Baseline: cold, warm, one-record, memory, search, and gateway baselines",
+      "status": "shipped",
+      "test": "test/release-performance-0.2.14.test.ts",
+      "epic": 2260,
+      "issue": 2262,
+      "release": "0.2.14"
+    },
+    {
+      "id": "final-performance-baseline-3",
+      "title": "Official Performance Baseline verified from the installed package",
+      "status": "shipped",
+      "case": "acc-0214-final-performance-baseline",
+      "test": "test/verified-change/final-performance-baseline.test.ts",
+      "epic": 2260,
+      "issue": 2263,
+      "release": "0.2.14"
     }
   ]
 }

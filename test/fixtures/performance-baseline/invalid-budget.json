@@ -1,0 +1,19 @@
+{
+  "version": 2,
+  "scope": ["cold", "warm", "gateway"],
+  "unexpected": true,
+  "margin": { "cpuMs": -1 },
+  "budgets": {
+    "1000": {
+      "cold": { "ms": 1000, "peakMb": 100, "bogus": 1 },
+      "warm": { "ms": -1, "peakMb": 100 },
+      "nope": { "ms": 1, "peakMb": 1 }
+    },
+    "abc": { "cold": { "ms": 1, "peakMb": 1 } }
+  },
+  "gateway": {
+    "startup": { "ms": "fast", "extra": 1 },
+    "snapshot": {},
+    "unknown": { "ms": 1 }
+  }
+}

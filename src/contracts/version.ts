@@ -214,3 +214,6 @@ export const SEARCH_EFFICIENCY_VERSION = 1;
 
 /** The External Consumer Compatibility Lab: the conformance report and compatibility matrix that test themes, producers, and consumers against several Mizzen versions. */
 export const EXTERNAL_COMPATIBILITY_LAB_VERSION = 1;
+
+/** The Official Performance Baseline: the versioned budget and recorded cold, warm, one-record, memory, search, and gateway baselines. */
+export const PERFORMANCE_BASELINE_VERSION = 1;

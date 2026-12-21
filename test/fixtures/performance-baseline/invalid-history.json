@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "scope": ["cold", "warm", "one-record", "memory", "search"],
+  "extra": true,
+  "records": [
+    { "kind": "data", "records": 1000, "case": "cold", "ms": 10, "peakMb": 10 },
+    { "kind": "data", "records": 1000, "case": "cold", "ms": 10, "peakMb": 10 },
+    { "kind": "data", "records": "many", "case": "nope", "ms": -1, "peakMb": true, "cpuMs": "x", "surprise": 1 },
+    { "kind": "gateway", "case": "startup", "ms": 1, "perCallMs": 1, "calls": 0, "fingerprints": 1.5, "rebuilds": -1 },
+    { "kind": "other" },
+    "not-a-record"
+  ]
+}

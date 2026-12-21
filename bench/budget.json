@@ -1,4 +1,13 @@
 {
+  "version": 1,
+  "scope": [
+    "cold",
+    "warm",
+    "one-record",
+    "memory",
+    "search",
+    "gateway"
+  ],
   "note": "Time budgets were first set from an Apple M-series laptop (node 22, theme ../lateen, 3 runs, median) with a margin of 2x, then raised on 2026-11-17 to what the ubuntu-latest CI runner measures. On 2026-11-28 the time gate moved to CPU time (cpuMs), which a busy shared runner does not move; the cpuMs budgets are 2x the median CPU time of benchmark run 46154724596 (AMD EPYC 9V74, Node 24.22.3, Lateen 0.2.5, https://github.com/velella-sh/mizzen/actions/runs/46154724596), rounded up to the next second. The ms budgets stay as information next to them and gate only a report that has no CPU time. Moving the pin from Lateen 0.2.3 to 0.2.5 made the ten-thousand-record cold build slower (page generation 266 s against 36-50 s in the nightly runs on 0.2.3), which is why cpuMs for the cold case is far above the old wall budget; the ten-thousand-record one-record budget went down from 330 s to 252 s CPU. Memory keeps its 2x margin. A budget goes down when a change makes the build faster; raising one needs a note in the pull request.",
   "method": "`node scripts/bench-data.ts --check bench/budget.json` builds each case `--runs` times (default 3), each run in its own process: it records that process's CPU time (user plus system, cpuMs), its wall time (ms) and its maxRSS. The median run is compared with the budget; a measurement equal to its budget passes, and any measurement over it makes the job exit 1. Time is gated on cpuMs; wall time is information. `--report <saved.json>` checks saved measurements the same way.",
   "margin": {
@@ -51,6 +60,20 @@
         "peakMb": 1000,
         "indexKb": 8000
       }
+    }
+  },
+  "gateway": {
+    "startup": {
+      "ms": 5000
+    },
+    "snapshot": {
+      "ms": 5000
+    },
+    "session": {
+      "ms": 10000
+    },
+    "concurrent": {
+      "ms": 5000
     }
   }
 }

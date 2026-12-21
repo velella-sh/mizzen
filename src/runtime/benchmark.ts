@@ -36,8 +36,8 @@ const REPORT_KEYS = ["arch", "cpu", "measurements", "node", "platform", "runs", 
 const MEASUREMENT_KEYS = ["cachedPages", "case", "cpuMs", "indexKb", "ms", "peakMb", "persistedDeps", "records", "renderedPages", "reusedFiles", "systemMs", "timings", "userMs", "writtenFiles"] as const;
 /** Keys one stage-timing object may carry. */
 const STAGES_KEYS = ["dataMs", "outputsMs", "renderMs", "writeMs"] as const;
-/** Keys a budget may carry; the three prose keys are optional and never read by the check. */
-const BUDGET_KEYS = ["budgets", "margin", "method", "note"] as const;
+/** Keys a budget may carry; the three prose keys are optional and never read by the check. `version`, `scope`, and `gateway` belong to the Official Performance Baseline contract and are validated there. */
+const BUDGET_KEYS = ["budgets", "gateway", "margin", "method", "note", "scope", "version"] as const;
 /** Keys one budget row may carry. */
 const BUDGET_ROW_KEYS = ["cpuMs", "indexKb", "ms", "peakMb"] as const;
 

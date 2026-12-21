@@ -44,6 +44,7 @@ import { acceptSoakReliability } from "./soak-reliability.ts";
 import { acceptImportEfficiency } from "./import-efficiency.ts";
 import { acceptSecurityReview } from "./security-review.ts";
 import { acceptFinalSecurityReview } from "./final-security-review.ts";
+import { acceptPerformanceBaseline } from "./performance-baseline.ts";
 import { acceptSessionBenchmark } from "./session-benchmark.ts";
 import { acceptRealProfileOptimization } from "./real-profile-optimization.ts";
 import { acceptUpgradeSimplification } from "./upgrade-simplification.ts";
@@ -2335,6 +2336,7 @@ export const CASES: readonly AcceptanceCase[] = [
   { id: "acc-0213-gateway-efficiency", title: "Benchmark MCP startup, a snapshot rebuild, a long session, and concurrent calls twice from the installed package", run: acceptSessionBenchmark },
   { id: "acc-0213-real-profile-optimization", title: "Write a measured build profile twice from the installed package, compare it with a committed corpus, and fail on a regression", run: acceptRealProfileOptimization },
   { id: "acc-0214-final-security-review", title: "Run the security review and npm audit twice from the installed package", run: acceptFinalSecurityReview },
+  { id: "acc-0214-final-performance-baseline", title: "Read the official performance baseline twice and verify the installed gateway benchmark", run: acceptPerformanceBaseline },
   { id: "acc-0213-upgrade-simplification", title: "Report low-touch upgrades through mizzen doctor twice from the installed package", run: acceptUpgradeSimplification },
   { id: "acc-0213-external-compatibility-lab", title: "Test themes, producers, and consumers against several Mizzen versions twice from the installed package", run: acceptExternalCompatibilityLab },
   externalEvidence,

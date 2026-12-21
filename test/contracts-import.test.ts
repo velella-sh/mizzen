@@ -26,7 +26,7 @@ const manifest = JSON.parse(readFileSync(join(PACKAGE, "package.json"), "utf8"))
 
 /** Builds the package the way `npm pack` does, so every test here reads the artifact a consumer installs. */
 before(() => {
-  rmSync(DIST, { recursive: true, force: true });
+  // Build in place: removing dist would race pack tests reading the shared artifact.
   execFileSync(process.execPath, [TSC, "-p", join(PACKAGE, "tsconfig.build.json")], { cwd: PACKAGE, stdio: "pipe" });
 });
 
@@ -91,6 +91,7 @@ test("the packed entry points export version and the contracts, and nothing else
     "MIGRATION_PROOF_CARD_VERSION",
     "NEXTRA_IMPORT_VERSION",
     "ORGANIZATION_TRUST_MAP_VERSION",
+    "PERFORMANCE_BASELINE_VERSION",
     "PLAYGROUND_CONTRACT_VERSION",
     "POLICY_DECISION_VERSION",
     "PRODUCER_SDK_VERSION",

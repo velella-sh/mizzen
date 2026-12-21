@@ -33,7 +33,7 @@ function filesUnder(root: string): string[] {
 
 /** The files `npm pack` would ship, without writing a tarball. */
 function packedFiles(): string[] {
-  const text = execFileSync("npm", ["pack", "--dry-run", "--json", "--silent"], { cwd: ROOT, encoding: "utf8", timeout: 180_000 });
+  const text = execFileSync("npm", ["pack", "--dry-run", "--json", "--silent", "--ignore-scripts"], { cwd: ROOT, encoding: "utf8", timeout: 180_000 });
   const [entry] = JSON.parse(text) as { files: { path: string }[] }[];
   assert.ok(entry, "npm pack reported no package");
   return entry.files.map((file) => file.path).sort();
