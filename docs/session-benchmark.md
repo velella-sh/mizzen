@@ -36,8 +36,9 @@ mizzen mcp [dir] --theme <dir> --benchmark [--runs <n>]
 A **measurement** is `{ case, ms, calls, perCallMs, fingerprints, rebuilds }`.
 
 - `case` is `startup`, `snapshot`, `session`, or `concurrent`, in that order.
-- `ms` is the total wall time of the case's operations, in milliseconds. It is information: a shared runner's time
-  moves, so the benchmark never gates on it.
+- `ms` is the total wall time of the case's operations, in milliseconds. The benchmark report itself never gates on it,
+  because a shared runner's time moves; the official baseline records it in `bench/history/performance-baseline.json`
+  beside a wall-time ceiling in `bench/budget.json`, checked by `node scripts/bench-baseline.ts`.
 - `calls` is the operations the case performed: site opens, snapshot rebuilds, or tool calls. It is at least 1, so a
   run that did nothing cannot read as a measurement.
 - `perCallMs` is `ms / calls`.

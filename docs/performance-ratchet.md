@@ -25,7 +25,8 @@ beside each budget that a committed limit may only tighten toward.
 
 A **budget** (`bench/budget.json`) is the version-1 document `scripts/bench-data.ts` already reads: a limit per record
 count and case, with `ms` (wall-time information once `cpuMs` is set), `cpuMs` (the gated time), `peakMb` (the gated
-memory), and `indexKb` for the search index.
+memory), and `indexKb` for the search index. The official baseline in
+[performance-baseline.md](performance-baseline.md) extends the same file with `version`, `scope`, and `gateway` fields.
 
 A **ratchet** (`bench/ratchet.json`) is the same shape with each metric's ceiling: the highest number the matching budget
 row may hold. `bench/ratchet-large.json` sits beside `bench/budget-large.json` for the 50,000-record case.

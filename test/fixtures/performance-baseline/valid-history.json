@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "scope": [
+    "cold",
+    "warm",
+    "one-record",
+    "memory",
+    "search",
+    "gateway"
+  ],
+  "records": [
+    {
+      "kind": "data",
+      "records": 1000,
+      "case": "cold",
+      "ms": 3305,
+      "peakMb": 442
+    },
+    {
+      "kind": "data",
+      "records": 1000,
+      "case": "warm",
+      "ms": 777,
+      "peakMb": 303
+    },
+    {
+      "kind": "data",
+      "records": 1000,
+      "case": "one-record",
+      "ms": 4234,
+      "peakMb": 570
+    },
+    {
+      "kind": "data",
+      "records": 1000,
+      "case": "search",
+      "ms": 130,
+      "peakMb": 196,
+      "indexKb": 931
+    },
+    {
+      "kind": "data",
+      "records": 10000,
+      "case": "cold",
+      "ms": 44054,
+      "peakMb": 3825
+    },
+    {
+      "kind": "data",
+      "records": 10000,
+      "case": "warm",
+      "ms": 4749,
+      "peakMb": 435
+    },
+    {
+      "kind": "data",
+      "records": 10000,
+      "case": "one-record",
+      "ms": 44043,
+      "peakMb": 3981
+    },
+    {
+      "kind": "data",
+      "records": 10000,
+      "case": "search",
+      "ms": 1409,
+      "peakMb": 514,
+      "indexKb": 3665
+    },
+    {
+      "kind": "gateway",
+      "case": "startup",
+      "ms": 42.5,
+      "calls": 1,
+      "perCallMs": 42.5,
+      "fingerprints": 1,
+      "rebuilds": 1
+    },
+    {
+      "kind": "gateway",
+      "case": "snapshot",
+      "ms": 30,
+      "calls": 1,
+      "perCallMs": 30,
+      "fingerprints": 1,
+      "rebuilds": 1
+    },
+    {
+      "kind": "gateway",
+      "case": "session",
+      "ms": 12,
+      "calls": 4,
+      "perCallMs": 3,
+      "fingerprints": 4,
+      "rebuilds": 0
+    },
+    {
+      "kind": "gateway",
+      "case": "concurrent",
+      "ms": 8,
+      "calls": 4,
+      "perCallMs": 2,
+      "fingerprints": 1,
+      "rebuilds": 0
+    }
+  ]
+}
