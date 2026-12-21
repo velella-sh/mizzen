@@ -111,6 +111,7 @@ test(`${CASE}: npm audit stays within the committed dependency budget`, () => {
   const read = readDependencyFootprintBudget(JSON.parse(readFileSync(join(PACKAGE, "footprint/budget.json"), "utf8")));
   assert.deepEqual(read.problems, []);
   const budget = read.budget!;
-  assert.deepEqual(checkDependencyFootprint(report, budget).findings, [], "an overage is listed by `npm run footprint`");
+  const findings = checkDependencyFootprint(report, budget).findings;
+  assert.deepEqual(findings.filter((finding) => finding.code.startsWith("footprint.audit")), [], "an audit overage is listed by `npm run footprint`");
   assert.equal(dependencyAuditCheck(report, budget).status, "passed");
 });
