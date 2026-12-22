@@ -1,0 +1,1626 @@
+{
+  "version": 1,
+  "package": "0.2.13",
+  "entries": [
+    {
+      "surface": "cli",
+      "id": "agent capabilities",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "agent schema",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "agent task cancel",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "agent task preview",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "agent task register",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "agent task resume",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "agent task run",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "agent task status",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "api check",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "author",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "behavior",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "build",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "check",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "compare",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "compat",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "conformance",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "data changes",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "data explain",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "data extract",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "data fetch",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "data migrate",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "data quality",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "data refresh",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "data schema",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "data snapshot",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "data transform",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "data transform-diff",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "data verify",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "decisions",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "dev",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "diff",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "doctor",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "edit apply",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "edit rollback",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "edit transaction",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "edit verify",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "eval",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "evidence ingest",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "examples embeds lock",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "examples embeds run",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "examples lock",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "examples record",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "export",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "federation chain",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "federation fetch",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "federation graph",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "federation pack",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "federation query",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "federation resolve",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "federation status",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "graph",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "import",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "import algolia",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "import hosting",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "import redirects",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "init",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "inputs export",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "inputs import",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "inputs inspect",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "inputs verify",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "knowledge",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "mcp",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "network check",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "network sitemap",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "network update",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "pack",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "propagate apply",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "propagate check",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "propagate diff",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "propagate preview",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "propagate propose",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "propagate receipt",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "propagate verify",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "published-site attest",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "published-site check",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "published-site verify",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "readiness",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "references check",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "reproduce",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "soak",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "stale",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "stale mark",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "surface",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "tool check",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "trace audit",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "trace export",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "trace handoff",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "trace replay",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "trace search",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "trace show",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "urls check",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "verify",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "versions snapshot",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "watch",
+      "state": "active"
+    },
+    {
+      "surface": "cli",
+      "id": "workflow",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "access-policy.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "actionable-report.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "api-index.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "api-snapshot.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "audit.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "authoring-draft.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "behavior-report.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "benchmark-ratchet.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "blocks.lock.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "build-profile.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "build-report.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "build-stages.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "cache-proof.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "change-conformance.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "change-envelope.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "cli.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "collection-json.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "config.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "content-manifest.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "context-pack.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "context-request.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "data-changes.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "data-iterators.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "data-lock.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "decision-report.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "diagnostics.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "docs-acceptance.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "docs-review.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "drift.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "durable-task-state.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "edit-audit.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "edit-transaction.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "eval-case.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "eval-report.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "eval-suite.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "evidence-envelope.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "evidence-lock.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "evidence-report.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "external-compatibility-lab.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "federation-lock.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "footprint.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "front-matter.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "graph.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "import-efficiency.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "invalidation-plan.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "knowledge-bundle.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "knowledge-report.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "knowledge-status.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "maintainability.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "manifest.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "markdown-document.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "migration-assurance.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "network-lock.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "network.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "page-json.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "production-validation.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "profile-corpus.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "propagation-ledger.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "propagation-manifest.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "provenance-interop.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "readiness-report.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "real-world-corpus.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "receipt-chain.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "recovery-receipt.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "recovery.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "report-set.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "review-coverage.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "runtime-matrix.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "search-efficiency.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "security-review.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "session-benchmark.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "site-attestation.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "site-diff.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "soak.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "sourcemap.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "starter.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "surface-report.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "task-contract.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "task.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "test-suites.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "tool-result.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "trace.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "trust.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "upgrade-report.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "urls.lock.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "urls.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "verification-proof.schema",
+      "state": "active"
+    },
+    {
+      "surface": "schema",
+      "id": "workflow-pack.schema",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:ACCESS_POLICY_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:ACCESS_STAGES",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:CONSUMER_SDK_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:EVIDENCE_REPORT_INTEROP_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:EVIDENCE_VOCABULARY_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:POLICY_DECISION_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:REDACTED_CITATION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:REDACTED_RATIONALE",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:accessPolicyFingerprint",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:claimCoverageHtml",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:claimCoverageJson",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:createClaimCoverage",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:createUnknownEvidenceMap",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:decideAccess",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:defaultAccessPolicy",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:denialOf",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:diffKnowledgeSnapshots",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:parseAccessPolicy",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:parseAccessPolicyText",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:portableDecisionOf",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:publicDeclarationOf",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:publicSpan",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:readEvidenceReport",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:readEvidenceVocabulary",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:readKnowledgeSnapshot",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:readPortableKnowledgeBundle",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:reconcileUnknownEvidenceMaps",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:unknownEvidenceHtml",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:unknownEvidenceJson",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:verifyKnowledgeSnapshot",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "consumer:verifyPortableKnowledgeBundle",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:ACTIONABLE_REPORT_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:AGENT_HANDOFF_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:API_SNAPSHOT_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:ASTRO_COLLECTIONS_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:BUILD_PROFILE_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:BUILD_STAGE_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:CACHE_PROOF_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:CHANGE_ATTESTATION_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:CHANGE_CONFORMANCE_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:CHANGE_IMPACT_STORY_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:CHANGE_PROOF_CARD_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:CITATION_QUALITY_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:CLAIM_COVERAGE_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:CONFIG_CONTRACT_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:CONSUMER_SDK_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:CONTENT_MANIFEST_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:DATA_BENCHMARK_RATCHET_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:DATA_BENCHMARK_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:DATA_ITERATOR_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:DECISION_PROVENANCE_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:DEPENDENCY_FOOTPRINT_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:DOCSIFY_IMPORT_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:DOCS_ACCEPTANCE_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:DOCS_TRUTH_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:EVIDENCE_REPORT_INTEROP_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:EVIDENCE_VOCABULARY_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:EXTENSION_MANIFEST_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:EXTERNAL_COMPATIBILITY_LAB_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:GATEWAY_SESSION_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:HOSTING_CONFIG_IMPORT_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:HUGO_IMPORT_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:IMPORT_EFFICIENCY_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:INVALIDATION_PLAN_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:JUPYTER_IMPORT_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:MAINTAINABILITY_GATES_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:MARKDOWN_DOCUMENT_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:MIGRATION_ASSURANCE_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:MIGRATION_PROOF_CARD_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:NEXTRA_IMPORT_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:ORGANIZATION_TRUST_MAP_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:PERFORMANCE_BASELINE_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:PLAYGROUND_CONTRACT_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:POLICY_DECISION_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:PRODUCER_SDK_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:PRODUCTION_VALIDATION_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:PROOF_EXPLAINER_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:READTHEDOCS_CONFIG_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:REAL_WORLD_CORPUS_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:RECEIPT_CHAIN_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:RECOVERY_RECEIPT_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:RECOVERY_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:RELEASE_EVIDENCE_PACK_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:REPRODUCIBILITY_COMPARISON_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:RUNTIME_MATRIX_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:SANDBOX_ENFORCEMENT_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:SANDBOX_PROFILE_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:SEARCH_EFFICIENCY_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:SECURITY_REVIEW_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:SESSION_BENCHMARK_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:SOAK_REPORT_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:SOURCE_TOUR_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:STABILITY_CONTRACT_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:STARTER_CONTRACT_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:TEST_SUITES_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:THEME_CONTRACT_MAJOR",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:THEME_CONTRACT_MINOR",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:TOOL_CONTRACT_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:TRANSLATION_REVIEW_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:UNKNOWN_EVIDENCE_MAP_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:UPGRADE_REPORT_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:VERIFICATION_TIMELINE_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:VERIFIED_DIFF_SHARE_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "contracts:VERSION_ARCHIVE_MIGRATION_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "hosting-config:previewHostingConfig",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:ACCESS_POLICY_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:ACCESS_STAGES",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:EVIDENCE_REPORT_INTEROP_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:EVIDENCE_VOCABULARY_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:POLICY_DECISION_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:PRODUCER_SDK_VERSION",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:accessPolicyFingerprint",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:canonicalChangeEnvelope",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:canonicalPolicyDecisionReport",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:claimCoverageHtml",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:claimCoverageJson",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:createClaimCoverage",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:createUnknownEvidenceMap",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:decideAccess",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:defaultAccessPolicy",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:denialOf",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:knowledgeBundleText",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:parseAccessPolicy",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:parseAccessPolicyText",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:parseChangeEnvelope",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:portableDecisionOf",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:produceChangeEnvelope",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:produceKnowledgeBundle",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:readEvidenceReport",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:readEvidenceVocabulary",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:readPortableKnowledgeBundle",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:reconcileUnknownEvidenceMaps",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:replayPolicyDecisions",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:unknownEvidenceHtml",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:unknownEvidenceJson",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:verifyPortableKnowledgeBundle",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "producer:writeKnowledgeBundle",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "redirect-formats:previewRedirectFormats",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "reports:collectDoctorRun",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "version",
+      "state": "active"
+    },
+    {
+      "surface": "sdk",
+      "id": "version-archive:previewVersionArchive",
+      "state": "active"
+    }
+  ]
+}

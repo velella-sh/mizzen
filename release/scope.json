@@ -4104,6 +4104,34 @@
       "epic": 2260,
       "issue": 2263,
       "release": "0.2.14"
+    },
+    {
+      "id": "contract-freeze-1",
+      "title": "Public Contract Freeze: public contract and fixtures",
+      "status": "shipped",
+      "test": "test/contract-freeze-spec.test.ts",
+      "epic": 2264,
+      "issue": 2265,
+      "release": "0.2.14"
+    },
+    {
+      "id": "contract-freeze-2",
+      "title": "Public Contract Freeze: frozen API, schema, CLI, theme, agent, and stability contracts",
+      "status": "shipped",
+      "test": "test/release-contract-0.2.14.test.ts",
+      "epic": 2264,
+      "issue": 2266,
+      "release": "0.2.14"
+    },
+    {
+      "id": "contract-freeze-3",
+      "title": "Public Contract Freeze verified from the installed package",
+      "status": "shipped",
+      "case": "acc-0214-contract-freeze",
+      "test": "test/verified-change/contract-freeze.test.ts",
+      "epic": 2264,
+      "issue": 2267,
+      "release": "0.2.14"
     }
   ]
 }

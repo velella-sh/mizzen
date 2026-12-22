@@ -5,8 +5,9 @@
  * `mizzen agent schema`) without importing the parser. The registry in `registry.ts` is the single instance of them.
  */
 
-/** The contract version of the CLI surface this build publishes. Additive commands, options, and schema fields keep it; a change to an existing command's meaning, a diagnostic code, or a schema field bumps it. */
-export const CLI_CONTRACT_VERSION = 1;
+import { CLI_CONTRACT_VERSION } from "../contracts/version.ts";
+
+export { CLI_CONTRACT_VERSION };
 
 /** The command name on the PATH. */
 export const CLI_NAME = "mizzen";

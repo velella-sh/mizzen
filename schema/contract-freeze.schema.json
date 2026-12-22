@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Mizzen contract freeze",
+  "description": "The versioned `ContractFreeze` that `mizzen agent schema contract` publishes and a release test checks: every public contract one release promises, by surface, with the version a consumer reads it with and its deprecation state. Its identity is `surface:id`. A version change is breaking unless the baseline deprecated the entry with a replacement and the candidate reached its removal version; a theme minor bump is the one additive change.",
+  "type": "object",
+  "required": ["version", "package", "entries"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "description": "The freeze format. Only 1 exists; Mizzen 0.2.14 reads it."
+    },
+    "package": {
+      "type": "string",
+      "pattern": "^(?:0|[1-9]\\d*)\\.(?:0|[1-9]\\d*)\\.(?:0|[1-9]\\d*)$",
+      "description": "The release whose contracts this is, as a semver string such as `0.2.13`."
+    },
+    "entries": {
+      "type": "array",
+      "description": "Every contract, sorted by surface then id, with one entry per `surface:id`.",
+      "items": { "$ref": "#/$defs/entry" }
+    }
+  },
+  "$defs": {
+    "surface": {
+      "enum": ["api", "schema", "cli", "theme", "agent", "stability"],
+      "description": "The contract a frozen entry belongs to: the API snapshot, the checked-in schema set, the CLI surface, the theme surface, the agent schema, or the public stability contract."
+    },
+    "state": {
+      "enum": ["active", "deprecated"],
+      "description": "Whether the contract is promised as-is, or announced for removal."
+    },
+    "entry": {
+      "type": "object",
+      "description": "One public contract and the version a consumer reads it with.",
+      "required": ["surface", "id", "version", "state"],
+      "additionalProperties": false,
+      "properties": {
+        "surface": { "$ref": "#/$defs/surface" },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The contract's stable name within its surface, such as `snapshot` or `lateen`."
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^\\d+(?:\\.\\d+)?$",
+          "description": "The contract version a consumer reads it with: one number, or a theme's `major.minor`."
+        },
+        "state": { "$ref": "#/$defs/state" },
+        "replacement": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What a deprecated entry becomes, as `surface:id`; required before it may be removed or changed."
+        },
+        "removeIn": {
+          "type": "string",
+          "pattern": "^(?:0|[1-9]\\d*)\\.(?:0|[1-9]\\d*)\\.(?:0|[1-9]\\d*)$",
+          "description": "The first release that may remove or change a deprecated entry."
+        }
+      }
+    }
+  }
+}

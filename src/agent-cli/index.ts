@@ -23,6 +23,7 @@ import {
 import { commandSchema, schemaList, SCHEMA_VERSION, unknownSchema } from "./schema.ts";
 import { cliCommandNames } from "../cli/registry.ts";
 import { cliOptionFlags, cliSchemaDocument } from "../cli/schema.ts";
+import { contractSchemaDocument } from "../contract/freeze.ts";
 
 /** The agent subcommands, for help and errors. */
 export const AGENT_COMMANDS = ["capabilities", "schema", "session", "task"] as const;
@@ -241,6 +242,10 @@ export async function runAgent(args: readonly string[], io: AgentIo): Promise<nu
     if (name === "cli") {
       const document = { version: SCHEMA_VERSION, ok: true, command: "agent.schema", name, summary: entry.summary, ...cliSchemaDocument(version) };
       return emit(io, chosen.format, document, `mizzen: cli: ${cliCommandNames().length} commands, ${cliOptionFlags().length} options.`);
+    }
+    if (name === "contract") {
+      const document = { version: SCHEMA_VERSION, ok: true, command: "agent.schema", name, summary: entry.summary, ...contractSchemaDocument(version) };
+      return emit(io, chosen.format, document, "mizzen: contract: the frozen versions of api, schema, cli, theme, agent, and stability.");
     }
     const document = {
       version: 1,
