@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Mizzen deprecation closure",
+  "description": "The versioned `DeprecationLedger` that closes every deprecated public entry of a release: what replaces it, the first release that may remove it, and the upgrade-guide document that carries its migration. Its identity is `surface:id`, the same key the stability snapshot compares by. A deprecated entry is closed only when the ledger records it, its replacement is published, and the upgrade guide names it.",
+  "type": "object",
+  "required": ["version", "package", "entries"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "description": "The ledger format. Only 1 exists; Mizzen 0.2.14 reads it."
+    },
+    "package": {
+      "type": "string",
+      "pattern": "^(?:0|[1-9]\\d*)\\.(?:0|[1-9]\\d*)\\.(?:0|[1-9]\\d*)$",
+      "description": "The release that closes these paths, as a semver string such as `0.2.14`."
+    },
+    "entries": {
+      "type": "array",
+      "description": "Every deprecated entry, sorted by surface then id, with one entry per `surface:id`.",
+      "items": { "$ref": "#/$defs/entry" }
+    }
+  },
+  "$defs": {
+    "surface": {
+      "enum": ["cli", "schema", "sdk"],
+      "description": "The public surface the deprecated entry belongs to: a CLI command, a checked-in schema, or an SDK export."
+    },
+    "entry": {
+      "type": "object",
+      "description": "One deprecated entry and everything a consumer needs to leave it.",
+      "required": ["surface", "id", "replacement", "removeIn", "migration"],
+      "additionalProperties": false,
+      "properties": {
+        "surface": { "$ref": "#/$defs/surface" },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The deprecated command, schema name, or SDK export."
+        },
+        "replacement": {
+          "type": "string",
+          "pattern": "^(?:cli|schema|sdk):.+$",
+          "description": "What a consumer moves to, as `surface:id`; it must be an entry the stability snapshot publishes."
+        },
+        "removeIn": {
+          "type": "string",
+          "pattern": "^(?:0|[1-9]\\d*)\\.(?:0|[1-9]\\d*)\\.(?:0|[1-9]\\d*)$",
+          "description": "The first release that may remove the entry; it must equal the version the stability snapshot declares."
+        },
+        "migration": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._/-]+\\.md$",
+          "description": "The upgrade-guide document that carries the migration, such as `docs/upgrade-0.2.14.md`."
+        }
+      }
+    }
+  }
+}

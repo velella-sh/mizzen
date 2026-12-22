@@ -1,0 +1,23 @@
+{
+  "version": 2,
+  "package": "next",
+  "extra": true,
+  "entries": [
+    {
+      "surface": "runtime",
+      "id": "",
+      "replacement": "",
+      "removeIn": "soon",
+      "migration": "/tmp/notes.json",
+      "extra": true
+    },
+    {
+      "surface": "sdk",
+      "id": "legacy",
+      "replacement": "sdk:legacy",
+      "removeIn": "0.3.0",
+      "migration": "docs/upgrade-0.3.0.md"
+    },
+    1
+  ]
+}
