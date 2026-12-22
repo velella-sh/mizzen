@@ -86,6 +86,14 @@ test("the published schema accepts both valid ledgers and refuses the invalid on
   assert.equal(validate(read("ledger-0.2.14.json")), true, JSON.stringify(validate.errors));
   assert.equal(validate(read("ledger-valid.json")), true, JSON.stringify(validate.errors));
   assert.equal(validate(read("ledger-invalid.json")), false);
+
+  const valid = parsed("ledger-valid.json");
+  const withMigration = (migration: string): unknown => ({ ...valid, entries: valid.entries.map((entry) => ({ ...entry, migration })) });
+  for (const migration of ["/tmp/x.md", "../x.md", "docs/../x.md"]) {
+    assert.equal(validate(withMigration(migration)), false, `the schema refuses ${migration}`);
+    assert.deepEqual(positions(parseDeprecationLedger(withMigration(migration)).problems), [["/entries/0/migration", "deprecation.migration"]], `the reader refuses ${migration}`);
+  }
+  assert.equal(validate(withMigration("docs/upgrade-0.3.0.md")), true);
 });
 
 test("the invalid fixture gives one positioned problem for every shape version 1 refuses", () => {
@@ -148,6 +156,8 @@ test("a guide that does not name the deprecated entry is refused", () => {
   const report = closeDeprecations(parsed("ledger-valid.json"), snapshot("stability-valid.json"), "# Upgrade\n\nNothing to do.\n");
   assert.equal(report.passed, false);
   assert.deepEqual(positions(report.problems), [["/entries/0/migration", "deprecation.missing-migration"]]);
+  const longer = closeDeprecations(parsed("ledger-valid.json"), snapshot("stability-valid.json"), "`sdk:legacyReadKnowledgeV2` is the new name.\n");
+  assert.deepEqual(positions(longer.problems), [["/entries/0/migration", "deprecation.missing-migration"]], "a longer identity does not name the deprecated one");
 });
 
 test("the snapshot's own replacement and removal promise must agree with the ledger", () => {

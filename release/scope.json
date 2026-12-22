@@ -4155,7 +4155,6 @@
       "id": "deprecation-closure-3",
       "title": "Deprecation Closure verified from the installed package",
       "status": "shipped",
-      "case": "acc-0214-deprecation-closure",
       "test": "test/verified-change/deprecation-closure.test.ts",
       "epic": 2268,
       "issue": 2271,

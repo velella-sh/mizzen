@@ -195,8 +195,8 @@ export function closeDeprecations(ledger: DeprecationLedger, snapshot: Stability
       problems.push(problem(`${path}/replacement`, "deprecation.unknown-replacement", `\`${entry.replacement}\` is not an entry in the ${snapshot.package} stability snapshot; name a replacement a consumer can move to.`));
       open = true;
     }
-    if (!guide.includes(key)) {
-      problems.push(problem(`${path}/migration`, "deprecation.missing-migration", `The upgrade guide does not name \`${key}\`; document the migration at ${entry.migration}.`));
+    if (!guide.includes(`\`${key}\``)) {
+      problems.push(problem(`${path}/migration`, "deprecation.missing-migration", `The upgrade guide does not name \`${key}\` in a code span; document the migration at ${entry.migration}.`));
       open = true;
     }
     closures.push({

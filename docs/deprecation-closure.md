@@ -62,7 +62,7 @@ text of the upgrade guide. For every entry it records:
 - the snapshot entry must name a `replacement`;
 - the snapshot's `removeIn` must equal the ledger's, so a consumer reads one removal version;
 - the ledger's `replacement` must be an identity the snapshot publishes;
-- the upgrade guide must name the deprecated identity, so the migration exists where the ledger says it does.
+- the upgrade guide must name the deprecated identity in a code span, so the migration exists where the ledger says it does.
 
 Then every snapshot entry marked `deprecated` must have a ledger record. A deprecated entry with no record has no
 replacement, no removal release, and no migration a consumer can follow, which is exactly the silent removal the

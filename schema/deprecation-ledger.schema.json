@@ -50,7 +50,7 @@
         },
         "migration": {
           "type": "string",
-          "pattern": "^[A-Za-z0-9._/-]+\\.md$",
+          "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[A-Za-z0-9._/-]+\\.md$",
           "description": "The upgrade-guide document that carries the migration, such as `docs/upgrade-0.2.14.md`."
         }
       }
