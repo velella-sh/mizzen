@@ -132,7 +132,7 @@ function allowed(difference: DeterminismDifference): boolean {
 /** Certifies a set of isolated build records, or refuses them at the value that is wrong. */
 export function createDeterminismCertification(input: DeterminismCertificationInput): DeterminismCertificationResult {
   const problems = [...topProblems(input)];
-  if (!Array.isArray(input.runs)) return { problems: orderedProblems(problems) };
+  if (!isRecord(input) || !Array.isArray(input.runs)) return { problems: orderedProblems(problems) };
 
   if (input.runs.length < 2) {
     problems.push(problem("/runs", "determinism-certification.runs", "Supply at least two runs so there is something to certify."));

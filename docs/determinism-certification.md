@@ -69,8 +69,9 @@ bytes are never called certified.
 
 The operating system, Node version, locale, and time zone may differ: that is the matrix this document certifies over.
 A run whose `environment.os`, `tools.node`, `environment.locale`, `environment.timezone`, `environment.lang`, or
-`environment.sourceDateEpoch` differs is listed in `differences` and in `axes`, and does not change the verdict. Every
-other difference - an input, the config, the producer, or an output - does.
+`environment.sourceDateEpoch` differs is listed in `differences` and does not change the verdict; the first four are
+also the values `axes` summarizes, while `lang` and `sourceDateEpoch` appear only in `differences`. Every other
+difference - an input, the config, the producer, or an output - does.
 
 ## Output shape
 

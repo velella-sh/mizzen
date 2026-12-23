@@ -109,10 +109,13 @@ test("every refusal is positioned at the value that is wrong", () => {
   for (const problem of result.problems) assert.ok(problem.message.length > 0);
 });
 
-test("an unknown field, a mismatched output digest, and a lone run are refused", () => {
+test("an unknown field, a null input, a mismatched output digest, and a lone run are refused", () => {
   const runs = runsOf("input-valid.json");
   const unknown = createDeterminismCertification({ version: 1, runs, extra: true } as unknown as DeterminismCertificationInput);
   assert.deepEqual(unknown.problems.map((problem) => [problem.path, problem.code]), [["/extra", "determinism-certification.unknown-key"]]);
+
+  const nullInput = createDeterminismCertification(null as unknown as DeterminismCertificationInput);
+  assert.deepEqual(nullInput.problems.map((problem) => [problem.path, problem.code]), [["", "determinism-certification.version"]]);
 
   const [first, ...rest] = runs;
   const tampered = { ...first!, outputs: { ...first!.outputs, hash: "0".repeat(64) } };

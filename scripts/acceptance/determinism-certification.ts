@@ -54,11 +54,18 @@ export function acceptDeterminismCertification({ mizzen, dir }: CaseContext): st
   assert.equal(first.status, 0, first.stderr || first.stdout);
   assert.equal(first.stdout, second.stdout, "the certification is deterministic");
   const report = JSON.parse(first.stdout) as Document;
+  const expected = fixture("expected.json") as Document;
   assert.equal(report.format, "mizzen-determinism-certification");
-  assert.equal(report.verdict, "certified");
-  assert.deepEqual(report.axes.os, ["darwin-arm64", "linux-x64", "win32-x64"]);
-  assert.deepEqual(report.axes.node, ["22.21.0", "24.5.0"]);
-  assert.equal((report.differences as Document[]).length, 7);
+  assert.equal(report.verdict, expected.valid.verdict);
+  assert.deepEqual(report.axes.os, expected.valid.axes.os);
+  assert.deepEqual(report.axes.node, expected.valid.axes.node);
+  assert.equal((report.differences as Document[]).length, expected.valid.differences);
+
+  // The same report name in two folders stays two runs: the id is the path, not the file name.
+  const mirror = writeReports(join(dir, "mirror"), "input-valid.json");
+  const paired = mizzen(["reproduce", "--certify", valid[0]!, mirror[0]!, "--format", "json"], dir);
+  assert.equal(paired.status, 0, paired.stderr || paired.stdout);
+  assert.equal((JSON.parse(paired.stdout) as Document).runs.length, 2);
 
   const diverged = writeReports(join(dir, "diverged"), "input-diverged.json");
   const divergent = mizzen(["reproduce", "--certify", ...diverged, "--format", "json"], dir);
@@ -66,11 +73,10 @@ export function acceptDeterminismCertification({ mizzen, dir }: CaseContext): st
   assert.equal(divergent.status, 1, divergent.stderr || divergent.stdout);
   assert.equal(divergent.stdout, divergentAgain.stdout, "the divergence is deterministic");
   const refused = JSON.parse(divergent.stdout) as Document;
-  assert.equal(refused.verdict, "diverged");
-  assert.deepEqual(
-    { run: refused.first.run, category: refused.first.category, path: refused.first.path },
-    { run: "win32-node22-utc", category: "outputs", path: "assets/site.css" },
-  );
+  assert.equal(refused.verdict, expected.diverged.verdict);
+  assert.equal(refused.first.category, expected.diverged.first.category);
+  assert.equal(refused.first.path, expected.diverged.first.path);
+  assert.match(refused.first.run, new RegExp(`${expected.diverged.first.run}$`), "the run id names the diverged report");
 
   // A record that is a valid build report but does not describe itself: its whole-output digest is not its file map.
   const tampered = join(dir, "tampered.json");

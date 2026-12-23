@@ -1,5 +1,5 @@
 /** `mizzen reproduce` and `mizzen compare`: preflight a recorded build, rebuild it, and attribute the differences. */
-import { basename, extname, join } from "node:path";
+import { basename, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { cacheProofCommand } from "./cache-proof.ts";
 import { build } from "../pipeline/build.ts";
 import { rollbackRecovery, RecoveryReceiptError } from "../recovery/rollback.ts";
@@ -108,8 +108,18 @@ async function recoverOnly(options: ReproduceOptions): Promise<ReproduceResult> 
 }
 
 /**
+ * The run id of one report: its path relative to the working directory without the `.json` extension, so two
+ * environments' `.mizzen/build-report.json` copies stay distinct. A path outside the directory falls back to its base
+ * name, which the certification refuses if it repeats.
+ */
+function runIdOf(file: string): string {
+  const path = relative(process.cwd(), resolve(file)).split(sep).join("/").replace(/\.json$/i, "");
+  return path === "" || path.startsWith("../") || isAbsolute(path) ? basename(file, extname(file)) : path;
+}
+
+/**
  * Certifies recorded build reports from several environments. Each file is read as the report version 1 writes,
- * converted to the public build record under its file name, and certified together: the operating system, Node
+ * converted to the public build record under its run id, and certified together: the operating system, Node
  * version, locale, and time zone may differ, while the locked inputs, config, producer, and output digests must
  * agree. Exit `0` is certified, `1` diverged, and `2` is an unreadable or invalid input.
  */
@@ -118,7 +128,7 @@ async function certifyReports(options: ReproduceOptions): Promise<ReproduceResul
   for (const file of options.certify!) {
     const read = await readBuildReport(file);
     if ("error" in read) return { code: 2, output: "", problems: [read.error] };
-    runs.push(reproducibilityBuildOf(read.report, basename(file, extname(file))));
+    runs.push(reproducibilityBuildOf(read.report, runIdOf(file)));
   }
   const result = createDeterminismCertification({ version: 1, runs });
   if (result.certification === undefined) {
