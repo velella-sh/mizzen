@@ -104,7 +104,7 @@ one is named in the report. See [deterministic output certification](determinism
 
 ## Recovery before reproduction
 
-Every `mizzen reproduce` form runs one recovery pass first. An abandoned cache lock or staging folder, a corrupt or
+Every `mizzen reproduce` form that touches the site runs one recovery pass first; `--certify` only reads recorded reports. An abandoned cache lock or staging folder, a corrupt or
 incompatible cache entry, a half-finished build output, and an interrupted migration journal move into
 `.mizzen/recovery/`; a live lock, a fresh staging folder, and every healthy file stay where they are. The pass writes
 `.mizzen/recovery.json`, and when it moved something it also writes `.mizzen/recovery-receipt.json`.

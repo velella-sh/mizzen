@@ -105,9 +105,10 @@ line per run, and the first difference.
 mizzen reproduce --certify linux.json darwin.json windows.json --format json
 ```
 
-Every positional is a build report `mizzen build --diagnose` wrote, from any environment; the run id is the file name
-without `.json`. No site is built and no theme is needed. The command exits `0` when certified, `1` when diverged, and
-`2` when a report cannot be read or the input is invalid.
+Every positional is a build report `mizzen build --diagnose` wrote, from any environment; the run id is the report path
+relative to the working directory without `.json`, or the file name when that path leaves the directory. No site is
+built and no theme is needed. The command exits `0` when certified, `1` when diverged, and `2` when a report cannot be
+read or the input is invalid.
 
 ## Diagnostics
 
