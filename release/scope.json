@@ -4132,6 +4132,33 @@
       "epic": 2264,
       "issue": 2267,
       "release": "0.2.14"
+    },
+    {
+      "id": "deprecation-closure-1",
+      "title": "Deprecation Closure: public contract and fixtures",
+      "status": "shipped",
+      "test": "test/deprecation-closure-spec.test.ts",
+      "epic": 2268,
+      "issue": 2269,
+      "release": "0.2.14"
+    },
+    {
+      "id": "deprecation-closure-2",
+      "title": "Deprecation Closure: every deprecated entry has a replacement, removal release, and migration",
+      "status": "shipped",
+      "test": "test/deprecation-closure-spec.test.ts",
+      "epic": 2268,
+      "issue": 2270,
+      "release": "0.2.14"
+    },
+    {
+      "id": "deprecation-closure-3",
+      "title": "Deprecation Closure verified from the installed package",
+      "status": "shipped",
+      "test": "test/verified-change/deprecation-closure.test.ts",
+      "epic": 2268,
+      "issue": 2271,
+      "release": "0.2.14"
     }
   ]
 }

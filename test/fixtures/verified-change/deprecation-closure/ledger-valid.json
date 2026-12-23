@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "package": "0.3.0",
+  "entries": [
+    {
+      "surface": "sdk",
+      "id": "legacyReadKnowledge",
+      "replacement": "sdk:readKnowledgeSnapshot",
+      "removeIn": "0.3.0",
+      "migration": "docs/upgrade-0.3.0.md"
+    }
+  ]
+}
