@@ -1,4 +1,5 @@
 /** `mizzen reproduce` and `mizzen compare`: preflight a recorded build, rebuild it, and attribute the differences. */
+import { realpathSync } from "node:fs";
 import { basename, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { cacheProofCommand } from "./cache-proof.ts";
 import { build } from "../pipeline/build.ts";
@@ -109,11 +110,21 @@ async function recoverOnly(options: ReproduceOptions): Promise<ReproduceResult> 
 
 /**
  * The run id of one report: its path relative to the working directory without the `.json` extension, so two
- * environments' `.mizzen/build-report.json` copies stay distinct. A path outside the directory falls back to its base
- * name, which the certification refuses if it repeats.
+ * environments' `.mizzen/build-report.json` copies stay distinct. Both paths are resolved first, because a working
+ * directory reached through a symlink (a temporary folder on macOS) would otherwise look unrelated. A path outside the
+ * directory falls back to its base name, which the certification refuses if it repeats.
  */
 function runIdOf(file: string): string {
-  const path = relative(process.cwd(), resolve(file)).split(sep).join("/").replace(/\.json$/i, "");
+  const absolute = resolve(file);
+  let from = process.cwd();
+  let to = absolute;
+  try {
+    from = realpathSync(from);
+    to = realpathSync(absolute);
+  } catch {
+    // An unreadable path keeps its lexical form; a repeated id is refused with its pointer.
+  }
+  const path = relative(from, to).split(sep).join("/").replace(/\.json$/i, "");
   return path === "" || path.startsWith("../") || isAbsolute(path) ? basename(file, extname(file)) : path;
 }
 
