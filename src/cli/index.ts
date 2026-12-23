@@ -75,7 +75,7 @@ import { benchmarkMcp, clientConfig, isClient, parseMcpArgs, serveMcp, type McpO
 import { readCredentialFile } from "../mcp/transport.ts";
 import { pack } from "./pack.ts";
 import { verifyCommand } from "./verify-command.ts";
-import { compareReports, reproduce } from "./reproduce.ts";
+import { compareReports, parseReproduce, reproduce, type ReproduceOpts } from "./reproduce.ts";
 import { BUILD_REPORT_PATH, buildReportOf, writeBuildReport } from "../reproduce/manifest.ts";
 import { DEFAULT_WATCH_OUT, watch as watchSite } from "./watch.ts";
 import { traceEditApply, traceVerification } from "../trace/instrument.ts";
@@ -491,21 +491,6 @@ type DiffOpts = {
   readonly theme?: string;
   /** `--assurance <file>`: write the lossless-upgrade record for the two builds. */
   readonly assurance?: string;
-};
-
-type ReproduceOpts = {
-  readonly command: "reproduce";
-  readonly manifest: string;
-  readonly root: string;
-  readonly out: string;
-  readonly theme?: string;
-  readonly check: boolean;
-  readonly cacheProof: boolean;
-  /** `--recover`: run recovery only, with no report and no build. */
-  readonly recover?: true;
-  /** `--rollback <receipt>`: undo one recovery pass. */
-  readonly rollback?: string;
-  readonly format: "text" | "json";
 };
 
 type CompareOpts = {
@@ -1241,111 +1226,6 @@ function parseDiff(args: readonly string[]): Parsed {
       ...(linkBase === undefined ? {} : { linkBase }),
       ...(theme === undefined ? {} : { theme }),
       ...(assurance === undefined ? {} : { assurance }),
-    },
-  };
-}
-
-/** Parses `reproduce <report> [dir] [--out <dir>] [--theme <dir>] [--check] [--cache-proof] [--recover] [--rollback <receipt>] [--format text|json]`. */
-function parseReproduce(args: readonly string[]): Parsed {
-  let manifest: string | undefined;
-  let root: string | undefined;
-  let out = "dist";
-  let theme: string | undefined;
-  let check = false;
-  let cacheProof = false;
-  let recover = false;
-  let rollback: string | undefined;
-  let format: "text" | "json" = "text";
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i]!;
-    const value = (): string => {
-      const next = args[++i];
-      if (next === undefined || next.startsWith("-")) throw new Error(`${arg} needs a value`);
-      return next;
-    };
-    try {
-      if (arg === "-h" || arg === "--help") return { help: true };
-      if (arg === "--out") out = value();
-      else if (arg === "--theme") theme = value();
-      else if (arg === "--check") check = true;
-      else if (arg === "--cache-proof") cacheProof = true;
-      else if (arg === "--recover") recover = true;
-      else if (arg === "--rollback") rollback = value();
-      else if (arg === "--format") {
-        const raw = value();
-        if (raw !== "text" && raw !== "json") return { error: `--format for reproduce must be text or json, not ${raw}` };
-        format = raw;
-      } else if (arg.startsWith("-")) return { error: `unknown option for reproduce: ${arg}` };
-      else if (manifest === undefined) manifest = arg;
-      else if (root === undefined) root = arg;
-      else return { error: `unexpected argument: ${arg}` };
-    } catch (err) {
-      return { error: err instanceof Error ? err.message : String(err) };
-    }
-  }
-  // `--rollback` and `--recover` name no report: their one positional is the site root, and neither builds anything.
-  if (rollback !== undefined) {
-    if (recover || cacheProof) return { error: "--rollback cannot be combined with --recover or --cache-proof" };
-    if (root !== undefined) return { error: `unexpected argument: ${root}` };
-    return {
-      options: {
-        command: "reproduce",
-        manifest: "",
-        root: manifest ?? ".",
-        out,
-        check: false,
-        cacheProof: false,
-        rollback,
-        format,
-        ...(theme === undefined ? {} : { theme }),
-      },
-    };
-  }
-  if (recover) {
-    if (cacheProof) return { error: "--recover cannot be combined with --cache-proof" };
-    if (root !== undefined) return { error: `unexpected argument: ${root}` };
-    return {
-      options: {
-        command: "reproduce",
-        manifest: "",
-        root: manifest ?? ".",
-        out,
-        check,
-        cacheProof: false,
-        recover: true as const,
-        format,
-        ...(theme === undefined ? {} : { theme }),
-      },
-    };
-  }
-  // A cache proof builds the site itself and proves its output, so it reads no recorded report and its first positional
-  // is the site root; every other reproduction reads a report and then an optional root.
-  if (cacheProof) {
-    if (root !== undefined) return { error: `unexpected argument: ${root}` };
-    return {
-      options: {
-        command: "reproduce",
-        manifest: "",
-        root: manifest ?? ".",
-        out,
-        check,
-        cacheProof,
-        format,
-        ...(theme === undefined ? {} : { theme }),
-      },
-    };
-  }
-  if (manifest === undefined) return { error: "reproduce needs a report: mizzen reproduce <report> [dir]" };
-  return {
-    options: {
-      command: "reproduce",
-      manifest,
-      root: root ?? ".",
-      out,
-      check,
-      cacheProof,
-      format,
-      ...(theme === undefined ? {} : { theme }),
     },
   };
 }
@@ -2904,7 +2784,7 @@ export async function main(args: readonly string[], io: Io = {}): Promise<number
     }
   }
 
-  if (options.command === "reproduce" && (options.rollback !== undefined || options.recover === true)) {
+  if (options.command === "reproduce" && (options.rollback !== undefined || options.recover === true || options.certify !== undefined)) {
     try {
       const result = await reproduce({
         manifest: "",
@@ -2915,6 +2795,7 @@ export async function main(args: readonly string[], io: Io = {}): Promise<number
         format: options.format,
         ...(options.rollback === undefined ? {} : { rollback: options.rollback }),
         ...(options.recover === true ? { recover: true } : {}),
+        ...(options.certify === undefined ? {} : { certify: options.certify }),
       });
       if (result.output !== "") write(result.output);
       for (const problem of result.problems) error(`${NAME}: ${problem}`);

@@ -110,6 +110,7 @@ export function compareReproducibilityBuilds(before: ReproducibilityBuild, after
 
   valueDifference(differences, "environment", "timezone", before.environment.timezone, after.environment.timezone);
   valueDifference(differences, "environment", "locale", before.environment.locale, after.environment.locale);
+  valueDifference(differences, "environment", "os", before.environment.os, after.environment.os);
   valueDifference(differences, "environment", "lang", before.environment.lang, after.environment.lang);
   valueDifference(differences, "environment", "sourceDateEpoch", before.environment.sourceDateEpoch, after.environment.sourceDateEpoch);
 
@@ -161,9 +162,8 @@ function topProblems(input: ReproducibilityComparisonInput): readonly Reproducib
   return problems;
 }
 
-/** Validates one build record and every digest and path it records. */
-function buildProblems(value: unknown, index: number): readonly ReproducibilityProblem[] {
-  const path = `/builds/${index}`;
+/** Validates one build record at `path` and every digest and path it records. */
+export function reproducibilityBuildProblems(value: unknown, path: string): readonly ReproducibilityProblem[] {
   if (!isRecord(value)) return [problem(path, "reproducibility-comparison.build", "Write every build as an object with id, inputs, config, tools, environment, and outputs.")];
   const problems: ReproducibilityProblem[] = [];
   if (typeof value["id"] !== "string" || value["id"].trim() === "") {
@@ -203,7 +203,7 @@ function buildProblems(value: unknown, index: number): readonly ReproducibilityP
     problems.push(problem(`${path}/environment`, "reproducibility-comparison.environment", "Write `environment.timezone` and `environment.locale` as non-empty strings."));
   }
   if (isRecord(environment)) {
-    for (const key of ["lang", "sourceDateEpoch"] as const) {
+    for (const key of ["os", "lang", "sourceDateEpoch"] as const) {
       if (environment[key] !== undefined && typeof environment[key] !== "string") {
         problems.push(problem(`${path}/environment/${key}`, "reproducibility-comparison.environment", `Write \`environment.${key}\` as a string, or leave it out.`));
       }
@@ -253,7 +253,7 @@ export function createReproducibilityComparison(input: ReproducibilityComparison
   if (input.builds.length !== 2) {
     problems.push(problem("/builds", "reproducibility-comparison.builds", "Supply exactly two isolated builds so there is something to compare."));
   }
-  input.builds.forEach((build, index) => problems.push(...buildProblems(build, index)));
+  input.builds.forEach((build, index) => problems.push(...reproducibilityBuildProblems(build, `/builds/${index}`)));
   const ids = (input.builds as readonly unknown[]).filter((build) => isRecord(build) && typeof build["id"] === "string" && build["id"] !== "").map((build) => (build as { id: string }).id);
   if (new Set(ids).size !== ids.length) {
     problems.push(problem("/builds", "reproducibility-comparison.builds", "Give the two builds different ids so the report can name them."));

@@ -4159,6 +4159,34 @@
       "epic": 2268,
       "issue": 2271,
       "release": "0.2.14"
+    },
+    {
+      "id": "determinism-certification-1",
+      "title": "Deterministic Output Certification: public contract and fixtures",
+      "status": "shipped",
+      "test": "test/determinism-certification-spec.test.ts",
+      "epic": 2272,
+      "issue": 2273,
+      "release": "0.2.14"
+    },
+    {
+      "id": "determinism-certification-2",
+      "title": "Deterministic Output Certification: recorded builds compared across operating systems, Node versions, locales, and time zones",
+      "status": "shipped",
+      "test": "test/determinism-certification-spec.test.ts",
+      "epic": 2272,
+      "issue": 2274,
+      "release": "0.2.14"
+    },
+    {
+      "id": "determinism-certification-3",
+      "title": "Deterministic Output Certification verified from the installed package",
+      "status": "shipped",
+      "case": "acc-0214-determinism-certification",
+      "test": "test/verified-change/determinism-certification.test.ts",
+      "epic": 2272,
+      "issue": 2275,
+      "release": "0.2.14"
     }
   ]
 }
