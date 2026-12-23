@@ -31,7 +31,7 @@ import type {
   DeterminismVerdict,
 } from "../contracts/determinism.ts";
 import { canonicalJson, sha256 } from "../data/lock.ts";
-import { buildHashOf, isIdentityPath } from "../outputs/build-hash.ts";
+import { buildHashOf, byCodePoint, isIdentityPath } from "../outputs/build-hash.ts";
 import { compareReproducibilityBuilds, reproducibilityBuildProblems } from "./comparison.ts";
 
 /** The only input version this release reads. */
@@ -48,11 +48,6 @@ const CATEGORIES: readonly ReproducibilityCategory[] = ["inputs", "config", "too
 
 /** A digest is 64 lowercase hexadecimal characters. */
 const DIGEST = /^[0-9a-f]{64}$/;
-
-/** Sorts by code point, never by locale. */
-function byCodePoint(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
-}
 
 /** An object with string keys. */
 function isRecord(value: unknown): value is Record<string, unknown> {

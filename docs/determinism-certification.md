@@ -129,7 +129,7 @@ what to write instead.
 | `reproducibility-comparison.digest` | A value that must be a SHA-256 is not 64 lowercase hexadecimal characters. |
 | `reproducibility-comparison.path` | An input or output path is absolute, uses backslashes, or escapes with `..`. |
 | `reproducibility-comparison.config` | `referenceDate` is not a single `YYYY-MM-DD` day. |
-| `reproducibility-comparison.environment` | An environment field is empty or not a string. |
+| `reproducibility-comparison.environment` | `timezone` or `locale` is empty or not a string, or another environment field is not a string. |
 
 The builder reports every problem it finds before deciding; any problem stops report building, because a report over a
 guessed record would not be the one a consumer reads. Problems are sorted by path, then code, then message.
