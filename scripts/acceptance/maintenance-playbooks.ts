@@ -38,7 +38,8 @@ function mizzenCommands(): string[] {
 /** One full pass: the contract, the links, and each named command in the installed binary. */
 function once(ctx: CaseContext): { readonly pages: number; readonly commands: readonly string[]; readonly help: readonly string[] } {
   const checked = checkPlaybooks({ root: RECIPES, commands: cliCommandNames(), scripts: scriptNames(), repoRoot: PACKAGE });
-  assert.deepEqual(checked.problems, [], "every playbook passes the contract");
+  const problems = checked.problems.map((found) => `${found.code} ${found.path}:${found.line}:${found.column} ${found.message}`).join("\n");
+  assert.deepEqual(checked.problems, [], problems);
   const contributing = readFileSync(join(PACKAGE, "CONTRIBUTING.md"), "utf8");
   for (const scope of PLAYBOOK_SCOPES) assert.ok(contributing.includes(`docs/recipes/playbooks/${scope}.md`), `CONTRIBUTING links ${scope}.md`);
   const commands = mizzenCommands();

@@ -27,7 +27,8 @@ test("the five playbooks pass the contract with the repository's own commands", 
 test("every playbook has a command a reader copies in its Steps section", () => {
   for (const scope of PLAYBOOK_SCOPES) {
     const text = readFileSync(join(RECIPES, `${scope}.md`), "utf8");
-    assert.match(text, /## Steps[\s\S]*?```sh\n[\s\S]*?\n```/, `${scope}.md names a command`);
+    const steps = text.slice(text.indexOf("## Steps"), text.indexOf("## Diagnostics"));
+    assert.match(steps, /```sh\n[\s\S]*?\n```/, `${scope}.md names a command`);
   }
 });
 

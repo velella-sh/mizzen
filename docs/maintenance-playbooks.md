@@ -94,9 +94,9 @@ the front matter stops the page: the body is not judged until the document is va
 `test/fixtures/maintenance-playbooks/` holds the representative cases:
 
 - `valid/development.md` — a complete version 1 page.
-- `invalid/` — one page for every refusal: an unknown key, a wrong version, an unknown scope, a wrong type, a missing
-  field, no front matter, malformed YAML, a wrong H1, repeated and missing sections, and commands this repository cannot
-  run.
+- `invalid/` — one page for every page-level refusal: an unknown key, a wrong version, an unknown scope, a wrong type,
+  a missing field, no front matter, malformed YAML, a wrong H1, repeated and missing sections, and commands this
+  repository cannot run.
 - `expected.json` — the exact code, line, and column of each problem.
 
 `test/maintenance-playbooks-spec.test.ts` checks the fixtures against this note, the reader, and the published schema.

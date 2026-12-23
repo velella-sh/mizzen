@@ -6,8 +6,9 @@
  * published schema agrees with the reader.
  */
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -15,7 +16,7 @@ import type { Ajv2020 as Ajv2020Class, ValidateFunction } from "ajv/dist/2020.js
 import { MAINTENANCE_PLAYBOOKS_VERSION } from "../src/contracts/version.ts";
 import type { PlaybookProblem } from "../src/contracts/playbooks.ts";
 import { PLAYBOOK_SCOPES, parsePlaybookFrontMatter } from "../src/playbooks/frontmatter.ts";
-import { checkPlaybook, type PlaybookCheckInput } from "../src/playbooks/check.ts";
+import { checkPlaybook, checkPlaybooks, type PlaybookCheckInput } from "../src/playbooks/check.ts";
 
 const DIR = fileURLToPath(new URL("./fixtures/maintenance-playbooks/", import.meta.url));
 
@@ -87,4 +88,25 @@ test("the published schema refuses a scope and a key version 1 does not name", (
 test("two checks of the same page report the same problems", () => {
   const text = fixture("command.md");
   assert.deepEqual(checkPlaybook("command.md", text, INPUT), checkPlaybook("command.md", text, INPUT));
+});
+
+test("a scope with no page and a scope with two pages are both reported", () => {
+  const single = checkPlaybooks({ ...INPUT, root: join(DIR, "valid") });
+  const missing = single.problems.filter((problem) => problem.code === "playbook.missing-scope");
+  assert.equal(missing.length, PLAYBOOK_SCOPES.length - 1, "one page covers one scope");
+  for (const scope of ["regression", "performance", "incident", "release"]) {
+    assert.ok(missing.some((problem) => problem.message.includes(scope)), `the ${scope} scope is reported`);
+  }
+
+  const root = mkdtempSync(join(tmpdir(), "mizzen-playbooks-"));
+  try {
+    cpSync(join(DIR, "valid", "development.md"), join(root, "a.md"));
+    cpSync(join(DIR, "valid", "development.md"), join(root, "b.md"));
+    const duplicated = checkPlaybooks({ ...INPUT, root });
+    const duplicates = duplicated.problems.filter((problem) => problem.code === "playbook.duplicate-scope");
+    assert.equal(duplicates.length, 1);
+    assert.equal(duplicates[0]?.path, "b.md", "the second page is reported");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

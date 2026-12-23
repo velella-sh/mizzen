@@ -38,7 +38,8 @@ node bin/mizzen.ts check site
 ```
 
 `npm test` writes each tier's outcome and time to `.mizzen/test-suites.json`. `npm run gates` checks module boundaries,
-file complexity, line coverage, and runtime dependencies against `maintenance/budget.json`.
+file complexity, and runtime dependencies against `maintenance/budget.json`; `npm run test:coverage` adds the
+line-coverage gate.
 
 ## Diagnostics
 

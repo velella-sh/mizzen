@@ -25,7 +25,7 @@ mizzen stale <site>
 `--rollback` reverses exactly that receipt.
 
 ```sh
-mizzen reproduce <report> --recover
+mizzen reproduce <dir> --recover
 mizzen reproduce --rollback <receipt>
 ```
 

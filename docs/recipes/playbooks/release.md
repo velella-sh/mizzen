@@ -35,7 +35,7 @@ npm run build
 node scripts/acceptance.ts --mizzen bin/mizzen.ts
 ```
 
-4. Tag it and let the release workflow publish the exact tested tarball.
+4. Tag it, or create the GitHub Release for the tag, and let the release workflow publish the exact tested tarball.
 
 ```sh
 git tag v<version>
