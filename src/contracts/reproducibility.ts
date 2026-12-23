@@ -40,6 +40,8 @@ export interface ReproducibilityTools {
 export interface ReproducibilityEnvironment {
   readonly timezone: string;
   readonly locale: string;
+  /** The operating system and architecture, such as `linux-x64`, when the build recorded one. */
+  readonly os?: string;
   readonly lang?: string;
   readonly sourceDateEpoch?: string;
 }

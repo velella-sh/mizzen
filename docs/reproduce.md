@@ -25,7 +25,7 @@ The report has one format version (`1`) and five comparable categories:
 | `inputs` | SHA-256 of `mizzen.lock.json`, `urls.lock.json`, and `blocks.lock.json`; every local collection source; every discovered page, asset, data file, and template. Paths are relative. |
 | `config` | One hash of the resolved config, the effective reference date (`asOf`), and output switches. Defaults record only their paths and keys; collection, quality, and redirect rule values are represented by SHA-256 fingerprints. Config values and secrets are never written. |
 | `tools` | The actual Mizzen version, Node.js version, and theme package name and version. |
-| `environment` | The resolved time zone and locale, plus `LANG` and `SOURCE_DATE_EPOCH` when set. |
+| `environment` | The resolved time zone, locale, operating system and architecture, plus `LANG` and `SOURCE_DATE_EPOCH` when set. |
 | `outputs` | The build hash and every publishable file with its relative path and SHA-256, by the same rule `mizzen verify` uses. |
 
 Moving the checkout alone changes no value: every path is relative and the theme is named by its package metadata,
@@ -87,6 +87,20 @@ mizzen reproduce laptop.json . --out dist
 
 The command disables the build cache, writes a fresh `.mizzen/build-report.json`, and exits `1` when the output hash
 differs. It exits `0` when the publishable files are identical.
+
+## Certify a build matrix
+
+One recorded report proves one environment. To certify that the same commit gives the same bytes across operating
+systems, Node versions, locales, and time zones, collect one report per machine and certify them together:
+
+```bash
+mizzen reproduce --certify linux.json darwin.json windows.json
+```
+
+Each report is verified on its own first: its whole-output digest must be the hash of the file digests it publishes.
+The runs are then compared, and the command exits `0` when every locked input, config, producer, and output digest
+agrees, `1` when a byte differs, and `2` when a report is unreadable or invalid. The environment axes may differ; each
+one is named in the report. See [deterministic output certification](determinism-certification.md).
 
 ## Recovery before reproduction
 

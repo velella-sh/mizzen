@@ -1,10 +1,13 @@
 /** `mizzen reproduce` and `mizzen compare`: preflight a recorded build, rebuild it, and attribute the differences. */
-import { join } from "node:path";
+import { basename, extname, join } from "node:path";
 import { cacheProofCommand } from "./cache-proof.ts";
 import { build } from "../pipeline/build.ts";
 import { rollbackRecovery, RecoveryReceiptError } from "../recovery/rollback.ts";
 import { recoveryPasses, recoveryText } from "../recovery/report.ts";
 import { runRecovery } from "../recovery/run.ts";
+import { createDeterminismCertification, determinismCertificationJson, determinismCertificationText } from "../reproduce/certification.ts";
+import { reproducibilityBuildOf } from "../reproduce/comparison.ts";
+import type { ReproducibilityBuild } from "../contracts/reproducibility.ts";
 import {
   BUILD_REPORT_PATH,
   buildReportOf,
@@ -18,6 +21,31 @@ import {
   type BuildComparison,
   type Preflight,
 } from "../reproduce/manifest.ts";
+
+/** What `mizzen reproduce` parsed from its arguments. */
+export type ReproduceOpts = {
+  readonly command: "reproduce";
+  readonly manifest: string;
+  readonly root: string;
+  readonly out: string;
+  readonly theme?: string;
+  readonly check: boolean;
+  readonly cacheProof: boolean;
+  /** `--recover`: run recovery only, with no report and no build. */
+  readonly recover?: true;
+  /** `--rollback <receipt>`: undo one recovery pass. */
+  readonly rollback?: string;
+  /** `--certify`: the recorded reports to certify instead of rebuilding, in argument order. */
+  readonly certify?: readonly string[];
+  readonly format: "text" | "json";
+};
+
+/** The parser's answer: help, one usage error, or the options. */
+export type ReproduceParsed =
+  | { readonly help: true }
+  | { readonly error: string }
+  | { readonly options: ReproduceOpts };
+
 
 export interface ReproduceOptions {
   /** The report to reproduce; empty for `--cache-proof`, `--recover`, and `--rollback`. */
@@ -35,6 +63,8 @@ export interface ReproduceOptions {
   readonly recover?: boolean;
   /** Undo one recovery pass from this rollback receipt. */
   readonly rollback?: string;
+  /** Certify these recorded reports across environments instead of rebuilding. */
+  readonly certify?: readonly string[];
   readonly format: "text" | "json";
   readonly asOf?: string;
   readonly base?: string;
@@ -78,6 +108,31 @@ async function recoverOnly(options: ReproduceOptions): Promise<ReproduceResult> 
 }
 
 /**
+ * Certifies recorded build reports from several environments. Each file is read as the report version 1 writes,
+ * converted to the public build record under its file name, and certified together: the operating system, Node
+ * version, locale, and time zone may differ, while the locked inputs, config, producer, and output digests must
+ * agree. Exit `0` is certified, `1` diverged, and `2` is an unreadable or invalid input.
+ */
+async function certifyReports(options: ReproduceOptions): Promise<ReproduceResult> {
+  const runs: ReproducibilityBuild[] = [];
+  for (const file of options.certify!) {
+    const read = await readBuildReport(file);
+    if ("error" in read) return { code: 2, output: "", problems: [read.error] };
+    runs.push(reproducibilityBuildOf(read.report, basename(file, extname(file))));
+  }
+  const result = createDeterminismCertification({ version: 1, runs });
+  if (result.certification === undefined) {
+    return { code: 2, output: "", problems: result.problems.map((entry) => `${entry.path === "" ? "(input)" : entry.path}: ${entry.code}: ${entry.message}`) };
+  }
+  const certification = result.certification;
+  return {
+    code: certification.verdict === "certified" ? 0 : 1,
+    output: options.format === "json" ? determinismCertificationJson(certification) : determinismCertificationText(certification),
+    problems: [],
+  };
+}
+
+/**
  * Reads `options.manifest`, names every missing input or incompatible version, then builds without the cache and
  * compares the fresh report with the recorded one. A fatal preflight problem stops before the build.
  *
@@ -90,6 +145,7 @@ async function recoverOnly(options: ReproduceOptions): Promise<ReproduceResult> 
  * when it moved something, `.mizzen/recovery-receipt.json`; `--rollback` reads that receipt.
  */
 export async function reproduce(options: ReproduceOptions): Promise<ReproduceResult> {
+  if (options.certify !== undefined) return certifyReports(options);
   if (options.rollback !== undefined) return rollback(options);
   if (options.recover === true) return recoverOnly(options);
 
@@ -185,4 +241,74 @@ export async function compareReports(options: CompareOptions): Promise<Reproduce
     output: options.format === "json" ? comparisonJson(comparison) : comparisonText(comparison),
     problems: [],
   };
+}
+
+/**
+ * Parses `reproduce <report> [dir] [--out <dir>] [--theme <dir>] [--check] [--cache-proof] [--recover]
+ * [--rollback <receipt>] [--certify <report>...] [--format text|json]`. With `--certify`, every positional is a
+ * recorded report and no site is built.
+ */
+export function parseReproduce(args: readonly string[]): ReproduceParsed {
+  const positionals: string[] = [];
+  let out = "dist";
+  let theme: string | undefined;
+  let check = false;
+  let cacheProof = false;
+  let recover = false;
+  let rollback: string | undefined;
+  let certify = false;
+  let format: "text" | "json" = "text";
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i]!;
+    const value = (): string => {
+      const next = args[++i];
+      if (next === undefined || next.startsWith("-")) throw new Error(`${arg} needs a value`);
+      return next;
+    };
+    try {
+      if (arg === "-h" || arg === "--help") return { help: true };
+      if (arg === "--out") out = value();
+      else if (arg === "--theme") theme = value();
+      else if (arg === "--check") check = true;
+      else if (arg === "--cache-proof") cacheProof = true;
+      else if (arg === "--recover") recover = true;
+      else if (arg === "--rollback") rollback = value();
+      else if (arg === "--certify") certify = true;
+      else if (arg === "--format") {
+        const raw = value();
+        if (raw !== "text" && raw !== "json") return { error: `--format for reproduce must be text or json, not ${raw}` };
+        format = raw;
+      } else if (arg.startsWith("-")) return { error: `unknown option for reproduce: ${arg}` };
+      else positionals.push(arg);
+    } catch (err) {
+      return { error: err instanceof Error ? err.message : String(err) };
+    }
+  }
+  const [manifest, root, ...extra] = positionals;
+  const common = { command: "reproduce" as const, out, check, cacheProof, format, ...(theme === undefined ? {} : { theme }) };
+  if (certify) {
+    if (rollback !== undefined || recover || cacheProof) return { error: "--certify cannot be combined with --rollback, --recover, or --cache-proof" };
+    if (positionals.length < 2) return { error: "--certify needs at least two reports: mizzen reproduce --certify <report> <report>" };
+    return { options: { ...common, manifest: "", root: ".", certify: positionals } };
+  }
+  if (extra.length > 0) return { error: `unexpected argument: ${extra[0]}` };
+  // `--rollback` and `--recover` name no report: their one positional is the site root, and neither builds anything.
+  if (rollback !== undefined) {
+    if (recover || cacheProof) return { error: "--rollback cannot be combined with --recover or --cache-proof" };
+    if (root !== undefined) return { error: `unexpected argument: ${root}` };
+    return { options: { ...common, manifest: "", root: manifest ?? ".", check: false, cacheProof: false, rollback } };
+  }
+  if (recover) {
+    if (cacheProof) return { error: "--recover cannot be combined with --cache-proof" };
+    if (root !== undefined) return { error: `unexpected argument: ${root}` };
+    return { options: { ...common, manifest: "", root: manifest ?? ".", recover: true as const } };
+  }
+  // A cache proof builds the site itself and proves its output, so it reads no recorded report and its first positional
+  // is the site root; every other reproduction reads a report and then an optional root.
+  if (cacheProof) {
+    if (root !== undefined) return { error: `unexpected argument: ${root}` };
+    return { options: { ...common, manifest: "", root: manifest ?? "." } };
+  }
+  if (manifest === undefined) return { error: "reproduce needs a report: mizzen reproduce <report> [dir]" };
+  return { options: { ...common, manifest, root: root ?? "." } };
 }

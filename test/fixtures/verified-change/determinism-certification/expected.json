@@ -1,0 +1,33 @@
+{
+  "valid": {
+    "verdict": "certified",
+    "runs": ["darwin-node24-tehran", "linux-node24-utc", "win32-node22-utc"],
+    "axes": {
+      "os": ["darwin-arm64", "linux-x64", "win32-x64"],
+      "node": ["22.21.0", "24.5.0"],
+      "locale": ["C.UTF-8", "en-US"],
+      "timezone": ["Asia/Tehran", "UTC"]
+    },
+    "differences": 7,
+    "reason": "All 3 runs recorded the same locked inputs, configuration, and output digests; 7 environment or Node differences do not change the bytes."
+  },
+  "diverged": {
+    "verdict": "diverged",
+    "first": { "run": "win32-node22-utc", "category": "outputs", "path": "assets/site.css" },
+    "differences": 9,
+    "reason": "The runs diverge, and the first difference that bears on the verdict is outputs at assets/site.css (run win32-node22-utc)."
+  },
+  "invalid": [
+    ["", "determinism-certification.version"],
+    ["/extra", "determinism-certification.unknown-key"],
+    ["/runs/0/environment", "reproducibility-comparison.environment"],
+    ["/runs/0/surprise", "determinism-certification.unknown-key"],
+    ["/runs/1/config/referenceDate", "reproducibility-comparison.config"],
+    ["/runs/1/id", "determinism-certification.duplicate-run"],
+    ["/runs/1/inputs/content/../outside.md", "reproducibility-comparison.path"],
+    ["/runs/1/inputs/content/index.md", "reproducibility-comparison.digest"],
+    ["/runs/1/outputs/hash", "determinism-certification.outputs"],
+    ["/runs/2/environment/os", "reproducibility-comparison.environment"],
+    ["/runs/2/id", "reproducibility-comparison.build"]
+  ]
+}
