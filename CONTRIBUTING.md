@@ -45,6 +45,20 @@ three repetitions and the existing budgets; build outputs are not cached between
 updates an issue through the **benchmark alert** workflow; keep GitHub Issues enabled and subscribe to that issue.
 Only npm downloads are cached; installations still use `npm ci`.
 
+## Playbooks
+
+The operations playbooks under [`docs/recipes/playbooks/`](docs/recipes/playbooks/) are the procedures for work that is not a feature change:
+
+| Scope | Playbook |
+| --- | --- |
+| Development | [Develop the engine](docs/recipes/playbooks/development.md) |
+| Regression | [Fix a regression](docs/recipes/playbooks/regression.md) |
+| Performance | [Measure and protect performance](docs/recipes/playbooks/performance.md) |
+| Incident | [Handle an incident](docs/recipes/playbooks/incident.md) |
+| Release | [Cut a release](docs/recipes/playbooks/release.md) |
+
+Each page is a version 1 document: its front matter names `version`, `scope`, and `title`, and the body has one H1 equal to the title followed by `When to use`, `Steps`, `Diagnostics`, and `Recovery`. A key the version does not name is refused at its line and column. `node scripts/playbooks.ts` checks every page, every command, and that each scope has exactly one page; [the contract](docs/maintenance-playbooks.md) defines what it reports.
+
 ## Ground rules
 
 - Use only erasable TypeScript syntax (no `enum`, `namespace`, or parameter properties) and import local files with their `.ts` extension.

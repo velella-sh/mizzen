@@ -4159,6 +4159,34 @@
       "epic": 2268,
       "issue": 2271,
       "release": "0.2.14"
+    },
+    {
+      "id": "maintenance-playbooks-1",
+      "title": "Operations and Maintenance Playbooks: public contract and fixtures",
+      "status": "shipped",
+      "test": "test/maintenance-playbooks-spec.test.ts",
+      "epic": 2276,
+      "issue": 2277,
+      "release": "0.2.14"
+    },
+    {
+      "id": "maintenance-playbooks-2",
+      "title": "Operations and Maintenance Playbooks: five executable procedures",
+      "status": "shipped",
+      "test": "test/maintenance-playbooks.test.ts",
+      "epic": 2276,
+      "issue": 2278,
+      "release": "0.2.14"
+    },
+    {
+      "id": "maintenance-playbooks-3",
+      "title": "Operations and Maintenance Playbooks verified from the installed package",
+      "status": "shipped",
+      "case": "acc-0214-maintenance-playbooks",
+      "test": "test/verified-change/maintenance-playbooks.test.ts",
+      "epic": 2276,
+      "issue": 2279,
+      "release": "0.2.14"
     }
   ]
 }
