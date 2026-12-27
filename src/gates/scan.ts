@@ -61,8 +61,147 @@ function blankAll(text: string): string {
  */
 export function commentMask(text: string, path = ""): string {
   const out: string[] = [];
-  maskCode(text, 0, text.length, path.endsWith(".tsx"), out, false);
+  const context = contextOf(text);
+  maskCode(text, 0, text.length, path.endsWith(".tsx"), out, false, context);
   return out.join("");
+}
+
+/**
+ * A same-length copy of `text` with comments, strings, template literals, and regex literals blanked and code kept, so
+ * backward token checks see only real code characters. Forward state tracks the previous token for regex detection.
+ */
+function contextOf(text: string): string {
+  const out: string[] = [];
+  let i = 0;
+  let last = "";
+  let prev = "";
+  let word = "";
+  const controlStack: boolean[] = [];
+  let lastParenControl = false;
+  const pushBlank = (from: number, to: number): void => {
+    for (let at = from; at < to; at++) out.push(text[at] === "\n" ? "\n" : " ");
+  };
+  const markValue = (): void => {
+    prev = last;
+    last = "x";
+    word = "";
+    lastParenControl = false;
+  };
+  const emitCode = (ch: string): void => {
+    out.push(ch);
+    if (/\s/u.test(ch)) return;
+    if (ch === "(") {
+      controlStack.push(["if", "while", "for", "with"].includes(word));
+      lastParenControl = false;
+    } else if (ch === ")") {
+      lastParenControl = controlStack.pop() ?? false;
+    } else {
+      lastParenControl = false;
+    }
+    if (/[A-Za-z0-9_$]/u.test(ch)) {
+      word = last !== "" && /[A-Za-z0-9_$]/u.test(last) ? word + ch : ch;
+    } else {
+      word = "";
+    }
+    prev = last;
+    last = ch;
+  };
+  while (i < text.length) {
+    const ch = text[i]!;
+    if (ch === "/" && text[i + 1] === "/") {
+      while (i < text.length && text[i] !== "\n") {
+        out.push(" ");
+        i++;
+      }
+      continue;
+    }
+    if (ch === "/" && text[i + 1] === "*") {
+      const start = i;
+      i += 2;
+      while (i < text.length && !(text[i] === "*" && text[i + 1] === "/")) i++;
+      if (i < text.length) i += 2;
+      pushBlank(start, i);
+      continue;
+    }
+    if (ch === "/" && regexStartsFromState(last, prev, word, lastParenControl)) {
+      const end = endOfRegex(text, i);
+      if (end !== undefined) {
+        pushBlank(i, end);
+        i = end;
+        markValue();
+        continue;
+      }
+    }
+    if (ch === '"' || ch === "'") {
+      let j = i + 1;
+      let closed = false;
+      while (j < text.length) {
+        const c = text[j]!;
+        if (c === "\\") {
+          j += 2;
+          continue;
+        }
+        if (c === ch) {
+          closed = true;
+          j++;
+          break;
+        }
+        if (c === "\n" || c === "\r") break;
+        j++;
+      }
+      if (closed) {
+        pushBlank(i, j);
+        i = j;
+        markValue();
+        continue;
+      }
+      emitCode(ch);
+      i++;
+      continue;
+    }
+    if (ch === "`") {
+      let j = i + 1;
+      let closed = false;
+      while (j < text.length) {
+        const c = text[j]!;
+        if (c === "\\") {
+          j += 2;
+          continue;
+        }
+        if (c === "`") {
+          closed = true;
+          j++;
+          break;
+        }
+        j++;
+      }
+      if (closed) {
+        pushBlank(i, j);
+        i = j;
+        markValue();
+        continue;
+      }
+      emitCode(ch);
+      i++;
+      continue;
+    }
+    emitCode(ch);
+    i++;
+  }
+  return out.join("");
+}
+
+/** True when `/` can start a regex literal after the previous code token state. */
+function regexStartsFromState(last: string, prev: string, word: string, lastParenControl: boolean): boolean {
+  if (last === "") return true;
+  if (last === ")") return lastParenControl;
+  if ((last === "+" || last === "-") && prev === last) return false;
+  if (last === "!" && prev !== "" && /[A-Za-z0-9_$)\]}'"\x60]/u.test(prev)) return false;
+  if ("=(:,[!&|?{};+-*%<>~^".includes(last)) return true;
+  if (/[A-Za-z0-9_$]/u.test(last)) {
+    return ["return", "typeof", "case", "delete", "void", "throw", "new", "in", "of", "yield", "await", "else", "do"].includes(word);
+  }
+  return false;
 }
 
 /** The number of lines that hold code: a line with only a comment or whitespace does not count. */
@@ -178,7 +317,7 @@ function blankSpan(text: string, from: number, to: number, out: string[]): void 
  * template substitution recurses with `stopAtBrace` so comments inside `${...}` stay visible while strings and template
  * bodies stay blanked.
  */
-function maskCode(text: string, start: number, end: number, tsx: boolean, out: string[], stopAtBrace: boolean): number {
+function maskCode(text: string, start: number, end: number, tsx: boolean, out: string[], stopAtBrace: boolean, context: string): number {
   let i = start;
   let braceDepth = 0;
   let jsxDepth = 0;
@@ -189,7 +328,7 @@ function maskCode(text: string, start: number, end: number, tsx: boolean, out: s
       if (ch === "{") {
         out.push(" ");
         i++;
-        i = maskCode(text, i, end, tsx, out, true);
+        i = maskCode(text, i, end, tsx, out, true, context);
         jsxText = jsxDepth > 0;
         continue;
       }
@@ -200,10 +339,16 @@ function maskCode(text: string, start: number, end: number, tsx: boolean, out: s
       }
       jsxText = false;
     }
-    if (tsx && ch === "<" && (jsxDepth > 0 || looksLikeJsxStart(text, i) || text[i + 1] === "/")) {
-      const tag = jsxTagAt(text, i, end);
-      if (tag !== undefined && !(!tag.closing && !tag.selfClosing && !hasClosingTagAfter(text, tag, end) && isGenericArrowAfter(text, tag, end))) {
-        maskJsxTag(text, i, tag.end, tsx, out);
+    if (tsx && ch === "<" && (jsxDepth > 0 || looksLikeJsxStart(context, i) || text[i + 1] === "/")) {
+      const tag = jsxTagAt(text, i, end, context);
+      const genericArrow =
+        tag !== undefined &&
+        !tag.closing &&
+        !tag.selfClosing &&
+        isGenericArrowAfter(text, tag, end, context) &&
+        (isExtendsTag(text, i, tag.end) || !hasClosingTagAfter(context, tag, end));
+      if (tag !== undefined && !genericArrow) {
+        maskJsxTag(text, i, tag.end, tsx, out, context);
         i = tag.end;
         if (tag.closing) {
           jsxDepth = Math.max(0, jsxDepth - 1);
@@ -237,7 +382,7 @@ function maskCode(text: string, start: number, end: number, tsx: boolean, out: s
       }
       continue;
     }
-    if (ch === "/" && isRegexStart(text, i)) {
+    if (ch === "/" && isRegexStart(context, i)) {
       const regexEnd = endOfRegex(text, i);
       if (regexEnd !== undefined && regexEnd <= end) {
         blankSpan(text, i, regexEnd, out);
@@ -293,7 +438,7 @@ function maskCode(text: string, start: number, end: number, tsx: boolean, out: s
         if (c === "$" && text[i + 1] === "{") {
           out.push("  ");
           i += 2;
-          i = maskCode(text, i, end, tsx, out, true);
+          i = maskCode(text, i, end, tsx, out, true, context);
           continue;
         }
         out.push(c === "\n" ? "\n" : " ");
@@ -341,7 +486,7 @@ function looksLikeJsxStart(text: string, index: number): boolean {
 }
 
 /** Mask a JSX tag, recursing into attribute `{...}` expressions so comments inside them stay visible. */
-function maskJsxTag(text: string, from: number, to: number, tsx: boolean, out: string[]): void {
+function maskJsxTag(text: string, from: number, to: number, tsx: boolean, out: string[], context: string): void {
   let i = from;
   while (i < to) {
     const ch = text[i]!;
@@ -368,7 +513,7 @@ function maskJsxTag(text: string, from: number, to: number, tsx: boolean, out: s
     if (ch === "{") {
       out.push(" ");
       i++;
-      i = maskCode(text, i, to, tsx, out, true);
+      i = maskCode(text, i, to, tsx, out, true, context);
       continue;
     }
     if (ch === '"' || ch === "'" || ch === "`") {
@@ -394,10 +539,14 @@ function maskJsxTag(text: string, from: number, to: number, tsx: boolean, out: s
   }
 }
 
-/** True when a closing tag for this JSX tag's name follows, so an arrow-looking child text is not a generic arrow. */
-function hasClosingTagAfter(text: string, tag: { readonly name: string; readonly end: number }, end: number): boolean {
+/** True when the opening tag spell is `<T extends ...>`, which can only be a TypeScript generic arrow. */
+function isExtendsTag(text: string, start: number, end: number): boolean {
+  return /^<[A-Za-z_$][A-Za-z0-9_$]*\s+extends\b/u.test(text.slice(start, end));
+}
+
+/** True when a closing tag for this JSX tag's name follows in the same statement. */
+function hasClosingTagAfter(code: string, tag: { readonly name: string; readonly end: number }, end: number): boolean {
   if (tag.name === "") return false;
-  const code = blankAll(text);
   let stop = tag.end;
   while (stop < end && code[stop] !== "\n" && code[stop] !== ";") stop++;
   const needle = `</${tag.name}`;
@@ -413,7 +562,7 @@ function hasClosingTagAfter(text: string, tag: { readonly name: string; readonly
 }
 
 /** True when the token after a candidate opening tag is a generic arrow parameter list, so it is not JSX. */
-function isGenericArrowAfter(text: string, tag: { readonly end: number }, end: number): boolean {
+function isGenericArrowAfter(text: string, tag: { readonly end: number }, end: number, context: string): boolean {
   let j = tag.end;
   while (j < end && /\s/u.test(text[j]!)) j += 1;
   if (text[j] !== "(") return false;
@@ -447,7 +596,7 @@ function isGenericArrowAfter(text: string, tag: { readonly end: number }, end: n
       }
       continue;
     }
-    if (c === "/" && isRegexStart(text, j)) {
+    if (c === "/" && isRegexStart(context, j)) {
       const regexEnd = endOfRegex(text, j);
       if (regexEnd !== undefined) {
         j = regexEnd;
@@ -510,7 +659,7 @@ function isGenericArrowAfter(text: string, tag: { readonly end: number }, end: n
 }
 
 /** One JSX tag at `index`: where it ends, its name, and whether it opens, closes, or closes itself. */
-function jsxTagAt(text: string, index: number, end: number): { end: number; name: string; closing: boolean; selfClosing: boolean } | undefined {
+function jsxTagAt(text: string, index: number, end: number, context: string): { end: number; name: string; closing: boolean; selfClosing: boolean } | undefined {
   let j = index + 1;
   if (j >= end) return undefined;
   const closing = text[j] === "/";
@@ -550,7 +699,7 @@ function jsxTagAt(text: string, index: number, end: number): { end: number; name
       j--;
       continue;
     }
-    if (c === "/" && brace > 0 && isRegexStart(text, j)) {
+    if (c === "/" && brace > 0 && isRegexStart(context, j)) {
       const regexEnd = endOfRegex(text, j);
       if (regexEnd !== undefined && regexEnd <= end) {
         j = regexEnd - 1;

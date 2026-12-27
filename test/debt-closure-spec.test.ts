@@ -198,6 +198,9 @@ test("the scanner finds real comments in .ts code and ignores prose, strings, te
     "if (ok) /'/.test(s); // shortcut: after if regex",
     'else /`/.test(s); // shortcut: after else regex',
     "while (ok) /'/.test(s); // shortcut: after while regex",
+    'if (x === "(") /`/.test(s); // shortcut: after string paren regex',
+    "// helper",
+    "/`/.test(s); // shortcut: after comment regex",
   ];
   assert.deepEqual(
     scanShortcutMarkers(lines.join("\n"), "src/example.ts").map((marker) => [marker.line, marker.column]),
@@ -219,6 +222,8 @@ test("the scanner finds real comments in .ts code and ignores prose, strings, te
       [28, lines[27]!.indexOf("shortcut:") + 1],
       [29, lines[28]!.indexOf("shortcut:") + 1],
       [30, lines[29]!.indexOf("shortcut:") + 1],
+      [31, lines[30]!.indexOf("shortcut:") + 1],
+      [33, lines[32]!.indexOf("shortcut:") + 1],
     ],
   );
 });
@@ -257,6 +262,9 @@ test("the scanner reads JSX comments and text in .tsx files", () => {
     'const a = <Component<Props> value="x" />; // shortcut: generic jsx',
     "const f7 = <T extends unknown>(x: T) => x; // shortcut: same name arrow",
     "const viewSameName = <T>hello</T>; // shortcut: same name jsx",
+    "const list = [<T extends unknown>(x: T) => x, <T>hi</T>]; // shortcut: real",
+    "const f = <T extends unknown>(x: T) => x, v = <T>hi</T>; // shortcut: real",
+    "const viewNote = /* note */ <p>see // shortcut: shown</p>; // shortcut: real",
   ];
   assert.deepEqual(
     scanShortcutMarkers(lines.join("\n"), "src/example.tsx").map((marker) => [marker.line, marker.column]),
@@ -285,6 +293,9 @@ test("the scanner reads JSX comments and text in .tsx files", () => {
       [30, lines[29]!.indexOf("shortcut:") + 1],
       [31, lines[30]!.indexOf("shortcut:") + 1],
       [32, lines[31]!.indexOf("shortcut:") + 1],
+      [33, lines[32]!.indexOf("shortcut:") + 1],
+      [34, lines[33]!.indexOf("shortcut:") + 1],
+      [35, lines[34]!.lastIndexOf("shortcut:") + 1],
     ],
   );
 });
