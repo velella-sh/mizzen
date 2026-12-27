@@ -49,6 +49,9 @@ export const STABILITY_CONTRACT_VERSION = 1;
 /** The Deprecation Closure ledger: every deprecated public entry, its replacement, removal release, and documented migration. */
 export const DEPRECATION_CLOSURE_VERSION = 1;
 
+/** The Debt Closure ledger: every shortcut marker in scope, resolved or scheduled with an owner and rationale. */
+export const DEBT_CLOSURE_VERSION = 1;
+
 /** The public change proof card: the shareable JSON document and SVG picture built from an envelope and a receipt. */
 export const CHANGE_PROOF_CARD_VERSION = 1;
 

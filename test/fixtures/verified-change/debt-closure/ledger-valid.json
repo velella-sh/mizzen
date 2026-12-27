@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "package": "0.3.0",
+  "scope": [
+    "src",
+    "test"
+  ],
+  "entries": [
+    {
+      "id": "sample-cache",
+      "path": "src/sample.ts",
+      "line": 2,
+      "column": 4,
+      "status": "scheduled",
+      "owner": "mizzen-maintainers",
+      "rationale": "The cache stays until the real lookup lands."
+    },
+    {
+      "id": "removed-shortcut",
+      "path": "src/removed.ts",
+      "line": 10,
+      "column": 4,
+      "status": "resolved"
+    }
+  ]
+}
