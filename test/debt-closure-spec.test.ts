@@ -1,0 +1,177 @@
+/**
+ * The Debt Closure or Scheduling contract (#2284), checked against the fixtures the implementation and the installed
+ * case read. The 0.2.14 ledger parses to exactly its bytes and closes against the repository's own `shortcut:` markers;
+ * the published schema accepts the valid ledgers and refuses the invalid one; every refusal the reader and the review
+ * can report is exercised with its code and location; and the release scope names the three children.
+ */
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import type { Ajv2020 as Ajv2020Class } from "ajv/dist/2020.js";
+import type { DebtLedger } from "../src/contracts/debt.ts";
+import { collectShortcutMarkers, parseDebtLedger, reviewDebt, scanShortcutMarkers, serializeDebtLedger } from "../src/gates/debt.ts";
+
+const ROOT = fileURLToPath(new URL("../", import.meta.url));
+const DIR = new URL("./fixtures/verified-change/debt-closure/", import.meta.url);
+
+function read(name: string): unknown {
+  return JSON.parse(readFileSync(new URL(name, DIR), "utf8")) as unknown;
+}
+
+function text(name: string): string {
+  return readFileSync(new URL(name, DIR), "utf8");
+}
+
+function parsed(name: string): DebtLedger {
+  const result = parseDebtLedger(read(name));
+  assert.deepEqual(result.problems, []);
+  assert.ok(result.ledger !== undefined);
+  return result.ledger;
+}
+
+/** A pair of [path, code] for parse problems, or [path, line, column, code] for a review problem. */
+function positions(problems: readonly { path: string; code: string; line?: number; column?: number }[]): (string | number)[][] {
+  return problems.map((problem) =>
+    problem.line === undefined ? [problem.path, problem.code] : [problem.path, problem.line, problem.column ?? 0, problem.code],
+  );
+}
+
+test("the 0.2.14 ledger parses to its bytes and closes against the repository markers", () => {
+  const ledger = parsed("ledger-0.2.14.json");
+  assert.equal(ledger.package, "0.2.14");
+  assert.deepEqual(ledger.scope, ["src", "test"]);
+  assert.equal(ledger.entries.length, 22);
+  assert.ok(ledger.entries.every((entry) => entry.status === "scheduled"), "every recorded debt is scheduled");
+  assert.ok(ledger.entries.every((entry) => entry.owner !== undefined && entry.rationale !== undefined), "every scheduled debt has an owner and rationale");
+  assert.equal(serializeDebtLedger(ledger), text("ledger-0.2.14.json"));
+
+  const markers = collectShortcutMarkers(ROOT, ledger.scope);
+  assert.equal(markers.length, ledger.entries.length, "the ledger records every marker in scope");
+  const report = reviewDebt(ledger, markers);
+  assert.equal(report.outcome, "closed");
+  assert.deepEqual(report.problems, []);
+  assert.equal(report.entries.length, ledger.entries.length);
+  assert.ok(report.entries.every((entry) => entry.outcome === "scheduled"));
+  assert.deepEqual(reviewDebt(ledger, markers), report, "the same input gives the same report");
+  assert.deepEqual(parseDebtLedger(JSON.parse(serializeDebtLedger(ledger)) as unknown).ledger, ledger);
+});
+
+test("the published schema accepts both valid ledgers and refuses the invalid one", () => {
+  const Ajv2020 = createRequire(import.meta.url)("ajv/dist/2020.js") as typeof Ajv2020Class;
+  const schema = JSON.parse(readFileSync(new URL("../schema/debt-ledger.schema.json", import.meta.url), "utf8")) as object;
+  const validate = new Ajv2020({ strict: true, allErrors: true }).compile(schema);
+  assert.equal(validate(read("ledger-0.2.14.json")), true, JSON.stringify(validate.errors));
+  assert.equal(validate(read("ledger-valid.json")), true, JSON.stringify(validate.errors));
+  assert.equal(validate(read("ledger-invalid.json")), false);
+
+  const valid = parsed("ledger-valid.json");
+  const scheduled = valid.entries.find((entry) => entry.status === "scheduled")!;
+  for (const field of ["owner", "rationale"] as const) {
+    const missing = { ...valid, entries: valid.entries.map((entry) => (entry.id === scheduled.id ? { ...scheduled, [field]: undefined } : entry)) };
+    assert.equal(validate(missing), false, `the schema refuses a scheduled entry without ${field}`);
+    assert.deepEqual(positions(parseDebtLedger(missing).problems), [[`/entries/1/${field}`, `debt.${field}`]]);
+  }
+  const traversing = { ...scheduled, path: "../src/sample.ts" };
+  assert.equal(validate({ ...valid, entries: [traversing] }), false);
+  assert.deepEqual(positions(parseDebtLedger({ ...valid, entries: [traversing] }).problems), [["/entries/0/path", "debt.path"]]);
+});
+
+test("the invalid fixture gives one positioned problem for every shape and scope refusal", () => {
+  const result = parseDebtLedger(read("ledger-invalid.json"));
+  assert.equal(result.ledger, undefined);
+  assert.deepEqual(positions(result.problems), [
+    ["/entries/0/column", "debt.column"],
+    ["/entries/0/extra", "debt.unknown-key"],
+    ["/entries/0/id", "debt.id"],
+    ["/entries/0/line", "debt.line"],
+    ["/entries/0/owner", "debt.owner"],
+    ["/entries/0/path", "debt.path"],
+    ["/entries/0/rationale", "debt.rationale"],
+    ["/entries/0/status", "debt.status"],
+    ["/entries/1/owner", "debt.owner"],
+    ["/entries/2/rationale", "debt.rationale"],
+    ["/entries/4", "debt.type"],
+    ["/extra", "debt.unknown-key"],
+    ["/package", "debt.package"],
+    ["/scope/1", "debt.scope"],
+    ["/scope/2", "debt.scope"],
+    ["/scope/3", "debt.scope"],
+    ["/version", "debt.version"],
+  ]);
+});
+
+test("duplicates, non-objects, and an entry outside the scope are refused", () => {
+  const valid = parsed("ledger-valid.json");
+  const duplicate = { ...valid, entries: [...valid.entries, valid.entries[0]!] };
+  assert.deepEqual(positions(parseDebtLedger(duplicate).problems), [
+    ["/entries/2", "debt.duplicate-entry"],
+    ["/entries/2/id", "debt.duplicate-id"],
+  ]);
+  assert.deepEqual(positions(parseDebtLedger("x").problems), [["", "debt.type"]]);
+  assert.deepEqual(positions(parseDebtLedger({ ...valid, entries: "x" }).problems), [["/entries", "debt.type"]]);
+  assert.deepEqual(positions(parseDebtLedger({ ...valid, scope: [] }).problems), [["/scope", "debt.scope"]]);
+  const outside = { ...valid, entries: [{ ...valid.entries[0]!, path: "docs/sample.ts" }] };
+  assert.deepEqual(positions(parseDebtLedger(outside).problems), [["/entries/0/path", "debt.scope"]]);
+});
+
+test("a scheduled marker and a resolved marker close when the source agrees", () => {
+  const markers = scanShortcutMarkers(text("sample.ts.txt"), "src/sample.ts");
+  assert.deepEqual(markers.map((marker) => [marker.path, marker.line, marker.column]), [["src/sample.ts", 2, 4]]);
+  const report = reviewDebt(parsed("ledger-valid.json"), markers);
+  assert.equal(report.outcome, "closed");
+  assert.deepEqual(report.problems, []);
+  assert.deepEqual(
+    report.entries.map(({ id, status, outcome }) => ({ id, status, outcome })),
+    [
+      { id: "sample-cache", status: "scheduled", outcome: "scheduled" },
+      { id: "removed-shortcut", status: "resolved", outcome: "resolved" },
+    ].sort((a, b) => (a.id < b.id ? -1 : 1)),
+  );
+});
+
+test("a marker the ledger does not record is a hidden shortcut at its source location", () => {
+  const markers = scanShortcutMarkers(text("sample.ts.txt"), "src/sample.ts");
+  const report = reviewDebt({ ...parsed("ledger-valid.json"), entries: [] }, markers);
+  assert.equal(report.outcome, "open");
+  assert.deepEqual(positions(report.problems), [["src/sample.ts", 2, 4, "debt.hidden-shortcut"]]);
+});
+
+test("a scheduled entry without its marker and a resolved entry that still has one are refused", () => {
+  const ledger = parsed("ledger-valid.json");
+  const missing = reviewDebt(ledger, []);
+  assert.equal(missing.outcome, "open");
+  assert.deepEqual(positions(missing.problems), [["src/sample.ts", 2, 4, "debt.missing-shortcut"]]);
+  assert.equal(missing.entries.find((entry) => entry.id === "sample-cache")?.outcome, "open");
+
+  const markers = scanShortcutMarkers(text("sample.ts.txt"), "src/sample.ts");
+  const resolved = { ...ledger, entries: ledger.entries.map((entry) => (entry.status === "scheduled" ? { ...entry, status: "resolved" as const } : entry)) };
+  const stillThere = reviewDebt(resolved, markers);
+  assert.equal(stillThere.outcome, "open");
+  assert.deepEqual(positions(stillThere.problems), [["src/sample.ts", 2, 4, "debt.resolved-shortcut"]]);
+});
+
+test("the scanner finds comment markers and ignores prose and strings", () => {
+  const source = 'const a = "// shortcut: not a comment";\n  // shortcut: inline comment line\n * shortcut: block comment line\n * a shortcut: in prose\n/* shortcut: opener */\n';
+  assert.deepEqual(
+    scanShortcutMarkers(source, "src/example.ts").map((marker) => [marker.line, marker.column]),
+    [[2, 6], [3, 4], [5, 4]],
+  );
+});
+
+test("the release scope names the three debt-closure children as shipped", () => {
+  const scope = JSON.parse(readFileSync(new URL("../release/scope.json", import.meta.url), "utf8")) as {
+    features: readonly { id: string; status: string; release: string; epic: number; issue?: number; test?: string; case?: string }[];
+  };
+  const features = scope.features.filter((feature) => feature.epic === 2284);
+  assert.deepEqual(
+    features.map((feature) => [feature.id, feature.issue, feature.release, feature.status]),
+    [
+      ["debt-closure-1", 2285, "0.2.14", "shipped"],
+      ["debt-closure-2", 2286, "0.2.14", "shipped"],
+      ["debt-closure-3", 2287, "0.2.14", "shipped"],
+    ],
+  );
+  for (const feature of features) assert.ok(feature.test !== undefined || feature.case !== undefined, `${feature.id} names its test`);
+});

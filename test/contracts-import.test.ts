@@ -73,6 +73,7 @@ test("the packed entry points export version and the contracts, and nothing else
     "DATA_BENCHMARK_RATCHET_VERSION",
     "DATA_BENCHMARK_VERSION",
     "DATA_ITERATOR_VERSION",
+    "DEBT_CLOSURE_VERSION",
     "DECISION_PROVENANCE_VERSION",
     "DEPENDENCY_FOOTPRINT_VERSION",
     "DEPRECATION_CLOSURE_VERSION",

@@ -1,0 +1,42 @@
+{
+  "version": 2,
+  "package": "next",
+  "scope": ["src", "/tmp", "src", "../outside"],
+  "extra": true,
+  "entries": [
+    {
+      "id": "Bad ID",
+      "path": "/tmp/sample.ts",
+      "line": 0,
+      "column": "4",
+      "status": "open",
+      "owner": "",
+      "rationale": 1,
+      "extra": true
+    },
+    {
+      "id": "missing-owner",
+      "path": "src/sample.ts",
+      "line": 1,
+      "column": 1,
+      "status": "scheduled",
+      "rationale": "Scheduled without an owner."
+    },
+    {
+      "id": "missing-rationale",
+      "path": "src/sample.ts",
+      "line": 2,
+      "column": 1,
+      "status": "scheduled",
+      "owner": "mizzen-maintainers"
+    },
+    {
+      "id": "outside-scope",
+      "path": "docs/sample.ts",
+      "line": 1,
+      "column": 1,
+      "status": "resolved"
+    },
+    1
+  ]
+}

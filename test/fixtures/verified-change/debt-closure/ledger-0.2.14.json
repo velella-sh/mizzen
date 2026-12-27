@@ -1,0 +1,208 @@
+{
+  "version": 1,
+  "package": "0.2.14",
+  "scope": [
+    "src",
+    "test"
+  ],
+  "entries": [
+    {
+      "id": "data-lineage-projection",
+      "path": "src/data/public.ts",
+      "line": 160,
+      "column": 4,
+      "status": "scheduled",
+      "owner": "mizzen-maintainers",
+      "rationale": "Lineage reports carry no published payload yet, so only change events and build diffs are projected until one does."
+    },
+    {
+      "id": "data-rule-diff-attribution",
+      "path": "src/data/rule-diff.ts",
+      "line": 206,
+      "column": 6,
+      "status": "scheduled",
+      "owner": "mizzen-maintainers",
+      "rationale": "Only transform events are attributed; dates, derived fields, and validation changes name no step."
+    },
+    {
+      "id": "drift-arrow-return-type",
+      "path": "src/drift/symbols.ts",
+      "line": 901,
+      "column": 4,
+      "status": "scheduled",
+      "owner": "mizzen-maintainers",
+      "rationale": "An unparenthesized function type is read as the arrow return type, so such types stay documented in parentheses until a real type parser lands."
+    },
+    {
+      "id": "drift-type-text-comparison",
+      "path": "src/drift/symbols.ts",
+      "line": 1631,
+      "column": 4,
+      "status": "scheduled",
+      "owner": "mizzen-maintainers",
+      "rationale": "Types are compared as normalized text, so equivalent spellings such as Array<T> and T[] report drift; upgrade to a real type checker when false positives matter."
+    },
+    {
+      "id": "edits-audit-stale-guard",
+      "path": "src/edits/audit.ts",
+      "line": 595,
+      "column": 10,
+      "status": "scheduled",
+      "owner": "mizzen-maintainers",
+      "rationale": "Two breakers may both recover a guard left by a dead process; the freshness check under the new guard still protects a lock another breaker just made."
+    },
+    {
+      "id": "edits-proof-search-caps",
+      "path": "src/edits/proof-verifier.ts",
+      "line": 311,
+      "column": 4,
+      "status": "scheduled",
+      "owner": "mizzen-maintainers",
+      "rationale": "A search that reaches one of the caps reports a hash mismatch instead of a move; raise the caps when larger spans must be located."
+    },
+    {
+      "id": "import-docusaurus-default-import",
+      "path": "src/import/docusaurus/diagnostics.ts",
+      "line": 32,
+      "column": 4,
+      "status": "scheduled",
+      "owner": "mizzen-maintainers",
+      "rationale": "Only a single-line default import counts, matching how Docusaurus theme components are written; extend when a fixture splits one or imports a theme component by name."
+    },
+    {
+      "id": "import-docusaurus-slug-key",
+      "path": "src/import/docusaurus/frontmatter.ts",
+      "line": 59,
+      "column": 8,
+      "status": "scheduled",
+      "owner": "mizzen-maintainers",
+      "rationale": "Only a plain top-level slug key is found; a quoted key or a nested one stays as it was."
+    },
+    {
+      "id": "import-docusaurus-versioned-folder",
+      "path": "src/import/docusaurus/index.ts",
+      "line": 254,
+      "column": 8,
+      "status": "scheduled",
+      "owner": "mizzen-maintainers",
+      "rationale": "An archived page keeps its section folder inside version-<name>/; adjust when a fixture versions a docs plugin stored under the plugin id."
+    },
+    {
+      "id": "import-docusaurus-category-link",
+      "path": "src/import/docusaurus/sidebar.ts",
+      "line": 473,
+      "column": 10,
+      "status": "scheduled",
+      "owner": "mizzen-maintainers",
+      "rationale": "A clickable category's own link has no group equivalent and is dropped."
+    },
+    {
+      "id": "markdown-inline-math-emphasis",
+      "path": "src/markdown/plugins/math.ts",
+      "line": 350,
+      "column": 4,
+      "status": "scheduled",
+      "owner": "mizzen-maintainers",
+      "rationale": "An inline formula split by parsed emphasis stays literal; upgrade to a micromark extension when inline math must win over emphasis."
+    },
+    {
+      "id": "mcp-rebuild-source-copy",
+      "path": "src/mcp/site.ts",
+      "line": 108,
+      "column": 4,
+      "status": "scheduled",
+      "owner": "mizzen-maintainers",
+      "rationale": "A rebuild copies the whole source tree once and only the last KEPT_SNAPSHOTS builds stay readable; switch to content-addressed inputs if copying big sites becomes expensive."
+    },
+    {
+      "id": "model-reviewers-since-filter",
+      "path": "src/model/reviewers.ts",
+      "line": 320,
+      "column": 8,
+      "status": "scheduled",
+      "owner": "mizzen-maintainers",
+      "rationale": "--since-as-filter needs Git 2.37+, so older git reads the window as unavailable rather than wrong."
+    },
+    {
+      "id": "outputs-sourcemap-reference-copy",
+      "path": "src/outputs/sourcemap.ts",
+      "line": 162,
+      "column": 4,
+      "status": "scheduled",
+      "owner": "mizzen-maintainers",
+      "rationale": "A copy of drift-report's referenceOf is kept here because that unit does not export it."
+    },
+    {
+      "id": "permissions-read-page-granularity",
+      "path": "src/permissions/read.ts",
+      "line": 36,
+      "column": 4,
+      "status": "scheduled",
+      "owner": "mizzen-maintainers",
+      "rationale": "Block and field restrictions deny the whole page instead of trimming its body; splice exact Markdown spans when the pack compiler can."
+    },
+    {
+      "id": "pipeline-cache-stale-guard",
+      "path": "src/pipeline/cache.ts",
+      "line": 442,
+      "column": 10,
+      "status": "scheduled",
+      "owner": "mizzen-maintainers",
+      "rationale": "Two breakers may both recover a guard left by a dead process; the inode check under the new guard still protects a lock another breaker just made."
+    },
+    {
+      "id": "plugins-hooks-clone-leaves",
+      "path": "src/plugins/hooks.ts",
+      "line": 237,
+      "column": 8,
+      "status": "scheduled",
+      "owner": "mizzen-maintainers",
+      "rationale": "A value holding a function, a symbol, or a host object is not isolated and stays by reference; clone those leaves when such site data becomes supported."
+    },
+    {
+      "id": "plugins-policy-timer-maximum",
+      "path": "src/plugins/policy.ts",
+      "line": 63,
+      "column": 8,
+      "status": "scheduled",
+      "owner": "mizzen-maintainers",
+      "rationale": "A deadline above Node's timer maximum waits that maximum (about 24.8 days); re-arm when longer deadlines matter."
+    },
+    {
+      "id": "render-css-override-url",
+      "path": "src/render/css.ts",
+      "line": 114,
+      "column": 6,
+      "status": "scheduled",
+      "owner": "mizzen-maintainers",
+      "rationale": "A site override's url() stays as written because its bytes are not theme assets; revisit when site assets join the theme bundle."
+    },
+    {
+      "id": "runtime-sandbox-process-budget",
+      "path": "src/runtime/sandbox.ts",
+      "line": 228,
+      "column": 6,
+      "status": "scheduled",
+      "owner": "mizzen-maintainers",
+      "rationale": "RLIMIT_NPROC is per user, not per run, so the process budget stays recorded in the profile and receipt until a per-run cgroup or job limit exists."
+    },
+    {
+      "id": "trace-instrument-synthesized-context",
+      "path": "src/trace/instrument.ts",
+      "line": 12,
+      "column": 4,
+      "status": "scheduled",
+      "owner": "mizzen-maintainers",
+      "rationale": "A standalone call records a synthesized task/snapshot rather than a registered TaskDocument; upgrade when callers pass a task into these entry points."
+    },
+    {
+      "id": "test-data-fixture-csv-lines",
+      "path": "test/data-site-fixture.test.ts",
+      "line": 29,
+      "column": 4,
+      "status": "scheduled",
+      "owner": "mizzen-maintainers",
+      "rationale": "The fixture's cells have no embedded newlines or escaped quotes, so one line is one record and a quoted comma splits only the last cell; use the CSV reader for richer input."
+    }
+  ]
+}

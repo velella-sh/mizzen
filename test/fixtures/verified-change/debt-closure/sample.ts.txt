@@ -1,0 +1,2 @@
+export const cached = 1;
+// shortcut: the cache stays until the real lookup lands.

@@ -4215,6 +4215,33 @@
       "epic": 2272,
       "issue": 2275,
       "release": "0.2.14"
+    },
+    {
+      "id": "debt-closure-1",
+      "title": "Debt Closure or Scheduling: public contract and fixtures",
+      "status": "shipped",
+      "test": "test/debt-closure-spec.test.ts",
+      "epic": 2284,
+      "issue": 2285,
+      "release": "0.2.14"
+    },
+    {
+      "id": "debt-closure-2",
+      "title": "Debt Closure or Scheduling: every shortcut is resolved or scheduled with an owner and rationale",
+      "status": "shipped",
+      "test": "test/debt-closure-spec.test.ts",
+      "epic": 2284,
+      "issue": 2286,
+      "release": "0.2.14"
+    },
+    {
+      "id": "debt-closure-3",
+      "title": "Debt Closure or Scheduling verified from the installed package",
+      "status": "shipped",
+      "test": "test/verified-change/debt-closure.test.ts",
+      "epic": 2284,
+      "issue": 2287,
+      "release": "0.2.14"
     }
   ]
 }
