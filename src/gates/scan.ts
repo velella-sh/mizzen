@@ -397,12 +397,13 @@ function maskJsxTag(text: string, from: number, to: number, tsx: boolean, out: s
 /** True when a closing tag for this JSX tag's name follows, so an arrow-looking child text is not a generic arrow. */
 function hasClosingTagAfter(text: string, tag: { readonly name: string; readonly end: number }, end: number): boolean {
   if (tag.name === "") return false;
+  const code = blankAll(text);
   const needle = `</${tag.name}`;
   let at = tag.end;
   while (at < end) {
-    const found = text.indexOf(needle, at);
+    const found = code.indexOf(needle, at);
     if (found === -1 || found >= end) return false;
-    const next = text[found + needle.length] ?? "";
+    const next = code[found + needle.length] ?? "";
     if (next === ">" || /\s/u.test(next)) return true;
     at = found + needle.length;
   }
@@ -517,6 +518,7 @@ function jsxTagAt(text: string, index: number, end: number): { end: number; name
   const nameStart = j;
   while (j < end && /[A-Za-z0-9._:-]/u.test(text[j]!)) j++;
   const name = text.slice(nameStart, j);
+  if (!closing && text[j] === ",") return undefined;
   if (closing) {
     while (j < end && /\s/u.test(text[j]!)) j++;
     return text[j] === ">" ? { end: j + 1, name, closing: true, selfClosing: false } : undefined;

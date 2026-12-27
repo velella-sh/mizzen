@@ -49,7 +49,7 @@ function isStatus(value: unknown): value is "resolved" | "scheduled" {
 
 function isRelativePath(value: unknown, pattern: RegExp): value is string {
   if (typeof value !== "string" || !pattern.test(value) || value.startsWith("/")) return false;
-  return !value.split("/").some((segment) => segment === "." || segment === "..");
+  return !value.split("/").some((segment) => segment === "" || segment === "." || segment === "..");
 }
 
 function isPositiveInteger(value: unknown): value is number {
@@ -261,10 +261,6 @@ export function scanShortcutMarkers(text: string, path: string): ShortcutMarker[
         }
         i = close + 2;
         continue;
-      }
-      if (ch === "*" && maskedLine[i + 1] !== "/") {
-        add(i + 1, false);
-        break;
       }
       i++;
     }
