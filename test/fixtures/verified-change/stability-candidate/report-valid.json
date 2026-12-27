@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "scenarios": [
+    {
+      "id": "repeated-builds",
+      "status": "passed",
+      "cycles": 3,
+      "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "files": 40
+    },
+    {
+      "id": "watch-session",
+      "status": "passed",
+      "cycles": 3,
+      "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "files": 40
+    },
+    {
+      "id": "concurrent-gateway",
+      "status": "passed",
+      "cycles": 24,
+      "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "files": 40
+    },
+    {
+      "id": "crash-recovery",
+      "status": "passed",
+      "cycles": 3,
+      "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "files": 40
+    }
+  ]
+}

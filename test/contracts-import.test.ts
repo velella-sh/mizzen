@@ -118,6 +118,7 @@ test("the packed entry points export version and the contracts, and nothing else
     "SESSION_BENCHMARK_VERSION",
     "SOAK_REPORT_VERSION",
     "SOURCE_TOUR_VERSION",
+    "STABILITY_CANDIDATE_VERSION",
     "STABILITY_CONTRACT_VERSION",
     "STARTER_CONTRACT_VERSION",
     "SUPPORT_POLICY_VERSION",

@@ -611,8 +611,8 @@ export const CLI_COMMANDS: readonly CliCommandDefinition[] = [
     phrase: "verify",
     command: "verify",
     args: ["[dir]"],
-    summary: "Check a built folder against its manifest, or check a production validation report (--validation)",
-    help: "  verify [dir]              Check a built folder against its manifest, or a validation report (--validation)",
+    summary: "Check a built folder against its manifest, or check a production validation or soak report (--validation, --soak)",
+    help: "  verify [dir]              Check a built folder against its manifest, or a validation or soak report (--validation, --soak)",
   },
   {
     phrase: "versions snapshot",

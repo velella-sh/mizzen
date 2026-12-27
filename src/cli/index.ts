@@ -215,6 +215,8 @@ type VerifyOpts = {
   readonly runtime?: string;
   /** The production validation report to check against, or to record when `out` is set. */
   readonly validation?: string;
+  /** The version 1 soak report to check the built candidate against. */
+  readonly soak?: string;
   /** Where a `--validation` recording run writes the observed report. */
   readonly out?: string;
 };
@@ -1564,6 +1566,7 @@ export function parseArgs(args: readonly string[]): Parsed {
   let hash: string | undefined;
   let runtimeFile: string | undefined;
   let validation: string | undefined;
+  let soak: string | undefined;
   let port: number = DEFAULT_DEV_PORT;
   let host: string = DEFAULT_DEV_HOST;
   let workers: number | undefined;
@@ -1640,6 +1643,9 @@ export function parseArgs(args: readonly string[]): Parsed {
       } else if (arg === "--validation") {
         if (command !== "verify") return { error: "--validation is only valid for verify" };
         validation = value();
+      } else if (arg === "--soak") {
+        if (command !== "verify") return { error: "--soak is only valid for verify" };
+        soak = value();
       } else if (arg === "--port") {
         if (command !== "dev") return { error: "--port is only valid for dev" };
         const raw = value();
@@ -1860,6 +1866,9 @@ export function parseArgs(args: readonly string[]): Parsed {
     if (out !== undefined && validation === undefined) return { error: "--out is only valid for verify with --validation: it writes the observed report" };
     if (validation !== undefined && hash !== undefined) return { error: "--hash cannot be combined with --validation: the report records its own build hash" };
     if (validation !== undefined && runtimeFile !== undefined) return { error: "--runtime cannot be combined with --validation: each check is one run" };
+    if (soak !== undefined && hash !== undefined) return { error: "--hash cannot be combined with --soak: the soak report records the reference output" };
+    if (soak !== undefined && runtimeFile !== undefined) return { error: "--runtime cannot be combined with --soak: each check is one run" };
+    if (soak !== undefined && validation !== undefined) return { error: "--validation cannot be combined with --soak: each check is one run" };
     return {
       options: {
         command: "verify",
@@ -1867,6 +1876,7 @@ export function parseArgs(args: readonly string[]): Parsed {
         ...(hash === undefined ? {} : { hash }),
         ...(runtimeFile === undefined ? {} : { runtime: runtimeFile }),
         ...(validation === undefined ? {} : { validation }),
+        ...(soak === undefined ? {} : { soak }),
         ...(out === undefined ? {} : { out }),
       },
     };
@@ -2342,6 +2352,7 @@ export async function main(args: readonly string[], io: Io = {}): Promise<number
         ...(options.hash === undefined ? {} : { hash: options.hash }),
         ...(options.runtime === undefined ? {} : { runtime: options.runtime }),
         ...(options.validation === undefined ? {} : { validation: options.validation }),
+        ...(options.soak === undefined ? {} : { soak: options.soak }),
         ...(options.out === undefined ? {} : { out: options.out }),
       },
       {
