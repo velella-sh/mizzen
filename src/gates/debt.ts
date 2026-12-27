@@ -274,7 +274,6 @@ function sourceFiles(root: string, relative: string): string[] {
   for (const entry of readdirSync(join(root, relative), { withFileTypes: true }).sort((a, b) => byCode(a.name, b.name))) {
     const path = `${relative}/${entry.name}`;
     if (entry.isDirectory()) {
-      if (entry.name === "node_modules" || entry.name.startsWith(".")) continue;
       found.push(...sourceFiles(root, path));
     } else if (entry.isFile() && /\.tsx?$/u.test(entry.name)) {
       found.push(path);

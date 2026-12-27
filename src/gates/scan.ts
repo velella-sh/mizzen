@@ -398,11 +398,13 @@ function maskJsxTag(text: string, from: number, to: number, tsx: boolean, out: s
 function hasClosingTagAfter(text: string, tag: { readonly name: string; readonly end: number }, end: number): boolean {
   if (tag.name === "") return false;
   const code = blankAll(text);
+  let stop = tag.end;
+  while (stop < end && code[stop] !== "\n" && code[stop] !== ";") stop++;
   const needle = `</${tag.name}`;
   let at = tag.end;
-  while (at < end) {
+  while (at < stop) {
     const found = code.indexOf(needle, at);
-    if (found === -1 || found >= end) return false;
+    if (found === -1 || found >= stop) return false;
     const next = code[found + needle.length] ?? "";
     if (next === ">" || /\s/u.test(next)) return true;
     at = found + needle.length;
@@ -524,6 +526,7 @@ function jsxTagAt(text: string, index: number, end: number): { end: number; name
     return text[j] === ">" ? { end: j + 1, name, closing: true, selfClosing: false } : undefined;
   }
   let brace = 0;
+  let angle = 0;
   let quote: string | undefined;
   for (; j < end; j++) {
     const c = text[j]!;
@@ -566,13 +569,42 @@ function jsxTagAt(text: string, index: number, end: number): { end: number; name
       if (brace > 0) brace--;
       continue;
     }
-    if (brace === 0 && c === ">") {
+    if (brace === 0 && c === "<") {
+      angle++;
+      continue;
+    }
+    if (brace === 0 && c === ">" && text[j - 1] === "=") continue;
+    if (brace === 0 && c === ">" && angle > 0) {
+      angle--;
+      continue;
+    }
+    if (brace === 0 && angle === 0 && c === ">") {
       let k = j - 1;
       while (k > index && /\s/u.test(text[k]!)) k -= 1;
       return { end: j + 1, name, closing: false, selfClosing: text[k] === "/" };
     }
   }
   return undefined;
+}
+
+/** True when the `)` at `closeIndex` closes an `if`, `while`, `for`, or `with` condition. */
+function isControlConditionClose(text: string, closeIndex: number): boolean {
+  let depth = 0;
+  for (let k = closeIndex; k >= 0; k -= 1) {
+    const c = text[k]!;
+    if (c === ")") depth++;
+    else if (c === "(") {
+      depth--;
+      if (depth === 0) {
+        let end = k;
+        while (end > 0 && /\s/u.test(text[end - 1]!)) end -= 1;
+        let start = end;
+        while (start > 0 && /[A-Za-z0-9_$]/u.test(text[start - 1]!)) start -= 1;
+        return ["if", "while", "for", "with"].includes(text.slice(start, end));
+      }
+    }
+  }
+  return false;
 }
 
 /** True when the `/` at `index` starts a regular expression rather than a division. */
@@ -583,11 +615,12 @@ function isRegexStart(text: string, index: number): boolean {
   const ch = text[previous]!;
   if ((ch === "+" || ch === "-") && text[previous - 1] === ch) return false;
   if (ch === "!" && previous > 0 && /[A-Za-z0-9_$)\]}'"\x60]/u.test(text[previous - 1]!)) return false;
+  if (ch === ")") return isControlConditionClose(text, previous);
   if ("=(:,[!&|?{};+-*%<>~^".includes(ch)) return true;
   if (!/[A-Za-z0-9_$]/u.test(ch)) return false;
   let start = previous + 1;
   while (start > 0 && /[A-Za-z0-9_$]/u.test(text[start - 1]!)) start -= 1;
-  return ["return", "typeof", "case", "delete", "void", "throw", "new", "in", "of", "yield", "await"].includes(text.slice(start, previous + 1));
+  return ["return", "typeof", "case", "delete", "void", "throw", "new", "in", "of", "yield", "await", "else", "do"].includes(text.slice(start, previous + 1));
 }
 
 /** The index just after a regular expression literal, or `undefined` when no closing `/` sits on the line. */

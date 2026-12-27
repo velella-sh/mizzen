@@ -6,7 +6,7 @@
  */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -195,6 +195,9 @@ test("the scanner finds real comments in .ts code and ignores prose, strings, te
     "/*",
     "shortcut: bare",
     "*/",
+    "if (ok) /'/.test(s); // shortcut: after if regex",
+    'else /`/.test(s); // shortcut: after else regex',
+    "while (ok) /'/.test(s); // shortcut: after while regex",
   ];
   assert.deepEqual(
     scanShortcutMarkers(lines.join("\n"), "src/example.ts").map((marker) => [marker.line, marker.column]),
@@ -213,6 +216,9 @@ test("the scanner finds real comments in .ts code and ignores prose, strings, te
       [23, lines[22]!.indexOf("shortcut:") + 1],
       [24, lines[23]!.indexOf("shortcut:") + 1],
       [26, lines[25]!.indexOf("shortcut:") + 1],
+      [28, lines[27]!.indexOf("shortcut:") + 1],
+      [29, lines[28]!.indexOf("shortcut:") + 1],
+      [30, lines[29]!.indexOf("shortcut:") + 1],
     ],
   );
 });
@@ -247,6 +253,10 @@ test("the scanner reads JSX comments and text in .tsx files", () => {
     'const s = "</T>";',
     "const f5 = <T extends unknown>(x: T) => x; // shortcut: before comment",
     "// </T is closing",
+    "const f6 = <T extends Array<string>>(x: T) => x; // shortcut: nested type arg",
+    'const a = <Component<Props> value="x" />; // shortcut: generic jsx',
+    "const f7 = <T extends unknown>(x: T) => x; // shortcut: same name arrow",
+    "const viewSameName = <T>hello</T>; // shortcut: same name jsx",
   ];
   assert.deepEqual(
     scanShortcutMarkers(lines.join("\n"), "src/example.tsx").map((marker) => [marker.line, marker.column]),
@@ -271,6 +281,10 @@ test("the scanner reads JSX comments and text in .tsx files", () => {
       [24, lines[23]!.indexOf("shortcut:") + 1],
       [25, lines[24]!.indexOf("shortcut:") + 1],
       [27, lines[26]!.indexOf("shortcut:") + 1],
+      [29, lines[28]!.indexOf("shortcut:") + 1],
+      [30, lines[29]!.indexOf("shortcut:") + 1],
+      [31, lines[30]!.indexOf("shortcut:") + 1],
+      [32, lines[31]!.indexOf("shortcut:") + 1],
     ],
   );
 });
@@ -282,6 +296,20 @@ test("a scope root that is not a directory is reported as debt.scope before scan
   assert.deepEqual(report.problems.map((problem) => [problem.path, problem.line, problem.column, problem.code]), [["srcc", 1, 1, "debt.scope"]]);
   const fileScope: DebtLedger = { ...ledger, scope: ["package.json"] };
   assert.deepEqual(reviewDebtAt(ROOT, fileScope).problems.map((problem) => [problem.path, problem.code]), [["package.json", "debt.scope"]]);
+});
+
+test("collectShortcutMarkers reads hidden subdirectories under a scope root", () => {
+  const dir = mkdtempSync(join(tmpdir(), "mizzen-debt-hidden-"));
+  try {
+    mkdirSync(join(dir, "src", ".hidden"), { recursive: true });
+    writeFileSync(join(dir, "src", ".hidden", "a.ts"), "// shortcut: hidden\n");
+    assert.deepEqual(
+      collectShortcutMarkers(dir, ["src"]).map((marker) => [marker.path, marker.line, marker.column]),
+      [["src/.hidden/a.ts", 1, 4]],
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("overlapping scope roots report each hidden marker once", () => {
