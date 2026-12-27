@@ -123,9 +123,10 @@ scope. `test/support-policy.test.ts` checks this repository's own matrix against
 `test/verified-change/support-policy.test.ts` is case `acc-0214-support-policy`: it packs and installs the package,
 records its SHA-256, and runs the scenario twice from the installed module.
 
-## The 0.2.13 matrix
+## The checked-in matrix
 
-`support/matrix.json` lists `0.2.13` released `2026-12-13`, supported for `6` months until `2027-06-13`, with
-security backports for `12` months until `2027-12-13`, on Node.js `>=24`. It matches `package.json` `engines.node` and
-the block in `SECURITY.md`, and `node scripts/support-policy.ts` passes with no problems. A release adds its own entry
-and regenerates the `SECURITY.md` block; the check refuses a matrix and document that disagree.
+`support/matrix.json` lists `0.2.14` released `2026-12-27`, supported for `6` months until `2027-06-27`, with security
+backports for `12` months until `2027-12-27`, beside `0.2.13` released `2026-12-13`, supported until `2027-06-13`, with
+security backports until `2027-12-13`, on Node.js `>=24`. It matches `package.json` `engines.node` and the block in
+`SECURITY.md`, and `node scripts/support-policy.ts` passes with no problems. A release adds its own entry and
+regenerates the `SECURITY.md` block; the check refuses a matrix and document that disagree.

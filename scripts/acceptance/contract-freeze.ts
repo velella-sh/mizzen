@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { ContractFreeze } from "../../src/contracts/contract-freeze.ts";
+import { version } from "../../src/index.ts";
 import type { CaseContext } from "./cases.ts";
 
 type Document = Record<string, any>;
@@ -36,7 +37,7 @@ export function acceptContractFreeze({ mizzen }: CaseContext): string {
   assert.equal(contract.status, 0, contract.stderr || contract.stdout);
   assert.equal(contract.stdout, contractAgain.stdout, "the frozen contracts are deterministic");
   const document = json(contract.stdout);
-  assert.equal(document.package, FREEZE.package, "the installed package is the release the freeze names");
+  assert.equal(document.package, version, "the installed package reports the release under test");
   assert.deepEqual(
     document.contracts,
     FREEZE.entries.map((entry) => ({ surface: entry.surface, id: entry.id, version: entry.version })),

@@ -1,7 +1,7 @@
 {
   "cases": [
     {
-      "build": "978b0a16bce52c8d81f09a3019ebd1c07d441b6e3e61b1dc91541842535f62e3",
+      "build": "034ee11aecfe5d0fd81e1b67f65bf4bf178739390d8fa8c8d85767d42abb1953",
       "diagnostics": [],
       "files": 40,
       "id": "catalog/build",
@@ -10,7 +10,7 @@
       "surprise": true
     },
     {
-      "build": "978b0a16bce52c8d81f09a3019ebd1c07d441b6e3e61b1dc91541842535f62e3",
+      "build": "034ee11aecfe5d0fd81e1b67f65bf4bf178739390d8fa8c8d85767d42abb1953",
       "diagnostics": [],
       "files": 40,
       "id": "catalog/diff",
@@ -18,7 +18,7 @@
       "workflow": "diff"
     },
     {
-      "build": "32f358d61333088ca7baa8f8f8d83050c3dbee1cd0e23e59edb733c9300dcc2b",
+      "build": "a6e197e28f28ff9b8176e4d676900af5d6827c67e3368c4e8171900814d81ffd",
       "diagnostics": [
         {
           "file": "index.md",
@@ -44,7 +44,7 @@
       "workflow": "pack"
     },
     {
-      "build": "32f358d61333088ca7baa8f8f8d83050c3dbee1cd0e23e59edb733c9300dcc2b",
+      "build": "a6e197e28f28ff9b8176e4d676900af5d6827c67e3368c4e8171900814d81ffd",
       "diagnostics": [
         {
           "file": "index.md",
