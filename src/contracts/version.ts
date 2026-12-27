@@ -241,3 +241,6 @@ export const MAINTENANCE_PLAYBOOKS_VERSION = 1;
 
 /** The Support and Backport Policy: the versioned support matrix of supported releases, Node.js range, security backports, and support period. */
 export const SUPPORT_POLICY_VERSION = 1;
+
+/** The Stability Candidate in Real Operations contract: the version 1 check of a built site against its soak report. */
+export const STABILITY_CANDIDATE_VERSION = 1;
