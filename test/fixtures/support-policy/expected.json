@@ -1,0 +1,18 @@
+{
+  "validRows": [
+    { "version": "0.2.13", "released": "2026-12-13", "supportUntil": "2027-06-13", "securityUntil": "2027-12-13" },
+    { "version": "0.2.12", "released": "2026-09-05", "supportUntil": "2027-03-05", "securityUntil": null }
+  ],
+  "invalidMatrix": [
+    { "path": "/node", "code": "support.node" },
+    { "path": "/owner", "code": "support.unknown-key" },
+    { "path": "/releases/0/extra", "code": "support.unknown-key" },
+    { "path": "/releases/0/released", "code": "support.released" },
+    { "path": "/releases/0/securityBackport", "code": "support.security-backport" },
+    { "path": "/releases/0/version", "code": "support.version-format" },
+    { "path": "/releases/1", "code": "support.type" },
+    { "path": "/securityBackportMonths", "code": "support.security-months" },
+    { "path": "/version", "code": "support.version" }
+  ],
+  "staleSecurity": { "path": "SECURITY.md", "code": "support.security-mismatch", "line": 9, "column": 1 }
+}

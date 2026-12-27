@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "node": ">=24",
+  "supportMonths": 6,
+  "securityBackportMonths": 12,
+  "releases": [
+    {
+      "version": "0.2.13",
+      "released": "2026-12-13",
+      "securityBackport": true
+    }
+  ]
+}
