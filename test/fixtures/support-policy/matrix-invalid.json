@@ -1,0 +1,16 @@
+{
+  "version": 2,
+  "node": "24",
+  "supportMonths": 6,
+  "securityBackportMonths": 3,
+  "owner": "docs",
+  "releases": [
+    {
+      "version": "0.2",
+      "released": "2026-02-30",
+      "securityBackport": "yes",
+      "extra": true
+    },
+    "0.2.13"
+  ]
+}
