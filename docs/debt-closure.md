@@ -30,9 +30,10 @@ next to the maintainability gates that read the same source tree.
 ## Scope and shape
 
 The ledger's `scope` names the repository-relative source roots it covers. Version 1 of this repository covers `src`
-and `test`; the scanner reads every `.ts` and `.tsx` file under those roots, sorted by path. A marker is a line whose
-comment token (`//`, `/*`, `/**`, or `*`) is followed by `shortcut:`. Prose that mentions a shortcut inside a sentence
-is not a marker.
+and `test`; the scanner reads every `.ts` and `.tsx` file under those roots, sorted by path. A marker is a line of a
+real comment (`//`, `/*`, `/**`, or `*`) whose comment content starts with `shortcut:`, including the JSX
+`{/* shortcut: ... */}` form. The scanner reads comments through the shared source scanner, so prose that mentions a
+shortcut inside a sentence, quoted strings, and template-literal bodies are not markers.
 
 ```ts
 interface DebtLedger {
@@ -73,7 +74,7 @@ The report's `outcome` is `closed` exactly when there are no problems. Any failu
 empty set of debts.
 
 `node scripts/debt.ts` (also `npm run debt`) reviews the checked-in ledger against the repository with the same
-functions and exits `1` on any problem.
+functions and exits `1` on any problem. It takes an optional ledger path, so a test can exercise its refusals.
 
 ## Diagnostics
 

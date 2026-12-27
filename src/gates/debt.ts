@@ -19,6 +19,7 @@ import type {
   ShortcutMarker,
 } from "../contracts/debt.ts";
 import { DEBT_CLOSURE_VERSION } from "../contracts/version.ts";
+import { commentMask } from "./scan.ts";
 
 /** A release version, compared as three numbers. */
 const RELEASE = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/u;
@@ -28,9 +29,6 @@ const ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 
 /** A relative source path version 1 reads. */
 const SOURCE = /^[A-Za-z0-9._/-]+\.tsx?$/u;
-
-/** A comment line whose content starts with the `shortcut:` marker. */
-const MARKER = /^(\s*(?:\/\/|\/\*+|\*)\s*)shortcut:/u;
 
 /** The top-level fields version 1 names; anything else is refused instead of guessed or dropped. */
 const LEDGER_KEYS = ["version", "package", "scope", "entries"] as const;
@@ -56,6 +54,11 @@ function isRelativePath(value: unknown, pattern: RegExp): value is string {
 
 function isPositiveInteger(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= 1;
+}
+
+/** One JSON Pointer segment, escaping `~` and `/` as the pointer format requires. */
+function pointer(segment: string): string {
+  return segment.replace(/~/gu, "~0").replace(/\//gu, "~1");
 }
 
 function byCode(a: string, b: string): number {
@@ -96,7 +99,7 @@ function entryProblems(value: unknown, path: string, scope: readonly string[] | 
   const problems: DebtProblem[] = [];
   for (const key of Object.keys(value)) {
     if (!(ENTRY_KEYS as readonly string[]).includes(key)) {
-      problems.push(problem(`${path}/${key}`, "debt.unknown-key", `Remove ${key}; version 1 does not name that entry field.`));
+      problems.push(problem(`${path}/${pointer(key)}`, "debt.unknown-key", `Remove ${key}; version 1 does not name that entry field.`));
     }
   }
   if (typeof value["id"] !== "string" || !ID.test(value["id"])) {
@@ -155,7 +158,7 @@ export function parseDebtLedger(value: unknown): DebtLedgerParseResult {
   const problems: DebtProblem[] = [];
   for (const key of Object.keys(value)) {
     if (!(LEDGER_KEYS as readonly string[]).includes(key)) {
-      problems.push(problem(`/${key}`, "debt.unknown-key", `Remove /${key}; version 1 does not name that field.`));
+      problems.push(problem(`/${pointer(key)}`, "debt.unknown-key", `Remove /${key}; version 1 does not name that field.`));
     }
   }
   if (value["version"] !== DEBT_CLOSURE_VERSION) {
@@ -212,10 +215,14 @@ export function serializeDebtLedger(ledger: DebtLedger): string {
 
 /** Every `shortcut:` marker in one source text, positioned by 1-based line and column. */
 export function scanShortcutMarkers(text: string, path: string): ShortcutMarker[] {
+  const lines = text.split(/\r?\n/u);
+  const masked = commentMask(text).split(/\r?\n/u);
   const markers: ShortcutMarker[] = [];
-  text.split(/\r?\n/u).forEach((line, index) => {
-    const match = MARKER.exec(line);
-    if (match !== null) markers.push({ path, line: index + 1, column: match[1]!.length + 1, text: line.trim() });
+  lines.forEach((line, index) => {
+    const maskedLine = masked[index] ?? "";
+    const stripped = maskedLine.replace(/^\s*(?:(?:\/\/|\/\*+|\*)\s*)*/u, "");
+    if (!stripped.startsWith("shortcut:")) return;
+    markers.push({ path, line: index + 1, column: maskedLine.indexOf("shortcut:") + 1, text: line.trim() });
   });
   return markers;
 }
@@ -235,15 +242,15 @@ function sourceFiles(root: string, relative: string): string[] {
   return found;
 }
 
-/** Every `shortcut:` marker under the declared scope roots, sorted by path, line, then column. */
+/** Every `shortcut:` marker under the declared scope roots, sorted by path, line, then column and deduplicated by location. */
 export function collectShortcutMarkers(root: string, scope: readonly string[]): ShortcutMarker[] {
-  const markers: ShortcutMarker[] = [];
+  const found = new Map<string, ShortcutMarker>();
   for (const relative of [...scope].sort()) {
     for (const path of sourceFiles(root, relative)) {
-      markers.push(...scanShortcutMarkers(readFileSync(join(root, path), "utf8"), path));
+      for (const marker of scanShortcutMarkers(readFileSync(join(root, path), "utf8"), path)) found.set(locationOf(marker), marker);
     }
   }
-  return markers.sort((a, b) => byCode(a.path, b.path) || a.line - b.line || a.column - b.column);
+  return [...found.values()].sort((a, b) => byCode(a.path, b.path) || a.line - b.line || a.column - b.column);
 }
 
 function locationOf(entry: { readonly path: string; readonly line: number; readonly column: number }): string {
@@ -298,7 +305,7 @@ export function reviewDebt(ledger: DebtLedger, markers: readonly ShortcutMarker[
     });
   }
 
-  for (const marker of markers) {
+  for (const marker of [...found.values()].sort((a, b) => byCode(a.path, b.path) || a.line - b.line || a.column - b.column)) {
     if (matched.has(locationOf(marker))) continue;
     problems.push({
       path: marker.path,

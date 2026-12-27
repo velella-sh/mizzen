@@ -5,12 +5,12 @@
  * entry whose marker moved fails before it becomes invisible debt.
  */
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { collectShortcutMarkers, parseDebtLedger, reviewDebt } from "../src/gates/debt.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
-const LEDGER = join(ROOT, "test/fixtures/verified-change/debt-closure/ledger-0.2.14.json");
+const LEDGER = resolve(process.argv[2] ?? join(ROOT, "test/fixtures/verified-change/debt-closure/ledger-0.2.14.json"));
 
 const parsed = parseDebtLedger(JSON.parse(readFileSync(LEDGER, "utf8")) as unknown);
 if (parsed.ledger === undefined) {

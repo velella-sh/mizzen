@@ -55,6 +55,14 @@ function blankAll(text: string): string {
   return blank(text, "all");
 }
 
+/**
+ * A same-length copy of `text` where every character outside a comment is a space, keeping newlines, so a gate can
+ * read comments without being fooled by code, quoted strings, or template-literal bodies.
+ */
+export function commentMask(text: string): string {
+  return blank(text, "mask");
+}
+
 /** The number of lines that hold code: a line with only a comment or whitespace does not count. */
 function codeLines(text: string): number {
   return blankComments(text)
@@ -78,28 +86,38 @@ function braceDepth(blanked: string): number {
 }
 
 /** The shared scanner: `mode` decides whether quoted strings are blanked as well as comments and template bodies. */
-function blank(text: string, mode: "comments" | "all"): string {
+function blank(text: string, mode: "comments" | "all" | "mask"): string {
   const out: string[] = [];
+  const keepComments = mode === "mask";
   let i = 0;
   while (i < text.length) {
     const ch = text[i]!;
     const next = text[i + 1];
     if (ch === "/" && next === "/") {
       while (i < text.length && text[i] !== "\n") {
-        out.push(" ");
+        out.push(keepComments ? text[i]! : " ");
         i++;
       }
     } else if (ch === "/" && next === "*") {
-      out.push("  ");
+      out.push(keepComments ? text.slice(i, i + 2) : "  ");
       i += 2;
       while (i < text.length && !(text[i] === "*" && text[i + 1] === "/")) {
-        out.push(text[i] === "\n" ? "\n" : " ");
+        out.push(keepComments ? text[i]! : text[i] === "\n" ? "\n" : " ");
         i++;
       }
       if (i < text.length) {
-        out.push("  ");
+        out.push(keepComments ? text.slice(i, i + 2) : "  ");
         i += 2;
       }
+    } else if (mode === "mask" && ch === "/" && isRegexStart(text, i)) {
+      const end = endOfRegex(text, i);
+      if (end !== undefined) {
+        for (let at = i; at < end; at++) out.push(text[at] === "\n" ? "\n" : " ");
+        i = end;
+        continue;
+      }
+      out.push(" ");
+      i++;
     } else if (ch === '"' || ch === "'") {
       const quote = ch;
       const start = i;
@@ -146,15 +164,50 @@ function blank(text: string, mode: "comments" | "all"): string {
           i++;
           continue;
         }
-        out.push(substitution > 0 ? c : c === "\n" ? "\n" : " ");
+        out.push(substitution > 0 ? (mode === "mask" ? (c === "\n" ? "\n" : " ") : c) : c === "\n" ? "\n" : " ");
         i++;
       }
     } else {
-      out.push(ch);
+      out.push(mode === "mask" ? (ch === "\n" ? "\n" : " ") : ch);
       i++;
     }
   }
   return out.join("");
+}
+
+/** True when the `/` at `index` starts a regular expression rather than a division. */
+function isRegexStart(text: string, index: number): boolean {
+  let previous = index - 1;
+  while (previous >= 0 && /\s/u.test(text[previous]!)) previous -= 1;
+  if (previous < 0) return true;
+  const ch = text[previous]!;
+  if ("=(:,[!&|?{};+-*%<>~^".includes(ch)) return true;
+  if (!/[A-Za-z0-9_$]/u.test(ch)) return false;
+  let start = previous + 1;
+  while (start > 0 && /[A-Za-z0-9_$]/u.test(text[start - 1]!)) start -= 1;
+  return ["return", "typeof", "case", "delete", "void", "throw", "new", "in", "of", "yield", "await"].includes(text.slice(start, previous + 1));
+}
+
+/** The index just after a regular expression literal, or `undefined` when no closing `/` sits on the line. */
+function endOfRegex(text: string, index: number): number | undefined {
+  let current = index + 1;
+  let inClass = false;
+  while (current < text.length) {
+    const ch = text[current]!;
+    if (ch === "\\") {
+      current += 2;
+      continue;
+    }
+    if (ch === "[") inClass = true;
+    else if (ch === "]") inClass = false;
+    else if (ch === "/" && !inClass) {
+      current += 1;
+      while (current < text.length && /[A-Za-z0-9_$]/u.test(text[current]!)) current += 1;
+      return current;
+    } else if (ch === "\n" || ch === "\r") return undefined;
+    current += 1;
+  }
+  return undefined;
 }
 
 /**

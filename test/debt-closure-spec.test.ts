@@ -5,7 +5,9 @@
  * can report is exercised with its code and location; and the release scope names the three children.
  */
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { createRequire } from "node:module";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -114,6 +116,9 @@ test("duplicates, non-objects, and an entry outside the scope are refused", () =
   assert.deepEqual(positions(parseDebtLedger({ ...valid, scope: [] }).problems), [["/scope", "debt.scope"]]);
   const outside = { ...valid, entries: [{ ...valid.entries[0]!, path: "docs/sample.ts" }] };
   assert.deepEqual(positions(parseDebtLedger(outside).problems), [["/entries/0/path", "debt.scope"]]);
+  assert.deepEqual(positions(parseDebtLedger({ ...valid, "a/b": true }).problems), [["/a~1b", "debt.unknown-key"]]);
+  const escaped = { ...valid, entries: [{ ...valid.entries[0]!, "x~y": 1 }] };
+  assert.deepEqual(positions(parseDebtLedger(escaped).problems), [["/entries/0/x~0y", "debt.unknown-key"]]);
 });
 
 test("a scheduled marker and a resolved marker close when the source agrees", () => {
@@ -152,12 +157,54 @@ test("a scheduled entry without its marker and a resolved entry that still has o
   assert.deepEqual(positions(stillThere.problems), [["src/sample.ts", 2, 4, "debt.resolved-shortcut"]]);
 });
 
-test("the scanner finds comment markers and ignores prose and strings", () => {
-  const source = 'const a = "// shortcut: not a comment";\n  // shortcut: inline comment line\n * shortcut: block comment line\n * a shortcut: in prose\n/* shortcut: opener */\n';
+test("the scanner finds real comments, including JSX comments, and ignores prose, strings, and template bodies", () => {
+  const lines = [
+    'const a = "// shortcut: not a comment";',
+    "  // shortcut: inline comment line",
+    "/*",
+    " * shortcut: block comment line",
+    " * a shortcut: in prose",
+    " */",
+    "/* shortcut: opener */",
+    "const view = <div>{/* shortcut: keep x */}</div>;",
+    "const inline = 1; // shortcut: trailing comment",
+    "const template = `line one",
+    "// shortcut: inside template",
+    "line three`;",
+  ];
   assert.deepEqual(
-    scanShortcutMarkers(source, "src/example.ts").map((marker) => [marker.line, marker.column]),
-    [[2, 6], [3, 4], [5, 4]],
+    scanShortcutMarkers(lines.join("\n"), "src/example.ts").map((marker) => [marker.line, marker.column]),
+    [
+      [2, 6],
+      [4, 4],
+      [7, 4],
+      [8, lines[7]!.indexOf("shortcut:") + 1],
+      [9, lines[8]!.indexOf("shortcut:") + 1],
+    ],
   );
+});
+
+test("overlapping scope roots report each hidden marker once", () => {
+  const ledger: DebtLedger = { version: 1, package: "0.2.14", scope: ["src", "src/data"], entries: [] };
+  const markers = collectShortcutMarkers(ROOT, ledger.scope);
+  const locations = markers.map((marker) => `${marker.path}:${marker.line}:${marker.column}`);
+  assert.equal(new Set(locations).size, locations.length, "collection deduplicates overlapping roots");
+  const report = reviewDebt(ledger, markers);
+  assert.equal(report.outcome, "open");
+  assert.equal(new Set(report.problems.map((found) => `${found.path}:${found.line}:${found.column}`)).size, report.problems.length);
+});
+
+test("the debt script exits 0 on the release ledger and 1 on parse and review failures", () => {
+  const run = (args: string[]) => spawnSync(process.execPath, [join(ROOT, "scripts/debt.ts"), ...args], { cwd: ROOT, encoding: "utf8" });
+  const clean = run([]);
+  assert.equal(clean.status, 0, clean.stderr);
+  assert.match(clean.stdout, /22 debts reviewed, outcome closed, 0 problems/);
+  const invalid = run(["test/fixtures/verified-change/debt-closure/ledger-invalid.json"]);
+  assert.equal(invalid.status, 1);
+  assert.match(invalid.stderr, /debt\.version/);
+  const open = run(["test/fixtures/verified-change/debt-closure/ledger-valid.json"]);
+  assert.equal(open.status, 1);
+  assert.match(open.stderr, /debt\.missing-shortcut src\/sample\.ts:2:4/);
 });
 
 test("the release scope names the three debt-closure children as shipped", () => {
