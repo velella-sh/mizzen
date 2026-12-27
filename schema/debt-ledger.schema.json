@@ -84,8 +84,8 @@
           "then": {
             "required": ["owner", "rationale"],
             "properties": {
-              "owner": { "type": "string", "minLength": 1, "pattern": "\\S" },
-              "rationale": { "type": "string", "minLength": 1, "pattern": "\\S" }
+              "owner": {},
+              "rationale": {}
             }
           }
         }

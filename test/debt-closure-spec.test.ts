@@ -6,14 +6,15 @@
  */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { Ajv2020 as Ajv2020Class } from "ajv/dist/2020.js";
 import type { DebtLedger } from "../src/contracts/debt.ts";
-import { collectShortcutMarkers, parseDebtLedger, reviewDebt, scanShortcutMarkers, serializeDebtLedger } from "../src/gates/debt.ts";
+import { collectShortcutMarkers, parseDebtLedger, reviewDebt, reviewDebtAt, scanShortcutMarkers, serializeDebtLedger } from "../src/gates/debt.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const DIR = new URL("./fixtures/verified-change/debt-closure/", import.meta.url);
@@ -173,8 +174,10 @@ test("the scanner finds real comments, including JSX comments, and ignores prose
     "line three`;",
     "const afterSubstitution = `a ${x} b`; // shortcut: closes a substitution",
     "const y = x++ / 2; // shortcut: after postfix increment",
-    "const view2 = <p>Don't</p>;",
+    "const view2 = <p>Don't</p>; // shortcut: after JSX apostrophe",
+    "const view3 = <p>// shortcut: shown</p>;",
     "// shortcut: after JSX text",
+    "const r = /'/; // shortcut: after regex literal",
   ];
   assert.deepEqual(
     scanShortcutMarkers(lines.join("\n"), "src/example.ts").map((marker) => [marker.line, marker.column]),
@@ -186,9 +189,20 @@ test("the scanner finds real comments, including JSX comments, and ignores prose
       [9, lines[8]!.indexOf("shortcut:") + 1],
       [13, lines[12]!.indexOf("shortcut:") + 1],
       [14, lines[13]!.indexOf("shortcut:") + 1],
-      [16, lines[15]!.indexOf("shortcut:") + 1],
+      [15, lines[14]!.indexOf("shortcut:") + 1],
+      [17, lines[16]!.indexOf("shortcut:") + 1],
+      [18, lines[17]!.indexOf("shortcut:") + 1],
     ],
   );
+});
+
+test("a scope root that is not a directory is reported as debt.scope before scanning", () => {
+  const ledger: DebtLedger = { version: 1, package: "0.2.14", scope: ["srcc"], entries: [] };
+  const report = reviewDebtAt(ROOT, ledger);
+  assert.equal(report.outcome, "open");
+  assert.deepEqual(report.problems.map((problem) => [problem.path, problem.line, problem.column, problem.code]), [["srcc", 1, 1, "debt.scope"]]);
+  const fileScope: DebtLedger = { ...ledger, scope: ["package.json"] };
+  assert.deepEqual(reviewDebtAt(ROOT, fileScope).problems.map((problem) => [problem.path, problem.code]), [["package.json", "debt.scope"]]);
 });
 
 test("overlapping scope roots report each hidden marker once", () => {
@@ -212,6 +226,17 @@ test("the debt script exits 0 on the release ledger and 1 on parse and review fa
   const open = run(["test/fixtures/verified-change/debt-closure/ledger-valid.json"]);
   assert.equal(open.status, 1);
   assert.match(open.stderr, /debt\.missing-shortcut src\/sample\.ts:2:4/);
+  const dir = mkdtempSync(join(tmpdir(), "mizzen-debt-scope-"));
+  try {
+    const ledger = join(dir, "ledger.json");
+    writeFileSync(ledger, JSON.stringify({ version: 1, package: "0.2.14", scope: ["srcc"], entries: [] }));
+    const badScope = run([ledger]);
+    assert.equal(badScope.status, 1);
+    assert.match(badScope.stderr, /debt\.scope srcc:1:1/);
+    assert.doesNotMatch(badScope.stderr, /Error/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("the release scope names the three debt-closure children as shipped", () => {

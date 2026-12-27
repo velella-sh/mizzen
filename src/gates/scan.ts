@@ -94,11 +94,21 @@ function blank(text: string, mode: "comments" | "all" | "mask"): string {
     const ch = text[i]!;
     const next = text[i + 1];
     if (ch === "/" && next === "/") {
+      if (keepComments && isJsxTextSlash(text, i)) {
+        out.push("  ");
+        i += 2;
+        continue;
+      }
       while (i < text.length && text[i] !== "\n") {
         out.push(keepComments ? text[i]! : " ");
         i++;
       }
     } else if (ch === "/" && next === "*") {
+      if (keepComments && isJsxTextSlash(text, i)) {
+        out.push("  ");
+        i += 2;
+        continue;
+      }
       out.push(keepComments ? text.slice(i, i + 2) : "  ");
       i += 2;
       while (i < text.length && !(text[i] === "*" && text[i + 1] === "/")) {
@@ -121,6 +131,7 @@ function blank(text: string, mode: "comments" | "all" | "mask"): string {
     } else if (ch === '"' || ch === "'") {
       const quote = ch;
       const start = i;
+      let closed = false;
       i++;
       while (i < text.length) {
         const c = text[i]!;
@@ -129,11 +140,18 @@ function blank(text: string, mode: "comments" | "all" | "mask"): string {
           continue;
         }
         if (c === quote) {
+          closed = true;
           i++;
           break;
         }
         if (c === "\n" || c === "\r") break;
         i++;
+      }
+      if (!closed) {
+        // An unclosed quote is not a string, such as an apostrophe in JSX text: read it as code.
+        out.push(mode === "mask" ? " " : ch);
+        i = start + 1;
+        continue;
       }
       // A quoted string is where a specifier lives, so comment mode keeps it; every other mode blanks it.
       out.push(mode === "comments" ? text.slice(start, i) : " ".repeat(i - start));
@@ -176,12 +194,20 @@ function blank(text: string, mode: "comments" | "all" | "mask"): string {
   return out.join("");
 }
 
+/** True when a comment opener follows a JSX tag or text closer rather than TypeScript code. */
+function isJsxTextSlash(text: string, index: number): boolean {
+  let previous = index - 1;
+  while (previous >= 0 && /\s/u.test(text[previous]!)) previous -= 1;
+  return previous >= 0 && text[previous] === ">" && text[previous - 1] !== "=";
+}
+
 /** True when the `/` at `index` starts a regular expression rather than a division. */
 function isRegexStart(text: string, index: number): boolean {
   let previous = index - 1;
   while (previous >= 0 && /\s/u.test(text[previous]!)) previous -= 1;
   if (previous < 0) return true;
   const ch = text[previous]!;
+  if (ch === "<" && /^<\/[A-Za-z0-9._:-]*\s*>/u.test(text.slice(previous))) return false;
   if ((ch === "+" || ch === "-") && text[previous - 1] === ch) return false;
   if ("=(:,[!&|?{};+-*%<>~^".includes(ch)) return true;
   if (!/[A-Za-z0-9_$]/u.test(ch)) return false;

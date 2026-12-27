@@ -63,8 +63,9 @@ valid ledger.
 
 ## What the review promises
 
-`reviewDebt(ledger, markers)` takes a parsed ledger and the markers `scanShortcutMarkers` or `collectShortcutMarkers`
-found. It reports one row per ledger entry and decides:
+`reviewDebt(ledger, markers)` or `reviewDebtAt(root, ledger)` takes a parsed ledger and the markers
+`scanShortcutMarkers` or `collectShortcutMarkers` found, refusing a scope root that is not a directory before scanning.
+It reports one row per ledger entry and decides:
 
 - a `scheduled` entry must sit on a `shortcut:` marker at its exact `path:line:column`, or the marker is missing;
 - a `resolved` entry must find its marker gone, or the debt is still present;

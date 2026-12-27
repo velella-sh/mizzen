@@ -7,7 +7,7 @@
  * the JSON Pointer or source location that justifies it. An invalid ledger returns no ledger, and an open debt returns
  * no closed outcome.
  */
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type {
   DebtEntry,
@@ -242,6 +242,15 @@ function sourceFiles(root: string, relative: string): string[] {
   return found;
 }
 
+/** Whether a path under `root` is a directory. */
+function isDirectory(root: string, relative: string): boolean {
+  try {
+    return statSync(join(root, relative)).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
 /** Every `shortcut:` marker under the declared scope roots, sorted by path, line, then column and deduplicated by location. */
 export function collectShortcutMarkers(root: string, scope: readonly string[]): ShortcutMarker[] {
   const found = new Map<string, ShortcutMarker>();
@@ -255,6 +264,21 @@ export function collectShortcutMarkers(root: string, scope: readonly string[]): 
 
 function locationOf(entry: { readonly path: string; readonly line: number; readonly column: number }): string {
   return `${entry.path}:${entry.line}:${entry.column}`;
+}
+
+/**
+ * Reviews a ledger against the repository at `root`, refusing a scope root that is not a directory before scanning.
+ */
+export function reviewDebtAt(root: string, ledger: DebtLedger): DebtReviewReport {
+  const scannable: string[] = [];
+  const problems: DebtProblem[] = [];
+  for (const relative of [...ledger.scope].sort()) {
+    if (isDirectory(root, relative)) scannable.push(relative);
+    else problems.push({ path: relative, line: 1, column: 1, code: "debt.scope", message: `The scope root \`${relative}\` is not a directory under the repository root.` });
+  }
+  const report = reviewDebt(ledger, collectShortcutMarkers(root, scannable));
+  const merged = orderedReviewProblems([...report.problems, ...problems]);
+  return { ...report, outcome: merged.length === 0 ? "closed" : "open", problems: merged };
 }
 
 /**

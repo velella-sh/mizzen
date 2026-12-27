@@ -7,7 +7,7 @@
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { collectShortcutMarkers, parseDebtLedger, reviewDebt } from "../src/gates/debt.ts";
+import { parseDebtLedger, reviewDebtAt } from "../src/gates/debt.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const LEDGER = resolve(process.argv[2] ?? join(ROOT, "test/fixtures/verified-change/debt-closure/ledger-0.2.14.json"));
@@ -17,7 +17,7 @@ if (parsed.ledger === undefined) {
   for (const found of parsed.problems) console.error(`${found.code} ${found.path} ${found.message}`);
   process.exit(1);
 }
-const report = reviewDebt(parsed.ledger, collectShortcutMarkers(ROOT, parsed.ledger.scope));
+const report = reviewDebtAt(ROOT, parsed.ledger);
 for (const found of report.problems) {
   console.error(`${found.code} ${found.path}:${found.line ?? 1}:${found.column ?? 1} ${found.message}`);
 }
