@@ -7,10 +7,11 @@ exercises it. `npm test` runs every test file below, so a deleted or renamed tes
 file is missing, or whose acceptance id does not belong to its key, fails `test/acceptance-ledger-0.2.14.test.ts`.
 
 `release/scope.json` records these 27 scenarios with `release: "0.2.14"`, so the release gate in `scripts/acceptance.ts`
-runs the shipped ones from the installed tarball and records each result. Six of the scenarios also carry a public CLI
-acceptance case (`acc-0214-final-security-review`, `acc-0214-final-performance-baseline`, `acc-0214-contract-freeze`,
-`acc-0214-maintenance-playbooks`, `acc-0214-determinism-certification`, `acc-0214-stability-candidate`); the other 21,
-including deprecation closure, support policy, and debt closure, are proven by their committed test.
+validates every scenario and runs the six that carry a public CLI acceptance case from the installed tarball, recording
+each result. Those six are `acc-0214-final-security-review`, `acc-0214-final-performance-baseline`,
+`acc-0214-contract-freeze`, `acc-0214-maintenance-playbooks`, `acc-0214-determinism-certification`, and
+`acc-0214-stability-candidate`; the other 21, including deprecation closure, support policy, and debt closure, are proven
+by their committed test.
 
 | Epic | Scenarios |
 | --- | ---: |

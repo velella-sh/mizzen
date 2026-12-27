@@ -60,8 +60,8 @@ aggregate pass.
 | Untrusted provider output | A provider answer with no valid citation is refused as `unsupported-answer`/`unknown`, so its text never becomes a published claim. | pass |
 
 The checks use synthetic values (`PRIVATE-CANARY-0214`, `BLOCK-CANARY-0214`, `RECORD-CANARY-0214`,
-`synthetic-write-key-0214`, `uncited-provider-canary-0214`) that exist nowhere in the repository, so a hit is a leak and
-not a fixture match.
+`synthetic-write-key-0214`, `uncited-provider-canary-0214`) that exist nowhere in the scanned build output, so a hit is a
+leak and not a fixture match.
 
 ## Evidence
 

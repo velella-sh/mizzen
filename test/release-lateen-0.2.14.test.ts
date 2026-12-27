@@ -36,4 +36,8 @@ test("the release workflow still builds the candidate with the published theme t
   assert.match(workflow, /--theme "\$RUNNER_TEMP"\/theme\/velella-lateen-\*\.tgz/);
   // The workflow compares against the previous release as the baseline; the exact version advances each release.
   assert.match(workflow, /--baseline @velella\/mizzen@0\.2\.\d/);
+  // The record names the pinned theme checkout the workflow actually packs, not only the published-theme manual run.
+  const pinned = /ref: [0-9a-f]{40} # (v[0-9.]+)/.exec(workflow)?.[1];
+  assert.ok(pinned !== undefined, "the release workflow pins the Lateen checkout");
+  assert.ok(notes.includes(`pinned Lateen \`${pinned}\` checkout`), `the evidence names the pinned ${pinned} workflow checkout`);
 });

@@ -25,7 +25,8 @@ npx mizzen verify dist
 ```
 
 Commit `package.json` and `package-lock.json`. Keep your existing theme. Lateen `0.2.8` is the published theme the
-release workflow compares with; Node 24 or later is still required.
+compatibility check was run with; the release workflow compares with its pinned Lateen `v0.2.6` checkout. Node 24 or
+later is still required.
 
 The [0.2.14 contract and upgrade guide](https://github.com/velella-sh/mizzen/blob/main/docs/upgrade-0.2.14.md) gives
 each change with its schema, export, command, or output, and an example.

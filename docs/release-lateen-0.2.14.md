@@ -19,9 +19,10 @@ cli -0/+0 commands (+2 options); contracts -0/+55 types
 | The consumer surface is still exported | The package export map is unchanged; `@velella/mizzen`, `./contracts`, `./producer`, `./consumer`, `./reports`, and `./package.json` resolve as before, and no CLI command or option is removed (`--certify` and `--soak` are added). | pass |
 | Host adapters are exercised by consumers | `docs/acceptance-ledger-0.2.14.md` links the security review, performance baseline, contract freeze, deprecation closure, determinism certification, maintenance playbooks, support policy, debt closure, and stability candidate features to their committed harnesses; the release comparison runs the published theme as the consumer. | pass |
 
-CI keeps its pinned theme checkout for the hermetic test suite; the release workflow's `release-compat` step is the
-published-theme harness. `test/release-lateen-0.2.14.test.ts` checks this record against the committed contract surface
-and the release workflow so the claim cannot drift.
+CI and the release workflow keep a pinned Lateen `v0.2.6` checkout for the hermetic suite and `release-compat` step;
+the published-theme run above is the manual `@velella/lateen@0.2.8` harness. `test/release-lateen-0.2.14.test.ts`
+checks this record against the committed contract surface and the release workflow's pinned theme checkout so the
+claim cannot drift.
 
 Reproduce:
 
