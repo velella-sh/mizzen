@@ -20,7 +20,7 @@ import {
 } from "../src/cli/verify-soak.ts";
 import type { VerifyResult } from "../src/cli/verify.ts";
 import { buildHashOf, hashOf, MANIFEST_PATH } from "../src/outputs/build-hash.ts";
-import { outputDigest } from "../src/soak/run.ts";
+import { outputDigest, soakPasses } from "../src/soak/run.ts";
 
 const DIR = fileURLToPath(new URL("./fixtures/verified-change/stability-candidate/", import.meta.url));
 
@@ -63,6 +63,7 @@ test("valid and failed soak fixtures read with positioned candidate findings", (
     const report = read.report as SoakReport;
     assert.deepEqual(report.scenarios.map((scenario) => scenario.id), ["repeated-builds", "watch-session", "concurrent-gateway", "crash-recovery"]);
     assert.deepEqual(report.scenarios.map((scenario) => scenario.status), entry.statuses);
+    assert.equal(soakPasses(report), entry.passes, `${entry.input}: passes`);
     const findings = checkStabilityCandidate(report, read.posOf, okVerify(), { digest: report.digest, files: 40 });
     assert.deepEqual(findings.map((finding) => finding.code), entry.findingCodes, `${entry.input}: findings`);
     for (const finding of findings) {
