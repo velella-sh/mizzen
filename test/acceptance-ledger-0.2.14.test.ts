@@ -33,11 +33,15 @@ const rows: Row[] = ledger.split("\n").flatMap((line) => {
   }];
 });
 
-/** The acceptance ids a row key may carry: its own, the installed-package case's shorter id, or the scope's case. */
+/** The acceptance ids a row key may carry: its own, the `-3` installed-package case's shorter id, or the scope's case. */
 function allowedIds(key: string): readonly string[] {
   const base = key.replace(/-\d+$/, "");
   const scoped = scope.features.find((feature) => feature.id === key && feature.release === "0.2.14")?.case;
-  return [`acc-0214-${key}`, `acc-0214-${base}`, ...(scoped === undefined ? [] : [scoped])];
+  return [
+    `acc-0214-${key}`,
+    ...(key.endsWith("-3") ? [`acc-0214-${base}`] : []),
+    ...(scoped === undefined ? [] : [scoped]),
+  ];
 }
 
 test("the ledger maps all 27 product scenarios, each once, to a committed test", () => {

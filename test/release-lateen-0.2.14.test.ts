@@ -1,7 +1,7 @@
 /**
- * The published-theme evidence record for 0.2.14: the guide must name the published Lateen version the release was
- * checked with, every renderer area it claims is present in the contract surface, and the release workflow must keep
- * the published-theme harness rather than only a local checkout, comparing against the previous release as the baseline.
+ * The published-theme evidence record for 0.2.14: the guide must name the published Lateen version the manual check
+ * used, every renderer area it claims is present in the contract surface, and the release workflow must build with the
+ * tarball packed from its pinned Lateen checkout, comparing against the previous release as the baseline.
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -31,7 +31,7 @@ test("the theme contract keeps major 1 and the documented minor, and every claim
   }
 });
 
-test("the release workflow still builds the candidate with the published theme tarball", () => {
+test("the release workflow still builds the candidate with its pinned Lateen checkout tarball", () => {
   assert.match(workflow, /scripts\/release-compat\.ts/);
   assert.match(workflow, /--theme "\$RUNNER_TEMP"\/theme\/velella-lateen-\*\.tgz/);
   // The workflow compares against the previous release as the baseline; the exact version advances each release.

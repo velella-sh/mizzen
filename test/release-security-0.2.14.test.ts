@@ -186,7 +186,7 @@ test("release security: a public build withholds a private page, record, and blo
     assert.equal(readFileSync(join(out, "index.html"), "utf8").includes(RELEASE_BLOCK), false, "the private block reached the public HTML");
     assert.equal(readFileSync(join(out, "index.md"), "utf8").includes(RELEASE_BLOCK), false, "the private block reached the twin");
     assert.equal(readFileSync(join(out, "llms-full.txt"), "utf8").includes(RELEASE_BLOCK), false, "the private block reached llms-full");
-    assert.deepEqual(releaseCanaries(out, [RELEASE_PRIVATE, RELEASE_RECORD]), []);
+    assert.deepEqual(releaseCanaries(out, [RELEASE_PRIVATE, RELEASE_RECORD, RELEASE_BLOCK]), []);
     console.log("release security: private page, record, and block canaries absent from the public build");
   } finally {
     rmSync(parent, { recursive: true, force: true });
@@ -212,9 +212,14 @@ test("release security: a search sync receipt records counts and a digest but ne
   await withSearchIndex(async (index) => {
     await withFakeHost(answer, async (endpoint) => {
       const receipt = await syncSearch({ index, target: { ...target, endpoint }, credentials });
-      assert.notEqual(receipt.outcome, "failed");
+      assert.equal(receipt.outcome, "verified");
+      assert.equal(receipt.verification?.matches, 2);
+      assert.equal(typeof receipt.verification?.query, "string");
+      assert.match(receipt.digest, /^[0-9a-f]{64}$/);
+      assert.deepEqual(Object.keys(receipt.counts).sort(), ["added", "deleted", "unchanged", "updated"]);
+      assert.ok(Object.values(receipt.counts).every((count) => Number.isInteger(count) && count >= 0));
       assert.equal(JSON.stringify(receipt).includes(RELEASE_SECRET), false);
-      console.log(`release security: ${receipt.outcome} receipt carries no write credential`);
+      console.log(`release security: ${receipt.outcome} receipt carries its counts and digest but no write credential`);
     });
   });
 });

@@ -66,8 +66,9 @@ again from the exact npm version.
 
 - **Public entry:** `mizzen doctor`, `SECURITY_REVIEW_VERSION = 2`, and `schema/security-review.schema.json`.
 - **What changed:** the threat model, sandbox, providers, imports, and dependencies were reviewed; the `dependency-audit`
-  check joins the `untrusted-dependency` boundary; and `mizzen doctor` measures `npm audit` and the package tarball
-  against `footprint/budget.json`.
+  check joins the `untrusted-dependency` boundary. The release security test feeds the measured footprint, budget, and
+  pack file list to the `dependency-audit` and `tarball-files` checks, while `mizzen doctor` runs the built-output
+  review.
 - **Migration:** none. Version 1 reports keep reading; a version 2 report adds one check.
 - **Case:** `acc-0214-final-security-review`.
 - **Example:**
