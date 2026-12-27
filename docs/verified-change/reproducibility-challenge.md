@@ -52,7 +52,7 @@ Each build record has:
 | `inputs` | yes | `{ locks, data, content }`, each a map of relative path to SHA-256. |
 | `config` | yes | `{ sha256 }`, plus `referenceDate` when the build pinned a `YYYY-MM-DD` day. |
 | `tools` | yes | `{ mizzen, node, theme: { name, version } }`. |
-| `environment` | yes | `{ timezone, locale }`, plus `lang` and `sourceDateEpoch` when the build recorded them. |
+| `environment` | yes | `{ timezone, locale }`, plus `os`, `lang` and `sourceDateEpoch` when the build recorded them. |
 | `outputs` | yes | `{ hash, files }`: the whole-output digest and every published file's digest. |
 
 Every digest is 64 lowercase hexadecimal characters. Every path is relative, uses forward slashes, and has no empty,

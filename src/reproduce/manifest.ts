@@ -78,6 +78,8 @@ export interface BuildTools {
 export interface BuildEnvironment {
   readonly timezone: string;
   readonly locale: string;
+  /** The operating system and architecture, such as `linux-x64`. */
+  readonly os?: string;
   readonly lang?: string;
   readonly sourceDateEpoch?: string;
 }
@@ -221,6 +223,7 @@ export function environmentOf(): BuildEnvironment {
   return {
     timezone: resolved.timeZone ?? "UTC",
     locale: resolved.locale ?? "en-US",
+    os: `${process.platform}-${process.arch}`,
     ...(lang === undefined || lang === "" ? {} : { lang }),
     ...(sourceDateEpoch === undefined || sourceDateEpoch === "" ? {} : { sourceDateEpoch }),
   };
@@ -384,7 +387,7 @@ export function validateBuildReport(value: unknown): string | undefined {
   if (!isRecord(environment) || typeof environment["timezone"] !== "string" || typeof environment["locale"] !== "string") {
     return "environment must name the time zone and locale";
   }
-  for (const key of ["lang", "sourceDateEpoch"]) {
+  for (const key of ["os", "lang", "sourceDateEpoch"]) {
     if (environment[key] !== undefined && typeof environment[key] !== "string") return `environment.${key} must be a string`;
   }
 
@@ -468,6 +471,7 @@ export function compareBuildReports(before: BuildReport, after: BuildReport): Bu
 
   valueDifference(environment, "timezone", before.environment.timezone, after.environment.timezone);
   valueDifference(environment, "locale", before.environment.locale, after.environment.locale);
+  valueDifference(environment, "os", before.environment.os, after.environment.os);
   valueDifference(environment, "lang", before.environment.lang, after.environment.lang);
   valueDifference(environment, "sourceDateEpoch", before.environment.sourceDateEpoch, after.environment.sourceDateEpoch);
 
@@ -543,6 +547,9 @@ export async function preflightReport(
   }
   if (target.environment.locale !== environment.locale) {
     problems.push({ category: "environment", message: `the report was built in locale ${target.environment.locale}, but this is ${environment.locale}`, fatal: false });
+  }
+  if (target.environment.os !== undefined && target.environment.os !== environment.os) {
+    problems.push({ category: "environment", message: `the report was built on ${target.environment.os}, but this is ${environment.os}`, fatal: false });
   }
   return { ok: problems.every((problem) => !problem.fatal), problems };
 }
