@@ -53,8 +53,7 @@ aggregate pass.
 
 | Check | What it proves | Result |
 | --- | --- | --- |
-| Private page and record | A page with `visibility: [staff]` and a collection with `visibility: private` are absent from a public build, and their canary text appears in no output file, including HTML, page JSON, Markdown twins, `llms.txt`, `llms-full.txt`, source map, sitemap, feeds, search index, and the access manifest. | pass |
-| Private block | A `:::private` block in a public page is absent from that page's rendered HTML, its Markdown twin, and `llms-full.txt` in a public build. | pass |
+| Private page, record, and block | A page with `visibility: [staff]` and a collection with `visibility: private` are absent from a public build, and their canary text appears in no output file, including HTML, page JSON, Markdown twins, `llms.txt`, `llms-full.txt`, source map, sitemap, feeds, search index, and the access manifest. A `:::private` block in a public page is absent from that page's rendered HTML, its Markdown twin, and `llms-full.txt` in a public build. | pass |
 | Remote bind | `mizzen mcp --bind 0.0.0.0` without `--credentials` exits 2 with `Refusing to bind`, so an unauthenticated remote gateway never listens. | pass |
 | Credential in a receipt | A search sync against a fake host returns a verified receipt whose JSON contains the digest and counts but not the synthetic write credential. | pass |
 | Untrusted provider output | A provider answer with no valid citation is refused as `unsupported-answer`/`unknown`, so its text never becomes a published claim. | pass |

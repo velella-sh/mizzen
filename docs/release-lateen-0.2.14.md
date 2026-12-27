@@ -8,7 +8,7 @@ published theme), and the same site was built with the baseline and with the can
 theme @velella/lateen@0.2.8: canonical, base assets, Mermaid, and redirects keep the base
 @velella/mizzen@0.2.13 vs <candidate>: 0 missing, 0 changed, 0 added, 0 canonical,
 redirects same, 0 sitemap; urls 0 page, 0 record; config 0;
-cli -0/+0 commands (+2 options); contracts -0/+55 types
+cli -0/+0 commands; contracts -0/+55 types
 ```
 
 | Claim | Evidence | Result |
