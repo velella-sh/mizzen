@@ -96,6 +96,20 @@ test("the reader refuses non-objects, bad months, empty releases, and duplicate 
     { path: "/releases/2", code: "support.duplicate-version" },
     { path: "/releases/3", code: "support.duplicate-version" },
   ]);
+  const combined = { ...valid, owner: "docs", releases: [...valid.releases, valid.releases[0]!] };
+  assert.deepEqual(pairs(parseSupportMatrix(combined).problems), [
+    { path: "/owner", code: "support.unknown-key" },
+    { path: "/releases/2", code: "support.duplicate-version" },
+  ]);
+  const escaped = {
+    ...valid,
+    "a/b": true,
+    releases: [{ ...valid.releases[0]!, "x~y": true }, ...valid.releases.slice(1)],
+  };
+  assert.deepEqual(pairs(parseSupportMatrix(escaped).problems), [
+    { path: "/a~1b", code: "support.unknown-key" },
+    { path: "/releases/0/x~0y", code: "support.unknown-key" },
+  ]);
 });
 
 test("month arithmetic clamps to the last day of a shorter month", () => {

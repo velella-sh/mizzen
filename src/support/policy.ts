@@ -43,6 +43,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/** Escapes one JSON Pointer segment so a key containing `~` or `/` resolves to the field it names. */
+function pointerSegment(key: string): string {
+  return key.replaceAll("~", "~0").replaceAll("/", "~1");
+}
+
 function byCode(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
@@ -92,7 +97,7 @@ function releaseProblems(value: unknown, path: string): SupportProblem[] {
   const problems: SupportProblem[] = [];
   for (const key of Object.keys(value)) {
     if (!(RELEASE_KEYS as readonly string[]).includes(key)) {
-      problems.push(problem(`${path}/${key}`, "support.unknown-key", `Remove ${key}; version 1 does not name that release field.`));
+      problems.push(problem(`${path}/${pointerSegment(key)}`, "support.unknown-key", `Remove ${key}; version 1 does not name that release field.`));
     }
   }
   if (typeof value["version"] !== "string" || !RELEASE.test(value["version"])) {
@@ -117,7 +122,7 @@ export function parseSupportMatrix(value: unknown): SupportMatrixParseResult {
   const problems: SupportProblem[] = [];
   for (const key of Object.keys(value)) {
     if (!(KEYS as readonly string[]).includes(key)) {
-      problems.push(problem(`/${key}`, "support.unknown-key", `Remove /${key}; version 1 does not name that field.`));
+      problems.push(problem(`/${pointerSegment(key)}`, "support.unknown-key", `Remove /${key}; version 1 does not name that field.`));
     }
   }
   if (value["version"] !== SUPPORT_POLICY_VERSION) {
@@ -142,16 +147,15 @@ export function parseSupportMatrix(value: unknown): SupportMatrixParseResult {
     problems.push(problem("/releases", "support.releases", "Write releases as a non-empty list."));
   } else {
     releases.forEach((entry, index) => problems.push(...releaseProblems(entry, `/releases/${index}`)));
-    if (problems.length === 0) {
-      const seen = new Set<string>();
-      releases.forEach((entry, index) => {
-        const version = (entry as SupportRelease).version;
-        if (seen.has(version)) {
-          problems.push(problem(`/releases/${index}`, "support.duplicate-version", `\`${version}\` appears more than once; keep one release entry.`));
-        }
-        seen.add(version);
-      });
-    }
+    const seen = new Set<string>();
+    releases.forEach((entry, index) => {
+      if (!isRecord(entry) || typeof entry["version"] !== "string" || !RELEASE.test(entry["version"])) return;
+      const version = entry["version"];
+      if (seen.has(version)) {
+        problems.push(problem(`/releases/${index}`, "support.duplicate-version", `\`${version}\` appears more than once; keep one release entry.`));
+      }
+      seen.add(version);
+    });
   }
   if (problems.length > 0) return { problems: orderedProblems(problems) };
   return {
