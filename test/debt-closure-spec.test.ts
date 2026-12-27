@@ -223,6 +223,11 @@ test("the scanner reads JSX comments and text in .tsx files", () => {
     "const f = <T,>(x: T) => x; // shortcut: one",
     "const g = 1; // shortcut: two",
     "const generic = <T extends unknown>(x: T) => x; // shortcut: three",
+    "const f2 = <T,>(x: T): T => x; // shortcut: with return type",
+    "const g2 = <T extends object>(x: T): T => x; // shortcut: constrained return type",
+    "const v = <div>(x) => y</div>; // shortcut: child arrow text",
+    'const prop2 = <div title={/* don\'t */ "x"} />; // shortcut: apostrophe in prop comment',
+    "const prop3 = <div title={/'/} />; // shortcut: regex in prop",
   ];
   assert.deepEqual(
     scanShortcutMarkers(lines.join("\n"), "src/example.tsx").map((marker) => [marker.line, marker.column]),
@@ -235,6 +240,11 @@ test("the scanner reads JSX comments and text in .tsx files", () => {
       [12, lines[11]!.indexOf("shortcut:") + 1],
       [13, lines[12]!.indexOf("shortcut:") + 1],
       [14, lines[13]!.indexOf("shortcut:") + 1],
+      [15, lines[14]!.indexOf("shortcut:") + 1],
+      [16, lines[15]!.indexOf("shortcut:") + 1],
+      [17, lines[16]!.indexOf("shortcut:") + 1],
+      [18, lines[17]!.indexOf("shortcut:") + 1],
+      [19, lines[18]!.indexOf("shortcut:") + 1],
     ],
   );
 });

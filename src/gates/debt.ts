@@ -220,9 +220,37 @@ export function scanShortcutMarkers(text: string, path: string): ShortcutMarker[
   const markers: ShortcutMarker[] = [];
   lines.forEach((line, index) => {
     const maskedLine = masked[index] ?? "";
-    const stripped = maskedLine.replace(/^\s*(?:(?:\/\/|\/\*+|\*)\s*)*/u, "");
-    if (!stripped.startsWith("shortcut:")) return;
-    markers.push({ path, line: index + 1, column: maskedLine.indexOf("shortcut:") + 1, text: line.trim() });
+    const add = (contentStart: number): void => {
+      let start = contentStart;
+      while (start < maskedLine.length && /\s/u.test(maskedLine[start]!)) start++;
+      if (maskedLine.startsWith("shortcut:", start)) {
+        markers.push({ path, line: index + 1, column: start + 1, text: line.trim() });
+      }
+    };
+    let i = 0;
+    while (i < maskedLine.length) {
+      const ch = maskedLine[i]!;
+      if (/\s/u.test(ch)) {
+        i++;
+        continue;
+      }
+      if (ch === "/" && maskedLine[i + 1] === "/") {
+        add(i + 2);
+        break;
+      }
+      if (ch === "/" && maskedLine[i + 1] === "*") {
+        add(i + 2);
+        const close = maskedLine.indexOf("*/", i + 2);
+        if (close === -1) break;
+        i = close + 2;
+        continue;
+      }
+      if (ch === "*" && maskedLine[i + 1] !== "/") {
+        add(i + 1);
+        break;
+      }
+      i++;
+    }
   });
   return markers;
 }

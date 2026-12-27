@@ -200,9 +200,9 @@ function maskCode(text: string, start: number, end: number, tsx: boolean, out: s
       }
       jsxText = false;
     }
-    if (tsx && ch === "<" && (jsxDepth > 0 || looksLikeJsxStart(text, i))) {
+    if (tsx && ch === "<" && (jsxDepth > 0 || looksLikeJsxStart(text, i) || text[i + 1] === "/")) {
       const tag = jsxTagAt(text, i, end);
-      if (tag !== undefined && !(!tag.closing && !tag.selfClosing && isGenericArrowAfter(text, tag.end, end))) {
+      if (tag !== undefined && !(!tag.closing && !tag.selfClosing && !hasClosingTagAfter(text, tag) && isGenericArrowAfter(text, tag, end))) {
         maskJsxTag(text, i, tag.end, tsx, out);
         i = tag.end;
         if (tag.closing) {
@@ -372,14 +372,53 @@ function maskJsxTag(text: string, from: number, to: number, tsx: boolean, out: s
   }
 }
 
+/** True when a closing tag for this JSX tag's name follows, so an arrow-looking child text is not a generic arrow. */
+function hasClosingTagAfter(text: string, tag: { readonly name: string; readonly end: number }): boolean {
+  return tag.name !== "" && text.indexOf(`</${tag.name}`, tag.end) !== -1;
+}
+
 /** True when the token after a candidate opening tag is a generic arrow parameter list, so it is not JSX. */
-function isGenericArrowAfter(text: string, index: number, end: number): boolean {
-  let j = index;
+function isGenericArrowAfter(text: string, tag: { readonly end: number }, end: number): boolean {
+  let j = tag.end;
   while (j < end && /\s/u.test(text[j]!)) j += 1;
   if (text[j] !== "(") return false;
   let depth = 0;
-  for (; j < end; j += 1) {
+  while (j < end) {
     const c = text[j]!;
+    if (c === "/" && text[j + 1] === "/") {
+      while (j < end && text[j] !== "\n") j++;
+      continue;
+    }
+    if (c === "/" && text[j + 1] === "*") {
+      j += 2;
+      while (j < end && !(text[j] === "*" && text[j + 1] === "/")) j++;
+      if (j < end) j += 2;
+      continue;
+    }
+    if (c === '"' || c === "'" || c === "`") {
+      const quote = c;
+      j++;
+      while (j < end) {
+        const q = text[j]!;
+        if (q === "\\") {
+          j += 2;
+          continue;
+        }
+        if (q === quote) {
+          j++;
+          break;
+        }
+        j++;
+      }
+      continue;
+    }
+    if (c === "/" && isRegexStart(text, j)) {
+      const regexEnd = endOfRegex(text, j);
+      if (regexEnd !== undefined) {
+        j = regexEnd;
+        continue;
+      }
+    }
     if (c === "(") depth++;
     else if (c === ")") {
       depth--;
@@ -388,24 +427,67 @@ function isGenericArrowAfter(text: string, index: number, end: number): boolean 
         break;
       }
     }
+    j++;
   }
   if (depth !== 0) return false;
   while (j < end && /\s/u.test(text[j]!)) j += 1;
+  if (text[j] === ":") {
+    j++;
+    let bracket = 0;
+    while (j < end) {
+      const c = text[j]!;
+      if (c === "/" && text[j + 1] === "/") {
+        while (j < end && text[j] !== "\n") j++;
+        continue;
+      }
+      if (c === "/" && text[j + 1] === "*") {
+        j += 2;
+        while (j < end && !(text[j] === "*" && text[j + 1] === "/")) j++;
+        if (j < end) j += 2;
+        continue;
+      }
+      if (c === '"' || c === "'" || c === "`") {
+        const quote = c;
+        j++;
+        while (j < end) {
+          const q = text[j]!;
+          if (q === "\\") {
+            j += 2;
+            continue;
+          }
+          if (q === quote) {
+            j++;
+            break;
+          }
+          j++;
+        }
+        continue;
+      }
+      if (bracket === 0 && c === ";") return false;
+      if (bracket === 0 && c === "=" && text[j + 1] === ">") return true;
+      if (c === "(" || c === "{" || c === "[" || c === "<") bracket++;
+      else if (c === ")" || c === "}" || c === "]" || c === ">") bracket = Math.max(0, bracket - 1);
+      j++;
+    }
+    return false;
+  }
   return text[j] === "=" && text[j + 1] === ">";
 }
 
-/** One JSX tag at `index`: where it ends and whether it opens, closes, or closes itself. */
-function jsxTagAt(text: string, index: number, end: number): { end: number; closing: boolean; selfClosing: boolean } | undefined {
+/** One JSX tag at `index`: where it ends, its name, and whether it opens, closes, or closes itself. */
+function jsxTagAt(text: string, index: number, end: number): { end: number; name: string; closing: boolean; selfClosing: boolean } | undefined {
   let j = index + 1;
   if (j >= end) return undefined;
   const closing = text[j] === "/";
   if (closing) j++;
-  if (text[j] === ">") return { end: j + 1, closing, selfClosing: false };
+  if (text[j] === ">") return { end: j + 1, name: "", closing, selfClosing: false };
   if (!/[A-Za-z_$]/u.test(text[j] ?? "")) return undefined;
+  const nameStart = j;
   while (j < end && /[A-Za-z0-9._:-]/u.test(text[j]!)) j++;
+  const name = text.slice(nameStart, j);
   if (closing) {
     while (j < end && /\s/u.test(text[j]!)) j++;
-    return text[j] === ">" ? { end: j + 1, closing: true, selfClosing: false } : undefined;
+    return text[j] === ">" ? { end: j + 1, name, closing: true, selfClosing: false } : undefined;
   }
   let brace = 0;
   let quote: string | undefined;
@@ -418,6 +500,25 @@ function jsxTagAt(text: string, index: number, end: number): { end: number; clos
       }
       if (c === quote) quote = undefined;
       continue;
+    }
+    if (c === "/" && text[j + 1] === "/") {
+      while (j < end && text[j] !== "\n") j++;
+      j--;
+      continue;
+    }
+    if (c === "/" && text[j + 1] === "*") {
+      j += 2;
+      while (j < end && !(text[j] === "*" && text[j + 1] === "/")) j++;
+      if (j < end) j += 2;
+      j--;
+      continue;
+    }
+    if (c === "/" && brace > 0 && isRegexStart(text, j)) {
+      const regexEnd = endOfRegex(text, j);
+      if (regexEnd !== undefined && regexEnd <= end) {
+        j = regexEnd - 1;
+        continue;
+      }
     }
     if (c === '"' || c === "'" || c === "`") {
       quote = c;
@@ -434,7 +535,7 @@ function jsxTagAt(text: string, index: number, end: number): { end: number; clos
     if (brace === 0 && c === ">") {
       let k = j - 1;
       while (k > index && /\s/u.test(text[k]!)) k -= 1;
-      return { end: j + 1, closing: false, selfClosing: text[k] === "/" };
+      return { end: j + 1, name, closing: false, selfClosing: text[k] === "/" };
     }
   }
   return undefined;
