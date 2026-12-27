@@ -49,7 +49,7 @@ function isStatus(value: unknown): value is "resolved" | "scheduled" {
 
 function isRelativePath(value: unknown, pattern: RegExp): value is string {
   if (typeof value !== "string" || !pattern.test(value) || value.startsWith("/")) return false;
-  return !value.split("/").includes("..");
+  return !value.split("/").some((segment) => segment === "." || segment === "..");
 }
 
 function isPositiveInteger(value: unknown): value is number {

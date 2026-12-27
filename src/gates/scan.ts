@@ -202,8 +202,8 @@ function maskCode(text: string, start: number, end: number, tsx: boolean, out: s
     }
     if (tsx && ch === "<" && (jsxDepth > 0 || looksLikeJsxStart(text, i))) {
       const tag = jsxTagAt(text, i, end);
-      if (tag !== undefined) {
-        blankSpan(text, i, tag.end, out);
+      if (tag !== undefined && !(!tag.closing && !tag.selfClosing && isGenericArrowAfter(text, tag.end, end))) {
+        maskJsxTag(text, i, tag.end, tsx, out);
         i = tag.end;
         if (tag.closing) {
           jsxDepth = Math.max(0, jsxDepth - 1);
@@ -336,6 +336,62 @@ function looksLikeJsxStart(text: string, index: number): boolean {
   let start = previous + 1;
   while (start > 0 && /[A-Za-z0-9_$]/u.test(text[start - 1]!)) start -= 1;
   return ["return", "case", "yield", "await", "default", "else"].includes(text.slice(start, previous + 1));
+}
+
+/** Mask a JSX tag, recursing into attribute `{...}` expressions so comments inside them stay visible. */
+function maskJsxTag(text: string, from: number, to: number, tsx: boolean, out: string[]): void {
+  let i = from;
+  while (i < to) {
+    const ch = text[i]!;
+    if (ch === "{") {
+      out.push(" ");
+      i++;
+      i = maskCode(text, i, to, tsx, out, true);
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === "`") {
+      let j = i + 1;
+      while (j < to) {
+        const c = text[j]!;
+        if (c === "\\") {
+          j += 2;
+          continue;
+        }
+        if (c === ch) {
+          j++;
+          break;
+        }
+        j++;
+      }
+      blankSpan(text, i, j, out);
+      i = j;
+      continue;
+    }
+    out.push(ch === "\n" ? "\n" : " ");
+    i++;
+  }
+}
+
+/** True when the token after a candidate opening tag is a generic arrow parameter list, so it is not JSX. */
+function isGenericArrowAfter(text: string, index: number, end: number): boolean {
+  let j = index;
+  while (j < end && /\s/u.test(text[j]!)) j += 1;
+  if (text[j] !== "(") return false;
+  let depth = 0;
+  for (; j < end; j += 1) {
+    const c = text[j]!;
+    if (c === "(") depth++;
+    else if (c === ")") {
+      depth--;
+      if (depth === 0) {
+        j++;
+        break;
+      }
+    }
+  }
+  if (depth !== 0) return false;
+  while (j < end && /\s/u.test(text[j]!)) j += 1;
+  return text[j] === "=" && text[j + 1] === ">";
 }
 
 /** One JSX tag at `index`: where it ends and whether it opens, closes, or closes itself. */

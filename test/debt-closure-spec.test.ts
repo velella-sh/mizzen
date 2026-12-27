@@ -79,6 +79,8 @@ test("the published schema accepts both valid ledgers and refuses the invalid on
   const traversing = { ...scheduled, path: "../src/sample.ts" };
   assert.equal(validate({ ...valid, entries: [traversing] }), false);
   assert.deepEqual(positions(parseDebtLedger({ ...valid, entries: [traversing] }).problems), [["/entries/0/path", "debt.path"]]);
+  const dotted = { ...scheduled, path: "src/./sample.ts" };
+  assert.equal(validate({ ...valid, entries: [dotted] }), false);
 });
 
 test("the invalid fixture gives one positioned problem for every shape and scope refusal", () => {
@@ -117,6 +119,8 @@ test("duplicates, non-objects, and an entry outside the scope are refused", () =
   assert.deepEqual(positions(parseDebtLedger({ ...valid, scope: [] }).problems), [["/scope", "debt.scope"]]);
   const outside = { ...valid, entries: [{ ...valid.entries[0]!, path: "docs/sample.ts" }] };
   assert.deepEqual(positions(parseDebtLedger(outside).problems), [["/entries/0/path", "debt.scope"]]);
+  const dotted = { ...valid, entries: [{ ...valid.entries[0]!, path: "src/./sample.ts" }] };
+  assert.deepEqual(positions(parseDebtLedger(dotted).problems), [["/entries/0/path", "debt.path"]]);
   assert.deepEqual(positions(parseDebtLedger({ ...valid, "a/b": true }).problems), [["/a~1b", "debt.unknown-key"]]);
   const escaped = { ...valid, entries: [{ ...valid.entries[0]!, "x~y": 1 }] };
   assert.deepEqual(positions(parseDebtLedger(escaped).problems), [["/entries/0/x~0y", "debt.unknown-key"]]);
@@ -211,6 +215,14 @@ test("the scanner reads JSX comments and text in .tsx files", () => {
     "const view4 = <p>see // shortcut: shown</p>;",
     "const view5 = <p>see /* shortcut: shown */</p>;",
     "// shortcut: after JSX text",
+    'const prop = <div title={/* shortcut: attr */ "x"} />;',
+    "const handler = <div onClick={() => {",
+    "  // shortcut: attr line",
+    "  go();",
+    "}} />;",
+    "const f = <T,>(x: T) => x; // shortcut: one",
+    "const g = 1; // shortcut: two",
+    "const generic = <T extends unknown>(x: T) => x; // shortcut: three",
   ];
   assert.deepEqual(
     scanShortcutMarkers(lines.join("\n"), "src/example.tsx").map((marker) => [marker.line, marker.column]),
@@ -218,6 +230,11 @@ test("the scanner reads JSX comments and text in .tsx files", () => {
       [1, lines[0]!.indexOf("shortcut:") + 1],
       [2, lines[1]!.indexOf("shortcut:") + 1],
       [6, lines[5]!.indexOf("shortcut:") + 1],
+      [7, lines[6]!.indexOf("shortcut:") + 1],
+      [9, lines[8]!.indexOf("shortcut:") + 1],
+      [12, lines[11]!.indexOf("shortcut:") + 1],
+      [13, lines[12]!.indexOf("shortcut:") + 1],
+      [14, lines[13]!.indexOf("shortcut:") + 1],
     ],
   );
 });
