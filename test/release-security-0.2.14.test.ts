@@ -28,6 +28,7 @@ import {
   parseSecurityReviewReport,
   sandboxChecks,
   serializeSecurityReviewReport,
+  tarballFilesCheck,
   threatModelOf,
   uncitedRefusedCheck,
 } from "../src/security/review.ts";
@@ -125,6 +126,12 @@ test(`${CASE}: npm audit stays within the committed dependency budget`, () => {
   const findings = checkDependencyFootprint(report, budget).findings;
   assert.deepEqual(findings.filter((finding) => finding.code.startsWith("footprint.audit")), [], "an audit overage is listed by `npm run footprint`");
   assert.equal(dependencyAuditCheck(report, budget).status, "passed");
+
+  const entry = (Array.isArray(pack) ? pack[0] : pack) as { files?: { path?: unknown }[] };
+  const paths = (entry.files ?? []).flatMap((file) => (typeof file.path === "string" ? [file.path] : []));
+  const tarball = tarballFilesCheck(paths);
+  assert.equal(tarball.status, "passed", tarball.detail);
+  assert.equal(tarball.inspected, report.pack.files);
 });
 
 /** Writes a small file tree under `root`. */
