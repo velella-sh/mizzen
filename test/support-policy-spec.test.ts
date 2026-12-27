@@ -81,6 +81,11 @@ test("the published schema refuses an unknown key, version, node range, empty re
   assert.equal(validate({ ...valid, node: "24" }), false);
   assert.equal(validate({ ...valid, releases: [] }), false);
   assert.equal(validate({ ...valid, releases: [{ version: "0.2.13", released: "2026-13-01", securityBackport: true }] }), false);
+  assert.equal(validate({ ...valid, releases: [{ version: "0.2.13", released: "2026-02-30", securityBackport: true }] }), false);
+  assert.equal(validate({ ...valid, releases: [{ version: "0.2.13", released: "0000-01-01", securityBackport: true }] }), false);
+  assert.equal(validate({ ...valid, releases: [{ version: "0.2.13", released: "2026-04-31", securityBackport: true }] }), false);
+  assert.equal(validate({ ...valid, releases: [{ version: "0.2.13", released: "2024-02-29", securityBackport: true }] }), true, "a leap day is a real date");
+  assert.equal(validate({ ...valid, releases: [{ version: "0.2.13", released: "2026-02-29", securityBackport: true }] }), false);
   assert.equal(validate({ ...valid, releases: [{ version: "0.2.13", released: "2026-12-13", securityBackport: "yes" }] }), false);
 });
 
@@ -153,6 +158,10 @@ test("the check reports a missing block, a node mismatch, and an unlisted packag
     missing.problems.map(({ path, code, line, column }) => ({ path, code, line, column })),
     [{ path: "SECURITY.md", code: "support.security-block", line: 1, column: 1 }],
   );
+
+  const duplicated = checkSupportPolicy(matrix, { ...base, security: `${base.security}\n${renderSupportMatrix(matrix)}\n` });
+  assert.equal(duplicated.passed, false);
+  assert.deepEqual(pairs(duplicated.problems), [{ path: "SECURITY.md", code: "support.security-block" }]);
 
   const node = checkSupportPolicy(matrix, { ...base, nodeEngine: ">=25" });
   assert.deepEqual(pairs(node.problems), [{ path: "/node", code: "support.node-mismatch" }]);

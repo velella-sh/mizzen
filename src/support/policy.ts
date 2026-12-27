@@ -221,12 +221,13 @@ function securityProblems(matrix: SupportMatrix, security: string): SupportProbl
   const lines = security.split("\n");
   const start = lines.indexOf(SUPPORT_MATRIX_START);
   const end = lines.indexOf(SUPPORT_MATRIX_END);
-  if (start < 0 || end < 0 || end < start) {
+  const duplicated = start !== lines.lastIndexOf(SUPPORT_MATRIX_START) || end !== lines.lastIndexOf(SUPPORT_MATRIX_END);
+  if (start < 0 || end < 0 || end < start || duplicated) {
     return [
       problem(
         "SECURITY.md",
         "support.security-block",
-        `Add the support matrix block between ${SUPPORT_MATRIX_START} and ${SUPPORT_MATRIX_END}.`,
+        `Add one support matrix block between ${SUPPORT_MATRIX_START} and ${SUPPORT_MATRIX_END}.`,
         1,
         1,
       ),
