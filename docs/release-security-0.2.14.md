@@ -45,11 +45,28 @@ turns a measured `DependencyFootprintReport` into a security check: it is `not-a
 footprint (as in `mizzen doctor`), `passed` inside the budget, and `failed` at `package-lock.json` with the advisories
 named when a severity is over its allowance.
 
+## Release security and data-leakage fixtures
+
+`test/release-security-0.2.14.test.ts` also runs the candidate's release-level security and data-leakage fixtures on the
+checkout. Each check prints one result line, so a release run records a result per requirement rather than one
+aggregate pass.
+
+| Check | What it proves | Result |
+| --- | --- | --- |
+| Private page, record, and block | A page with `visibility: [staff]` and a collection with `visibility: private` are absent from a public build, and their canary text appears in no output file, including HTML, page JSON, Markdown twins, `llms.txt`, `llms-full.txt`, source map, sitemap, feeds, search index, and the access manifest. A `:::private` block in a public page is absent from that page's rendered HTML, its Markdown twin, and `llms-full.txt` in a public build. | pass |
+| Remote bind | `mizzen mcp --bind 0.0.0.0` without `--credentials` exits 2 with `Refusing to bind`, so an unauthenticated remote gateway never listens. | pass |
+| Credential in a receipt | A search sync against a fake host returns a verified receipt whose JSON contains the digest and counts but not the synthetic write credential. | pass |
+| Untrusted provider output | A provider answer with no valid citation is refused as `unsupported-answer`/`unknown`, so its text never becomes a published claim. | pass |
+
+The checks use synthetic values (`PRIVATE-CANARY-0214`, `BLOCK-CANARY-0214`, `RECORD-CANARY-0214`,
+`synthetic-write-key-0214`, `uncited-provider-canary-0214`) that exist nowhere in the scanned build output, so a hit is a
+leak and not a fixture match.
+
 ## Evidence
 
 | Area | Command | Result |
 | --- | --- | --- |
-| Threat model, sandbox, providers, imports, dependencies | `node --test test/release-security-0.2.14.test.ts` | 5 tests pass |
+| Threat model, sandbox, providers, imports, dependencies, and release fixtures | `node --test test/release-security-0.2.14.test.ts` | 9 tests pass |
 | Contract and fixtures | `node --test test/security-review-spec.test.ts` | 11 tests pass |
 | Dependency budget | `npm run footprint` | 0 findings |
 | Security report through the doctor | `node --test test/security-review-doctor.test.ts` | passes |

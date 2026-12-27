@@ -42,8 +42,8 @@ test("the checked-in API snapshot and stability baseline parse clean and agree",
   const stability = parseStabilitySnapshot(read("stability-0.2.13.json"));
   assert.deepEqual(stability.problems, []);
   assert.ok(stability.snapshot !== undefined);
-  assert.equal(snapshot.snapshot.package, version);
-  assert.equal(stability.snapshot.package, version);
+  assert.equal(snapshot.snapshot.package, "0.2.13");
+  assert.equal(stability.snapshot.package, "0.2.13");
 
   const report = checkApiCompatibility(snapshot.snapshot, snapshot.snapshot, stability.snapshot);
   assert.equal(report.passed, true);

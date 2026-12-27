@@ -10,6 +10,7 @@ agree.
 <!-- support-policy:start -->
 | Version | Released | Supported until | Security backports until |
 | --- | --- | --- | --- |
+| `0.2.14` | 2026-12-27 | 2027-06-27 | 2027-12-27 |
 | `0.2.13` | 2026-12-13 | 2027-06-13 | 2027-12-13 |
 
 Node.js: `>=24`. Support period: `6` months. Security backports: `12` months.

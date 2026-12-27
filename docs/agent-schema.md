@@ -49,7 +49,7 @@ invalid input) to their meaning. `mizzen agent schema contract` prints:
   "ok": true,
   "command": "agent.schema",
   "name": "contract",
-  "package": "0.2.13",
+  "package": "0.2.14",
   "contracts": [{ "surface": "api", "id": "snapshot", "version": "1" }],
   "policy": "A contract version changes only after the baseline deprecates it with a replacement and the candidate reaches removeIn; a theme minor bump is additive."
 }
