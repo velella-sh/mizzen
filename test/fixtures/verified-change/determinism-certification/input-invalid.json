@@ -1,0 +1,132 @@
+{
+  "version": 2,
+  "extra": true,
+  "runs": [
+    {
+      "id": "dup",
+      "inputs": {
+        "locks": {
+          "mizzen.lock.json": "e88d5e449d39821e466ccf5ca605cf9d84ca327d06e4d35c507faaf52fce4fdf",
+          "urls.lock.json": "7309861313a37218b37a01331339ce1760a14733db4a5283fed81a8eb9e5d379"
+        },
+        "data": {
+          "data/authors.json": "c675c94d269a19bab57606ead3572b5158220252e1a11342a1ed54436cf9fe0b"
+        },
+        "content": {
+          "index.md": "81417c65a353dd9a39985292541172f4fb54bb4f749bf3968a8462c173af0d23",
+          "guide/start.md": "eaf2f1be2e699bd5d62bd7b47a5af4a95b3a1b443efb32557d12586eb1d12aa9"
+        }
+      },
+      "config": {
+        "sha256": "66f8c34ace5681e45c1c9d97707be001e296f44dc5e4bc7ab108b07a69613a62",
+        "referenceDate": "2026-12-06"
+      },
+      "tools": {
+        "mizzen": "0.2.14",
+        "node": "24.5.0",
+        "theme": {
+          "name": "@velella/lateen",
+          "version": "0.2.14"
+        }
+      },
+      "environment": {
+        "timezone": "UTC",
+        "locale": "",
+        "os": "linux-x64",
+        "lang": "C.UTF-8"
+      },
+      "outputs": {
+        "hash": "686cdfc48adf947f443073c378f624d8b6f201cb282c188933d72448c10f0d7b",
+        "files": {
+          "assets/site.css": "b2ec58fbff15367b84dc6c719cdc9fe989346bc1b2bba37695ffd6364f1053f5",
+          "guide/start/index.html": "a8fe862fdcc55c8a11a47efa61abc5a992d2a4ccc10080c0e4cc052b19ae1823",
+          "index.html": "ce400ad3d8454b4f54409b3471e3a439a48cbdb5e26d3097d22e4a6a343f76b2"
+        }
+      },
+      "surprise": "no"
+    },
+    {
+      "id": "dup",
+      "inputs": {
+        "locks": {
+          "mizzen.lock.json": "e88d5e449d39821e466ccf5ca605cf9d84ca327d06e4d35c507faaf52fce4fdf",
+          "urls.lock.json": "7309861313a37218b37a01331339ce1760a14733db4a5283fed81a8eb9e5d379"
+        },
+        "data": {
+          "data/authors.json": "c675c94d269a19bab57606ead3572b5158220252e1a11342a1ed54436cf9fe0b"
+        },
+        "content": {
+          "../outside.md": "428dc9a481edd47ebdf6ae5b8c02a7057595bb0a61261ffe9c99976d8f335625",
+          "index.md": "not-a-digest"
+        }
+      },
+      "config": {
+        "sha256": "66f8c34ace5681e45c1c9d97707be001e296f44dc5e4bc7ab108b07a69613a62",
+        "referenceDate": "06-12-2026"
+      },
+      "tools": {
+        "mizzen": "0.2.14",
+        "node": "24.5.0",
+        "theme": {
+          "name": "@velella/lateen",
+          "version": "0.2.14"
+        }
+      },
+      "environment": {
+        "timezone": "Asia/Tehran",
+        "locale": "en-US",
+        "os": "darwin-arm64",
+        "lang": "en_US.UTF-8"
+      },
+      "outputs": {
+        "hash": "9e3ef357d3ad9ea4cd09179970777a83ce0ad12a7aae1e8c0660faf5df3bf9ac",
+        "files": {
+          "assets/site.css": "b2ec58fbff15367b84dc6c719cdc9fe989346bc1b2bba37695ffd6364f1053f5",
+          "guide/start/index.html": "a8fe862fdcc55c8a11a47efa61abc5a992d2a4ccc10080c0e4cc052b19ae1823",
+          "index.html": "ce400ad3d8454b4f54409b3471e3a439a48cbdb5e26d3097d22e4a6a343f76b2"
+        }
+      }
+    },
+    {
+      "id": "",
+      "inputs": {
+        "locks": {
+          "mizzen.lock.json": "e88d5e449d39821e466ccf5ca605cf9d84ca327d06e4d35c507faaf52fce4fdf",
+          "urls.lock.json": "7309861313a37218b37a01331339ce1760a14733db4a5283fed81a8eb9e5d379"
+        },
+        "data": {
+          "data/authors.json": "c675c94d269a19bab57606ead3572b5158220252e1a11342a1ed54436cf9fe0b"
+        },
+        "content": {
+          "index.md": "81417c65a353dd9a39985292541172f4fb54bb4f749bf3968a8462c173af0d23",
+          "guide/start.md": "eaf2f1be2e699bd5d62bd7b47a5af4a95b3a1b443efb32557d12586eb1d12aa9"
+        }
+      },
+      "config": {
+        "sha256": "66f8c34ace5681e45c1c9d97707be001e296f44dc5e4bc7ab108b07a69613a62",
+        "referenceDate": "2026-12-06"
+      },
+      "tools": {
+        "mizzen": "0.2.14",
+        "node": "22.21.0",
+        "theme": {
+          "name": "@velella/lateen",
+          "version": "0.2.14"
+        }
+      },
+      "environment": {
+        "timezone": "UTC",
+        "locale": "en-US",
+        "os": 7
+      },
+      "outputs": {
+        "hash": "686cdfc48adf947f443073c378f624d8b6f201cb282c188933d72448c10f0d7b",
+        "files": {
+          "assets/site.css": "b2ec58fbff15367b84dc6c719cdc9fe989346bc1b2bba37695ffd6364f1053f5",
+          "guide/start/index.html": "a8fe862fdcc55c8a11a47efa61abc5a992d2a4ccc10080c0e4cc052b19ae1823",
+          "index.html": "ce400ad3d8454b4f54409b3471e3a439a48cbdb5e26d3097d22e4a6a343f76b2"
+        }
+      }
+    }
+  ]
+}

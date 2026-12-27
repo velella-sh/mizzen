@@ -156,6 +156,7 @@
       "properties": {
         "timezone": { "type": "string", "minLength": 1, "description": "The resolved IANA time zone." },
         "locale": { "type": "string", "minLength": 1, "description": "The resolved locale." },
+        "os": { "type": "string", "minLength": 1, "description": "The operating system and architecture the build ran on, such as linux-x64." },
         "lang": { "type": "string", "description": "The LANG variable, when set." },
         "sourceDateEpoch": { "type": "string", "description": "SOURCE_DATE_EPOCH, when set; an output may read it." }
       }

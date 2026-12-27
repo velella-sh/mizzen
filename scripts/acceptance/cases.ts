@@ -47,6 +47,7 @@ import { acceptFinalSecurityReview } from "./final-security-review.ts";
 import { acceptPerformanceBaseline } from "./performance-baseline.ts";
 import { acceptContractFreeze } from "./contract-freeze.ts";
 import { acceptMaintenancePlaybooks } from "./maintenance-playbooks.ts";
+import { acceptDeterminismCertification } from "./determinism-certification.ts";
 import { acceptSessionBenchmark } from "./session-benchmark.ts";
 import { acceptRealProfileOptimization } from "./real-profile-optimization.ts";
 import { acceptUpgradeSimplification } from "./upgrade-simplification.ts";
@@ -2341,6 +2342,7 @@ export const CASES: readonly AcceptanceCase[] = [
   { id: "acc-0214-final-performance-baseline", title: "Read the official performance baseline twice and verify the installed gateway benchmark", run: acceptPerformanceBaseline },
   { id: "acc-0214-contract-freeze", title: "Read the frozen public contracts twice from the installed package and keep both refusals stable", run: acceptContractFreeze },
   { id: "acc-0214-maintenance-playbooks", title: "Check the five maintenance playbooks and resolve their commands twice from the installed package", run: acceptMaintenancePlaybooks },
+  { id: "acc-0214-determinism-certification", title: "Certify recorded builds across operating systems, Node versions, locales, and time zones twice from the installed package", run: acceptDeterminismCertification },
   { id: "acc-0213-upgrade-simplification", title: "Report low-touch upgrades through mizzen doctor twice from the installed package", run: acceptUpgradeSimplification },
   { id: "acc-0213-external-compatibility-lab", title: "Test themes, producers, and consumers against several Mizzen versions twice from the installed package", run: acceptExternalCompatibilityLab },
   externalEvidence,

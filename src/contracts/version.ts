@@ -94,6 +94,9 @@ export const VERIFICATION_TIMELINE_VERSION = 1;
 /** The Public Reproducibility Comparison: the public input, JSON report, and HTML rendering of two isolated builds. */
 export const REPRODUCIBILITY_COMPARISON_VERSION = 1;
 
+/** The Deterministic Output Certification: the public input and JSON report that certify recorded builds across operating systems, Node versions, locales, and time zones. */
+export const DETERMINISM_CERTIFICATION_VERSION = 1;
+
 /** The Read the Docs host configuration import: the parsed setting document and its positioned report. */
 export const READTHEDOCS_CONFIG_VERSION = 1;
 
