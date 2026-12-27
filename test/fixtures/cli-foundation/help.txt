@@ -95,7 +95,7 @@ Commands:
   trace handoff <trace.json>  Print the state, changes, decisions, and remaining work
   trace audit <audit.json>  Query, verify, export, retain, or alert on an audit ledger
   urls check [dir]          Compare record page URLs with urls.lock.json
-  verify [dir]              Check a built folder against its manifest, or a validation report (--validation)
+  verify [dir]              Check a built folder against its manifest, or a validation or soak report (--validation, --soak)
   versions snapshot <vN> [dir]
                             Copy the current pages and navigation into a new version folder
   surface [dir]             Report public-surface documentation coverage and gaps (--json, --baseline, --min)
@@ -121,6 +121,7 @@ Options:
   --hash <hex>         Expected build hash for verify (default: the manifest's)
   --runtime <file>      For verify: write the Node/OS matrix here, or compare against the one already there
   --validation <file>   For verify: evaluate the pinned sites and workflows this report records, and compare
+  --soak <file>         For verify: check the built folder against a version 1 soak report and its continuous builds
   --site <dir>         Site root for edit verify (default: .)
   --input <file>       Public evidence for a verification proof: files, before, checks, output, human review, and package binding
   --doctor             Rerun the doctor for edit verify

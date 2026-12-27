@@ -4215,6 +4215,34 @@
       "epic": 2272,
       "issue": 2275,
       "release": "0.2.14"
+    },
+    {
+      "id": "stability-candidate-1",
+      "title": "Stability Candidate in Real Operations: public contract and fixtures",
+      "status": "shipped",
+      "test": "test/stability-candidate-spec.test.ts",
+      "epic": 2288,
+      "issue": 2289,
+      "release": "0.2.14"
+    },
+    {
+      "id": "stability-candidate-2",
+      "title": "Stability Candidate in Real Operations: built candidate checked against real sites and continuous builds",
+      "status": "shipped",
+      "test": "test/stability-candidate-spec.test.ts",
+      "epic": 2288,
+      "issue": 2290,
+      "release": "0.2.14"
+    },
+    {
+      "id": "stability-candidate-3",
+      "title": "Stability Candidate in Real Operations verified from the installed package",
+      "status": "shipped",
+      "case": "acc-0214-stability-candidate",
+      "test": "test/verified-change/stability-candidate.test.ts",
+      "epic": 2288,
+      "issue": 2291,
+      "release": "0.2.14"
     }
   ]
 }

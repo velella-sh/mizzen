@@ -48,6 +48,7 @@ export const CLI_OPTIONS: readonly CliOptionDefinition[] = [
   },
   { flags: "--runtime", help: "  --runtime <file>      For verify: write the Node/OS matrix here, or compare against the one already there" },
   { flags: "--validation", help: "  --validation <file>   For verify: evaluate the pinned sites and workflows this report records, and compare" },
+  { flags: "--soak", help: "  --soak <file>         For verify: check the built folder against a version 1 soak report and its continuous builds" },
   { flags: "--site", help: "  --site <dir>         Site root for edit verify (default: .)" },
   {
     flags: "--input",

@@ -235,3 +235,6 @@ export const PERFORMANCE_BASELINE_VERSION = 1;
 
 /** The Operations and Maintenance Playbooks contract: the versioned front matter of a playbook page and the page shape it promises. */
 export const MAINTENANCE_PLAYBOOKS_VERSION = 1;
+
+/** The Stability Candidate in Real Operations contract: the version 1 check of a built site against its soak report. */
+export const STABILITY_CANDIDATE_VERSION = 1;
