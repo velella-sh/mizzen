@@ -4215,6 +4215,33 @@
       "epic": 2272,
       "issue": 2275,
       "release": "0.2.14"
+    },
+    {
+      "id": "support-policy-1",
+      "title": "Support and Backport Policy: public contract and fixtures",
+      "status": "shipped",
+      "test": "test/support-policy-spec.test.ts",
+      "epic": 2280,
+      "issue": 2281,
+      "release": "0.2.14"
+    },
+    {
+      "id": "support-policy-2",
+      "title": "Support and Backport Policy: supported versions, security backports, Node.js range, and support period",
+      "status": "shipped",
+      "test": "test/support-policy.test.ts",
+      "epic": 2280,
+      "issue": 2282,
+      "release": "0.2.14"
+    },
+    {
+      "id": "support-policy-3",
+      "title": "Support and Backport Policy verified from the installed package",
+      "status": "shipped",
+      "test": "test/verified-change/support-policy.test.ts",
+      "epic": 2280,
+      "issue": 2283,
+      "release": "0.2.14"
     }
   ]
 }
