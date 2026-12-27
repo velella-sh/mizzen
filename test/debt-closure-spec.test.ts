@@ -171,6 +171,10 @@ test("the scanner finds real comments, including JSX comments, and ignores prose
     "const template = `line one",
     "// shortcut: inside template",
     "line three`;",
+    "const afterSubstitution = `a ${x} b`; // shortcut: closes a substitution",
+    "const y = x++ / 2; // shortcut: after postfix increment",
+    "const view2 = <p>Don't</p>;",
+    "// shortcut: after JSX text",
   ];
   assert.deepEqual(
     scanShortcutMarkers(lines.join("\n"), "src/example.ts").map((marker) => [marker.line, marker.column]),
@@ -180,6 +184,9 @@ test("the scanner finds real comments, including JSX comments, and ignores prose
       [7, 4],
       [8, lines[7]!.indexOf("shortcut:") + 1],
       [9, lines[8]!.indexOf("shortcut:") + 1],
+      [13, lines[12]!.indexOf("shortcut:") + 1],
+      [14, lines[13]!.indexOf("shortcut:") + 1],
+      [16, lines[15]!.indexOf("shortcut:") + 1],
     ],
   );
 });

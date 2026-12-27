@@ -132,6 +132,7 @@ function blank(text: string, mode: "comments" | "all" | "mask"): string {
           i++;
           break;
         }
+        if (c === "\n" || c === "\r") break;
         i++;
       }
       // A quoted string is where a specifier lives, so comment mode keeps it; every other mode blanks it.
@@ -160,7 +161,7 @@ function blank(text: string, mode: "comments" | "all" | "mask"): string {
         }
         if (substitution > 0 && c === "}") {
           substitution--;
-          out.push("}");
+          out.push(mode === "mask" ? " " : "}");
           i++;
           continue;
         }
@@ -181,6 +182,7 @@ function isRegexStart(text: string, index: number): boolean {
   while (previous >= 0 && /\s/u.test(text[previous]!)) previous -= 1;
   if (previous < 0) return true;
   const ch = text[previous]!;
+  if ((ch === "+" || ch === "-") && text[previous - 1] === ch) return false;
   if ("=(:,[!&|?{};+-*%<>~^".includes(ch)) return true;
   if (!/[A-Za-z0-9_$]/u.test(ch)) return false;
   let start = previous + 1;
