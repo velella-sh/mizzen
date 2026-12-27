@@ -56,11 +56,13 @@ function blankAll(text: string): string {
 }
 
 /**
- * A same-length copy of `text` where every character outside a comment is a space, keeping newlines, so a gate can
- * read comments without being fooled by code, quoted strings, or template-literal bodies.
+ * A same-length copy of `text` where every character outside a real comment is a space, keeping newlines, so a gate can
+ * read comments without being fooled by code, strings, template bodies, regex literals, or JSX text in `.tsx` files.
  */
-export function commentMask(text: string): string {
-  return blank(text, "mask");
+export function commentMask(text: string, path = ""): string {
+  const out: string[] = [];
+  maskCode(text, 0, text.length, path.endsWith(".tsx"), out, false);
+  return out.join("");
 }
 
 /** The number of lines that hold code: a line with only a comment or whitespace does not count. */
@@ -86,52 +88,31 @@ function braceDepth(blanked: string): number {
 }
 
 /** The shared scanner: `mode` decides whether quoted strings are blanked as well as comments and template bodies. */
-function blank(text: string, mode: "comments" | "all" | "mask"): string {
+function blank(text: string, mode: "comments" | "all"): string {
   const out: string[] = [];
-  const keepComments = mode === "mask";
   let i = 0;
   while (i < text.length) {
     const ch = text[i]!;
     const next = text[i + 1];
     if (ch === "/" && next === "/") {
-      if (keepComments && isJsxTextSlash(text, i)) {
-        out.push("  ");
-        i += 2;
-        continue;
-      }
       while (i < text.length && text[i] !== "\n") {
-        out.push(keepComments ? text[i]! : " ");
+        out.push(" ");
         i++;
       }
     } else if (ch === "/" && next === "*") {
-      if (keepComments && isJsxTextSlash(text, i)) {
-        out.push("  ");
-        i += 2;
-        continue;
-      }
-      out.push(keepComments ? text.slice(i, i + 2) : "  ");
+      out.push("  ");
       i += 2;
       while (i < text.length && !(text[i] === "*" && text[i + 1] === "/")) {
-        out.push(keepComments ? text[i]! : text[i] === "\n" ? "\n" : " ");
+        out.push(text[i] === "\n" ? "\n" : " ");
         i++;
       }
       if (i < text.length) {
-        out.push(keepComments ? text.slice(i, i + 2) : "  ");
+        out.push("  ");
         i += 2;
       }
-    } else if (mode === "mask" && ch === "/" && isRegexStart(text, i)) {
-      const end = endOfRegex(text, i);
-      if (end !== undefined) {
-        for (let at = i; at < end; at++) out.push(text[at] === "\n" ? "\n" : " ");
-        i = end;
-        continue;
-      }
-      out.push(" ");
-      i++;
     } else if (ch === '"' || ch === "'") {
       const quote = ch;
       const start = i;
-      let closed = false;
       i++;
       while (i < text.length) {
         const c = text[i]!;
@@ -140,18 +121,11 @@ function blank(text: string, mode: "comments" | "all" | "mask"): string {
           continue;
         }
         if (c === quote) {
-          closed = true;
           i++;
           break;
         }
         if (c === "\n" || c === "\r") break;
         i++;
-      }
-      if (!closed) {
-        // An unclosed quote is not a string, such as an apostrophe in JSX text: read it as code.
-        out.push(mode === "mask" ? " " : ch);
-        i = start + 1;
-        continue;
       }
       // A quoted string is where a specifier lives, so comment mode keeps it; every other mode blanks it.
       out.push(mode === "comments" ? text.slice(start, i) : " ".repeat(i - start));
@@ -179,26 +153,235 @@ function blank(text: string, mode: "comments" | "all" | "mask"): string {
         }
         if (substitution > 0 && c === "}") {
           substitution--;
-          out.push(mode === "mask" ? " " : "}");
+          out.push("}");
           i++;
           continue;
         }
-        out.push(substitution > 0 ? (mode === "mask" ? (c === "\n" ? "\n" : " ") : c) : c === "\n" ? "\n" : " ");
+        out.push(substitution > 0 ? c : c === "\n" ? "\n" : " ");
         i++;
       }
     } else {
-      out.push(mode === "mask" ? (ch === "\n" ? "\n" : " ") : ch);
+      out.push(ch);
       i++;
     }
   }
   return out.join("");
 }
 
-/** True when a comment opener follows a JSX tag or text closer rather than TypeScript code. */
-function isJsxTextSlash(text: string, index: number): boolean {
+/** Write spaces for one span, keeping newlines so every position stays aligned with the source. */
+function blankSpan(text: string, from: number, to: number, out: string[]): void {
+  for (let at = from; at < to; at++) out.push(text[at] === "\n" ? "\n" : " ");
+}
+
+/**
+ * Masks one code range: comments are copied, every other character becomes a space, and newlines stay in place. A
+ * template substitution recurses with `stopAtBrace` so comments inside `${...}` stay visible while strings and template
+ * bodies stay blanked.
+ */
+function maskCode(text: string, start: number, end: number, tsx: boolean, out: string[], stopAtBrace: boolean): number {
+  let i = start;
+  let braceDepth = 0;
+  let jsxDepth = 0;
+  let jsxText = false;
+  while (i < end) {
+    const ch = text[i]!;
+    if (tsx && jsxText) {
+      if (ch === "{") {
+        out.push(" ");
+        i++;
+        i = maskCode(text, i, end, tsx, out, true);
+        jsxText = jsxDepth > 0;
+        continue;
+      }
+      if (ch !== "<") {
+        out.push(ch === "\n" ? "\n" : " ");
+        i++;
+        continue;
+      }
+      jsxText = false;
+    }
+    if (tsx && ch === "<" && (jsxDepth > 0 || looksLikeJsxStart(text, i))) {
+      const tag = jsxTagAt(text, i, end);
+      if (tag !== undefined) {
+        blankSpan(text, i, tag.end, out);
+        i = tag.end;
+        if (tag.closing) {
+          jsxDepth = Math.max(0, jsxDepth - 1);
+          jsxText = jsxDepth > 0;
+        } else if (!tag.selfClosing) {
+          jsxDepth++;
+          jsxText = true;
+        }
+        continue;
+      }
+    }
+    if (ch === "/" && text[i + 1] === "/") {
+      while (i < end && text[i] !== "\n") {
+        out.push(text[i]!);
+        i++;
+      }
+      continue;
+    }
+    if (ch === "/" && text[i + 1] === "*") {
+      out.push(text[i]!, text[i + 1]!);
+      i += 2;
+      while (i < end && !(text[i] === "*" && text[i + 1] === "/")) {
+        out.push(text[i]!);
+        i++;
+      }
+      if (i < end) {
+        out.push(text[i]!, text[i + 1]!);
+        i += 2;
+      }
+      continue;
+    }
+    if (ch === "/" && isRegexStart(text, i)) {
+      const regexEnd = endOfRegex(text, i);
+      if (regexEnd !== undefined && regexEnd <= end) {
+        blankSpan(text, i, regexEnd, out);
+        i = regexEnd;
+        continue;
+      }
+    }
+    if (ch === '"' || ch === "'") {
+      let j = i + 1;
+      let closed = false;
+      while (j < end) {
+        const c = text[j]!;
+        if (c === "\\") {
+          j += 2;
+          continue;
+        }
+        if (c === ch) {
+          closed = true;
+          j++;
+          break;
+        }
+        if (c === "\n" || c === "\r") break;
+        j++;
+      }
+      if (closed) {
+        blankSpan(text, i, j, out);
+        i = j;
+      } else {
+        out.push(" ");
+        i++;
+      }
+      continue;
+    }
+    if (ch === "`") {
+      out.push(" ");
+      i++;
+      while (i < end) {
+        const c = text[i]!;
+        if (c === "\\") {
+          out.push(" ");
+          i++;
+          if (i < end) {
+            out.push(text[i] === "\n" ? "\n" : " ");
+            i++;
+          }
+          continue;
+        }
+        if (c === "`") {
+          out.push(" ");
+          i++;
+          break;
+        }
+        if (c === "$" && text[i + 1] === "{") {
+          out.push("  ");
+          i += 2;
+          i = maskCode(text, i, end, tsx, out, true);
+          continue;
+        }
+        out.push(c === "\n" ? "\n" : " ");
+        i++;
+      }
+      continue;
+    }
+    if (stopAtBrace) {
+      if (ch === "{") {
+        braceDepth++;
+        out.push(" ");
+        i++;
+        continue;
+      }
+      if (ch === "}") {
+        if (braceDepth === 0) {
+          out.push(" ");
+          i++;
+          return i;
+        }
+        braceDepth--;
+        out.push(" ");
+        i++;
+        continue;
+      }
+    }
+    out.push(ch === "\n" ? "\n" : " ");
+    i++;
+  }
+  return i;
+}
+
+/** True when the `<` at `index` may open a JSX tag in code rather than compare or name a type parameter. */
+function looksLikeJsxStart(text: string, index: number): boolean {
   let previous = index - 1;
   while (previous >= 0 && /\s/u.test(text[previous]!)) previous -= 1;
-  return previous >= 0 && text[previous] === ">" && text[previous - 1] !== "=";
+  if (previous < 0) return true;
+  const ch = text[previous]!;
+  if (ch === ">") return text[previous - 1] === "=";
+  if ("=(:,[!&|?{};+-*%<>~^".includes(ch)) return true;
+  if (!/[A-Za-z0-9_$]/u.test(ch)) return false;
+  let start = previous + 1;
+  while (start > 0 && /[A-Za-z0-9_$]/u.test(text[start - 1]!)) start -= 1;
+  return ["return", "case", "yield", "await", "default", "else"].includes(text.slice(start, previous + 1));
+}
+
+/** One JSX tag at `index`: where it ends and whether it opens, closes, or closes itself. */
+function jsxTagAt(text: string, index: number, end: number): { end: number; closing: boolean; selfClosing: boolean } | undefined {
+  let j = index + 1;
+  if (j >= end) return undefined;
+  const closing = text[j] === "/";
+  if (closing) j++;
+  if (text[j] === ">") return { end: j + 1, closing, selfClosing: false };
+  if (!/[A-Za-z_$]/u.test(text[j] ?? "")) return undefined;
+  while (j < end && /[A-Za-z0-9._:-]/u.test(text[j]!)) j++;
+  if (closing) {
+    while (j < end && /\s/u.test(text[j]!)) j++;
+    return text[j] === ">" ? { end: j + 1, closing: true, selfClosing: false } : undefined;
+  }
+  let brace = 0;
+  let quote: string | undefined;
+  for (; j < end; j++) {
+    const c = text[j]!;
+    if (quote !== undefined) {
+      if (c === "\\") {
+        j++;
+        continue;
+      }
+      if (c === quote) quote = undefined;
+      continue;
+    }
+    if (c === '"' || c === "'" || c === "`") {
+      quote = c;
+      continue;
+    }
+    if (c === "{") {
+      brace++;
+      continue;
+    }
+    if (c === "}") {
+      if (brace > 0) brace--;
+      continue;
+    }
+    if (brace === 0 && c === ">") {
+      let k = j - 1;
+      while (k > index && /\s/u.test(text[k]!)) k -= 1;
+      return { end: j + 1, closing: false, selfClosing: text[k] === "/" };
+    }
+  }
+  return undefined;
 }
 
 /** True when the `/` at `index` starts a regular expression rather than a division. */
@@ -207,8 +390,8 @@ function isRegexStart(text: string, index: number): boolean {
   while (previous >= 0 && /\s/u.test(text[previous]!)) previous -= 1;
   if (previous < 0) return true;
   const ch = text[previous]!;
-  if (ch === "<" && /^<\/[A-Za-z0-9._:-]*\s*>/u.test(text.slice(previous))) return false;
   if ((ch === "+" || ch === "-") && text[previous - 1] === ch) return false;
+  if (ch === "!" && previous > 0 && /[A-Za-z0-9_$)\]}'"\x60]/u.test(text[previous - 1]!)) return false;
   if ("=(:,[!&|?{};+-*%<>~^".includes(ch)) return true;
   if (!/[A-Za-z0-9_$]/u.test(ch)) return false;
   let start = previous + 1;

@@ -88,7 +88,7 @@ Parse problems are `{ path, code, message }` with a JSON Pointer into the ledger
 | `debt.version` | `/version` | The ledger version is not 1. |
 | `debt.package` | `/package` | The package is not a release version like `0.2.14`. |
 | `debt.unknown-key` | `/<key>` or `/entries/<i>/<key>` | A field version 1 does not name; it is refused, never dropped. |
-| `debt.scope` | `/scope`, `/scope/<i>`, or `/entries/<i>/path` | A scope root is malformed or repeated, or an entry path sits outside the scope. |
+| `debt.scope` | `/scope`, `/scope/<i>`, `/entries/<i>/path`, or a scope root with `line` and `column` | A scope root is malformed, repeated, or not a directory under the repository root, or an entry path sits outside the scope. |
 | `debt.id` | `/entries/<i>/id` | The id is empty or not lowercase words joined by dashes. |
 | `debt.path` | `/entries/<i>/path` | The path is not a relative `.ts` or `.tsx` source path. |
 | `debt.line` | `/entries/<i>/line` | The line is not a positive integer. |

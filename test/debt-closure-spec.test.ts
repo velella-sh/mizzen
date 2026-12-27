@@ -158,7 +158,7 @@ test("a scheduled entry without its marker and a resolved entry that still has o
   assert.deepEqual(positions(stillThere.problems), [["src/sample.ts", 2, 4, "debt.resolved-shortcut"]]);
 });
 
-test("the scanner finds real comments, including JSX comments, and ignores prose, strings, and template bodies", () => {
+test("the scanner finds real comments in .ts code and ignores prose, strings, templates, and regex bodies", () => {
   const lines = [
     'const a = "// shortcut: not a comment";',
     "  // shortcut: inline comment line",
@@ -167,17 +167,22 @@ test("the scanner finds real comments, including JSX comments, and ignores prose
     " * a shortcut: in prose",
     " */",
     "/* shortcut: opener */",
-    "const view = <div>{/* shortcut: keep x */}</div>;",
     "const inline = 1; // shortcut: trailing comment",
     "const template = `line one",
     "// shortcut: inside template",
     "line three`;",
     "const afterSubstitution = `a ${x} b`; // shortcut: closes a substitution",
+    "const nested = `value: ${",
+    "  // shortcut: inside interpolation",
+    "  count",
+    "}`;",
     "const y = x++ / 2; // shortcut: after postfix increment",
-    "const view2 = <p>Don't</p>; // shortcut: after JSX apostrophe",
-    "const view3 = <p>// shortcut: shown</p>;",
-    "// shortcut: after JSX text",
+    "const q = value! / count; // shortcut: after non-null assertion",
     "const r = /'/; // shortcut: after regex literal",
+    "const x = foo as Array<Bar> /* shortcut: after generic */;",
+    "const q2 = value > // shortcut: after comparison",
+    "const bigger = left > right",
+    "// shortcut: after a greater-than line",
   ];
   assert.deepEqual(
     scanShortcutMarkers(lines.join("\n"), "src/example.ts").map((marker) => [marker.line, marker.column]),
@@ -186,12 +191,33 @@ test("the scanner finds real comments, including JSX comments, and ignores prose
       [4, 4],
       [7, 4],
       [8, lines[7]!.indexOf("shortcut:") + 1],
-      [9, lines[8]!.indexOf("shortcut:") + 1],
-      [13, lines[12]!.indexOf("shortcut:") + 1],
+      [12, lines[11]!.indexOf("shortcut:") + 1],
       [14, lines[13]!.indexOf("shortcut:") + 1],
-      [15, lines[14]!.indexOf("shortcut:") + 1],
       [17, lines[16]!.indexOf("shortcut:") + 1],
       [18, lines[17]!.indexOf("shortcut:") + 1],
+      [19, lines[18]!.indexOf("shortcut:") + 1],
+      [20, lines[19]!.indexOf("shortcut:") + 1],
+      [21, lines[20]!.indexOf("shortcut:") + 1],
+      [23, lines[22]!.indexOf("shortcut:") + 1],
+    ],
+  );
+});
+
+test("the scanner reads JSX comments and text in .tsx files", () => {
+  const lines = [
+    "const view = <div>{/* shortcut: keep x */}</div>;",
+    "const view2 = <p>Don't</p>; // shortcut: after JSX apostrophe",
+    "const view3 = <p>// shortcut: shown</p>;",
+    "const view4 = <p>see // shortcut: shown</p>;",
+    "const view5 = <p>see /* shortcut: shown */</p>;",
+    "// shortcut: after JSX text",
+  ];
+  assert.deepEqual(
+    scanShortcutMarkers(lines.join("\n"), "src/example.tsx").map((marker) => [marker.line, marker.column]),
+    [
+      [1, lines[0]!.indexOf("shortcut:") + 1],
+      [2, lines[1]!.indexOf("shortcut:") + 1],
+      [6, lines[5]!.indexOf("shortcut:") + 1],
     ],
   );
 });

@@ -216,7 +216,7 @@ export function serializeDebtLedger(ledger: DebtLedger): string {
 /** Every `shortcut:` marker in one source text, positioned by 1-based line and column. */
 export function scanShortcutMarkers(text: string, path: string): ShortcutMarker[] {
   const lines = text.split(/\r?\n/u);
-  const masked = commentMask(text).split(/\r?\n/u);
+  const masked = commentMask(text, path).split(/\r?\n/u);
   const markers: ShortcutMarker[] = [];
   lines.forEach((line, index) => {
     const maskedLine = masked[index] ?? "";
