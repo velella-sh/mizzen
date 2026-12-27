@@ -106,6 +106,7 @@ test("an intentional time zone difference is visible and attributable", async ()
     }
     const comparison = compareBuildReports(reports[0]!, reports[1]!);
     assert.notEqual(reports[0]!.environment.timezone, reports[1]!.environment.timezone);
+    assert.equal(reports[0]!.environment.os, reports[1]!.environment.os, "the operating system is recorded and shared");
     assert.equal(comparison.differences.environment.length > 0, true);
     assert.equal(comparison.differences.outputs.length > 0, true);
     assert.equal(comparison.unexplained, false, "the environment difference explains the output");
@@ -136,6 +137,7 @@ test("comparison names every category, and a bare output change is unexplained",
   wrong.config.sha256 = "f".repeat(64);
   wrong.tools.node = "25.0.0";
   wrong.environment.timezone = "Pacific/Kiritimati";
+  wrong.environment.os = "plan9-vax";
   wrong.outputs.files["index.html"] = "1".repeat(64);
   wrong.outputs.hash = "2".repeat(64);
   const explained = compareBuildReports(report, changed);
@@ -143,6 +145,7 @@ test("comparison names every category, and a bare output change is unexplained",
     assert.equal(explained.differences[category].length > 0, true, category);
   }
   assert.equal(explained.unexplained, false);
+  assert.ok(explained.differences.environment.some((difference) => difference.path === "os"), "the operating system difference is named");
 
   const outputOnly = cloneReport(report);
   const only = outputOnly as unknown as Record<string, any>;
@@ -196,6 +199,7 @@ test("preflight names tool, input, and environment differences together", async 
     for (const path of Object.keys(changed.inputs.content)) changed.inputs.content[path] = "3".repeat(64);
     changed.environment.timezone = "Pacific/Kiritimati";
     changed.environment.locale = "fa-IR";
+    changed.environment.os = "plan9-vax";
 
     const result = await preflightReport(changed as BuildReport, { root, themeRoot: THEME });
     const messages = result.problems.map((problem) => problem.message).join("\n");
@@ -207,6 +211,7 @@ test("preflight names tool, input, and environment differences together", async 
     assert.match(messages, /content input .* differs/);
     assert.match(messages, /time zone Pacific\/Kiritimati/);
     assert.match(messages, /locale fa-IR/);
+    assert.match(messages, /built on plan9-vax/);
   } finally {
     rmSync(parent, { recursive: true, force: true });
   }

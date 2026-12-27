@@ -84,7 +84,7 @@ Commands:
   readiness [built]         Score a built folder against the public readiness rubric (--report, --badge, --compare)
   references check <file|-> [dir]
                             Resolve a JSON array of stored block references: resolved, removed, or unknown
-  reproduce <report> [dir]  Preflight a recorded build, rebuild it, and compare the reports (--check, --cache-proof, --recover, --rollback)
+  reproduce <report> [dir]  Preflight a recorded build, rebuild it, and compare the reports (--check, --cache-proof, --recover, --rollback, --certify)
   soak [dir]                Repeat builds, a watch session, concurrent gateway calls, and a crash recovery; report leaks (--cycles, --concurrency)
   stale [dir]               List pages whose covered files changed since review (--json, --fail, --changed <files…>, --git-diff <base>)
   stale mark <page…>        Record a page's covered files as reviewed (--all for every page)
@@ -132,6 +132,7 @@ Options:
   --cache-proof        For reproduce: build the site and prove its cache output under every hazard; writes .mizzen/cache-proof.json
   --recover            For reproduce: recover abandoned state only, with no report and no build; writes .mizzen/recovery.json
   --rollback <receipt> For reproduce: undo one recovery pass from its rollback receipt, preserving paths that changed since
+  --certify            For reproduce: certify two or more recorded build reports from different operating systems, Node versions, locales, and time zones instead of rebuilding
   --cycles <n>         For soak: how many times each scenario repeats its operation (default: 3)
   --concurrency <n>    For soak: how many gateway calls run at once (default: 8)
   --allow-dirty        For data snapshot: record the last commit although the file has uncommitted changes

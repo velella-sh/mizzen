@@ -90,6 +90,10 @@ export const CLI_OPTIONS: readonly CliOptionDefinition[] = [
     help: "  --rollback <receipt> For reproduce: undo one recovery pass from its rollback receipt, preserving paths that changed since",
   },
   {
+    flags: "--certify",
+    help: "  --certify            For reproduce: certify two or more recorded build reports from different operating systems, Node versions, locales, and time zones instead of rebuilding",
+  },
+  {
     flags: "--cycles",
     help: "  --cycles <n>         For soak: how many times each scenario repeats its operation (default: 3)",
   },
