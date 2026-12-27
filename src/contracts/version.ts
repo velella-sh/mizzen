@@ -233,5 +233,8 @@ export const EXTERNAL_COMPATIBILITY_LAB_VERSION = 1;
 /** The Official Performance Baseline: the versioned budget and recorded cold, warm, one-record, memory, search, and gateway baselines. */
 export const PERFORMANCE_BASELINE_VERSION = 1;
 
+/** The Operations and Maintenance Playbooks contract: the versioned front matter of a playbook page and the page shape it promises. */
+export const MAINTENANCE_PLAYBOOKS_VERSION = 1;
+
 /** The Support and Backport Policy: the versioned support matrix of supported releases, Node.js range, security backports, and support period. */
 export const SUPPORT_POLICY_VERSION = 1;

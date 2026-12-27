@@ -1,0 +1,27 @@
+{
+  "valid": ["development.md"],
+  "invalid": {
+    "command.md": [
+      { "code": "playbook.command", "line": 16, "column": 1 },
+      { "code": "playbook.command", "line": 17, "column": 1 },
+      { "code": "playbook.command", "line": 18, "column": 1 },
+      { "code": "playbook.command", "line": 19, "column": 1 }
+    ],
+    "front-matter.md": [{ "code": "playbook.front-matter", "line": 1, "column": 1 }],
+    "heading.md": [{ "code": "playbook.heading", "line": 7, "column": 1 }],
+    "required.md": [
+      { "code": "playbook.required", "line": 1, "column": 1 },
+      { "code": "playbook.required", "line": 1, "column": 1 }
+    ],
+    "scope.md": [{ "code": "playbook.scope", "line": 3, "column": 8 }],
+    "section.md": [
+      { "code": "playbook.section", "line": 6, "column": 1 },
+      { "code": "playbook.section", "line": 6, "column": 1 },
+      { "code": "playbook.section", "line": 17, "column": 1 }
+    ],
+    "type.md": [{ "code": "playbook.type", "line": 4, "column": 8 }],
+    "unknown-key.md": [{ "code": "playbook.unknown-key", "line": 5, "column": 1 }],
+    "version.md": [{ "code": "playbook.version", "line": 2, "column": 10 }],
+    "yaml.md": [{ "code": "playbook.front-matter", "line": 4, "column": 1 }]
+  }
+}

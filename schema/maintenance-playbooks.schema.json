@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/velella-sh/mizzen/schema/maintenance-playbooks.schema.json",
+  "title": "Mizzen maintenance playbook front matter",
+  "description": "The version 1 front matter of one page under `docs/recipes/playbooks/`. A playbook names its version, its maintenance scope, and its title; the body starts with one H1 equal to the title, then `When to use`, `Steps`, `Diagnostics`, and `Recovery`. The document is closed: a key this version does not name is refused with `playbook.unknown-key` at its line and column.",
+  "type": "object",
+  "required": ["version", "scope", "title"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "description": "The front matter format. Only 1 exists; Mizzen 0.2.14 reads it."
+    },
+    "scope": {
+      "enum": ["development", "regression", "performance", "incident", "release"],
+      "description": "The one maintenance scope this page covers. Each scope has exactly one page."
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The page's title, repeated as its H1."
+    }
+  }
+}
