@@ -202,13 +202,15 @@ function maskCode(text: string, start: number, end: number, tsx: boolean, out: s
     }
     if (tsx && ch === "<" && (jsxDepth > 0 || looksLikeJsxStart(text, i) || text[i + 1] === "/")) {
       const tag = jsxTagAt(text, i, end);
-      if (tag !== undefined && !(!tag.closing && !tag.selfClosing && !hasClosingTagAfter(text, tag) && isGenericArrowAfter(text, tag, end))) {
+      if (tag !== undefined && !(!tag.closing && !tag.selfClosing && !hasClosingTagAfter(text, tag, end) && isGenericArrowAfter(text, tag, end))) {
         maskJsxTag(text, i, tag.end, tsx, out);
         i = tag.end;
         if (tag.closing) {
           jsxDepth = Math.max(0, jsxDepth - 1);
           jsxText = jsxDepth > 0;
-        } else if (!tag.selfClosing) {
+        } else if (tag.selfClosing) {
+          jsxText = jsxDepth > 0;
+        } else {
           jsxDepth++;
           jsxText = true;
         }
@@ -343,6 +345,26 @@ function maskJsxTag(text: string, from: number, to: number, tsx: boolean, out: s
   let i = from;
   while (i < to) {
     const ch = text[i]!;
+    if (ch === "/" && text[i + 1] === "/") {
+      while (i < to && text[i] !== "\n") {
+        out.push(text[i]!);
+        i++;
+      }
+      continue;
+    }
+    if (ch === "/" && text[i + 1] === "*") {
+      out.push(text[i]!, text[i + 1]!);
+      i += 2;
+      while (i < to && !(text[i] === "*" && text[i + 1] === "/")) {
+        out.push(text[i]!);
+        i++;
+      }
+      if (i < to) {
+        out.push(text[i]!, text[i + 1]!);
+        i += 2;
+      }
+      continue;
+    }
     if (ch === "{") {
       out.push(" ");
       i++;
@@ -373,8 +395,18 @@ function maskJsxTag(text: string, from: number, to: number, tsx: boolean, out: s
 }
 
 /** True when a closing tag for this JSX tag's name follows, so an arrow-looking child text is not a generic arrow. */
-function hasClosingTagAfter(text: string, tag: { readonly name: string; readonly end: number }): boolean {
-  return tag.name !== "" && text.indexOf(`</${tag.name}`, tag.end) !== -1;
+function hasClosingTagAfter(text: string, tag: { readonly name: string; readonly end: number }, end: number): boolean {
+  if (tag.name === "") return false;
+  const needle = `</${tag.name}`;
+  let at = tag.end;
+  while (at < end) {
+    const found = text.indexOf(needle, at);
+    if (found === -1 || found >= end) return false;
+    const next = text[found + needle.length] ?? "";
+    if (next === ">" || /\s/u.test(next)) return true;
+    at = found + needle.length;
+  }
+  return false;
 }
 
 /** True when the token after a candidate opening tag is a generic arrow parameter list, so it is not JSX. */

@@ -218,16 +218,28 @@ export function scanShortcutMarkers(text: string, path: string): ShortcutMarker[
   const lines = text.split(/\r?\n/u);
   const masked = commentMask(text, path).split(/\r?\n/u);
   const markers: ShortcutMarker[] = [];
+  let inBlock = false;
   lines.forEach((line, index) => {
     const maskedLine = masked[index] ?? "";
-    const add = (contentStart: number): void => {
+    const add = (contentStart: number, skipStars: boolean): void => {
       let start = contentStart;
       while (start < maskedLine.length && /\s/u.test(maskedLine[start]!)) start++;
+      if (skipStars) {
+        while (maskedLine[start] === "*" && maskedLine[start + 1] !== "/") start++;
+        while (start < maskedLine.length && /\s/u.test(maskedLine[start]!)) start++;
+      }
       if (maskedLine.startsWith("shortcut:", start)) {
         markers.push({ path, line: index + 1, column: start + 1, text: line.trim() });
       }
     };
     let i = 0;
+    if (inBlock) {
+      const close = maskedLine.indexOf("*/");
+      add(0, true);
+      if (close === -1) return;
+      inBlock = false;
+      i = close + 2;
+    }
     while (i < maskedLine.length) {
       const ch = maskedLine[i]!;
       if (/\s/u.test(ch)) {
@@ -235,18 +247,23 @@ export function scanShortcutMarkers(text: string, path: string): ShortcutMarker[
         continue;
       }
       if (ch === "/" && maskedLine[i + 1] === "/") {
-        add(i + 2);
+        add(i + 2, false);
         break;
       }
       if (ch === "/" && maskedLine[i + 1] === "*") {
-        add(i + 2);
+        let start = i + 2;
+        while (maskedLine[start] === "*") start++;
+        add(start, false);
         const close = maskedLine.indexOf("*/", i + 2);
-        if (close === -1) break;
+        if (close === -1) {
+          inBlock = true;
+          break;
+        }
         i = close + 2;
         continue;
       }
       if (ch === "*" && maskedLine[i + 1] !== "/") {
-        add(i + 1);
+        add(i + 1, false);
         break;
       }
       i++;

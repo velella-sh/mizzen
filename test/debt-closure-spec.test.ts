@@ -187,6 +187,10 @@ test("the scanner finds real comments in .ts code and ignores prose, strings, te
     "const q2 = value > // shortcut: after comparison",
     "const bigger = left > right",
     "// shortcut: after a greater-than line",
+    "/** shortcut: doc */",
+    "/*",
+    "shortcut: bare",
+    "*/",
   ];
   assert.deepEqual(
     scanShortcutMarkers(lines.join("\n"), "src/example.ts").map((marker) => [marker.line, marker.column]),
@@ -203,6 +207,8 @@ test("the scanner finds real comments in .ts code and ignores prose, strings, te
       [20, lines[19]!.indexOf("shortcut:") + 1],
       [21, lines[20]!.indexOf("shortcut:") + 1],
       [23, lines[22]!.indexOf("shortcut:") + 1],
+      [24, lines[23]!.indexOf("shortcut:") + 1],
+      [26, lines[25]!.indexOf("shortcut:") + 1],
     ],
   );
 });
@@ -228,6 +234,11 @@ test("the scanner reads JSX comments and text in .tsx files", () => {
     "const v = <div>(x) => y</div>; // shortcut: child arrow text",
     'const prop2 = <div title={/* don\'t */ "x"} />; // shortcut: apostrophe in prop comment',
     "const prop3 = <div title={/'/} />; // shortcut: regex in prop",
+    "const f3 = <T,>(x: T) => x; // shortcut: before Table",
+    "const viewTable = <Table><tr /></Table>; // shortcut: table",
+    "const v2 = <p>see <br /> // shortcut: shown</p>;",
+    'const attrComment = <div /* shortcut: attr */ title="x" />; // shortcut: after',
+    'const attrApostrophe = <div /* don\'t */ title={/* shortcut: reason */ "x"} />;',
   ];
   assert.deepEqual(
     scanShortcutMarkers(lines.join("\n"), "src/example.tsx").map((marker) => [marker.line, marker.column]),
@@ -245,6 +256,11 @@ test("the scanner reads JSX comments and text in .tsx files", () => {
       [17, lines[16]!.indexOf("shortcut:") + 1],
       [18, lines[17]!.indexOf("shortcut:") + 1],
       [19, lines[18]!.indexOf("shortcut:") + 1],
+      [20, lines[19]!.indexOf("shortcut:") + 1],
+      [21, lines[20]!.indexOf("shortcut:") + 1],
+      [23, lines[22]!.indexOf("shortcut:") + 1],
+      [23, lines[22]!.indexOf("shortcut:", lines[22]!.indexOf("shortcut:") + 1) + 1],
+      [24, lines[23]!.indexOf("shortcut:") + 1],
     ],
   );
 });
