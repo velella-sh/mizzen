@@ -9,21 +9,59 @@
 import { isMap, type Node, type Pair, type YAMLMap } from "yaml";
 import type { RecordPos, SourcePos } from "../contracts/index.ts";
 
+/** UTF-16 code units per entry in {@link LineIndex.points}; small enough to scan fast, large enough to stay small. */
+const POINT_BLOCK = 64;
+
 /** A text with every line start, so an offset becomes a line and a code-point column. */
 export interface LineIndex {
   /** The text the offsets belong to. */
   readonly text: string;
   /** Offset of the first character of each line; line 1 starts at 0. */
   readonly starts: readonly number[];
+  /** Code points before each multiple of {@link POINT_BLOCK}, so a column never rescans a long line. */
+  readonly points: Uint32Array;
 }
 
 /** Indexes `text` once for every position read from it. */
 export function lineIndex(text: string): LineIndex {
   const starts = [0];
+  const blocks = Math.ceil(text.length / POINT_BLOCK);
+  const points = new Uint32Array(blocks + 1);
+  let count = 0;
   for (let offset = 0; offset < text.length; offset++) {
-    if (text.charCodeAt(offset) === 10) starts.push(offset + 1);
+    if (offset > 0 && offset % POINT_BLOCK === 0) points[offset / POINT_BLOCK] = count;
+    const code = text.charCodeAt(offset);
+    if (code === 10) starts.push(offset + 1);
+    // A low surrogate paired with the high surrogate before it continues one code point, not a new one.
+    const paired =
+      code >= 0xdc00 &&
+      code <= 0xdfff &&
+      offset > 0 &&
+      text.charCodeAt(offset - 1) >= 0xd800 &&
+      text.charCodeAt(offset - 1) <= 0xdbff;
+    if (!paired) count += 1;
   }
-  return { text, starts };
+  points[blocks] = count;
+  return { text, starts, points };
+}
+
+/** Code points before `offset`, scanning at most one {@link POINT_BLOCK}. */
+function pointsBefore(index: LineIndex, offset: number): number {
+  const clamped = Math.max(0, Math.min(offset, index.text.length));
+  const block = Math.floor(clamped / POINT_BLOCK);
+  let count = index.points[block] ?? 0;
+  const start = block * POINT_BLOCK;
+  for (let at = start; at < clamped; at++) {
+    const code = index.text.charCodeAt(at);
+    const paired =
+      code >= 0xdc00 &&
+      code <= 0xdfff &&
+      at > 0 &&
+      index.text.charCodeAt(at - 1) >= 0xd800 &&
+      index.text.charCodeAt(at - 1) <= 0xdbff;
+    if (!paired) count += 1;
+  }
+  return count;
 }
 
 /** The 1-based line and code-point column of `offset`. */
@@ -36,9 +74,7 @@ function lineColumn(index: LineIndex, offset: number): { readonly line: number; 
     else high = middle - 1;
   }
   const start = index.starts[low]!;
-  let column = 1;
-  for (const _ of index.text.slice(start, offset)) column += 1;
-  return { line: low + 1, column };
+  return { line: low + 1, column: pointsBefore(index, offset) - pointsBefore(index, start) + 1 };
 }
 
 /** The span of a `[start, end)` range, or the point at `start` for an empty range. */

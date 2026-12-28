@@ -9,7 +9,7 @@ import { loadLockedEvidence } from "../evidence/store.ts";
 import { loadFederation } from "../federation/lock.ts";
 import { discover } from "../content/discover.ts";
 import type { BuildStageReport, Diagnostic, OutputFile, OutputThemeSocial, Page, PageStale, PreviewPolicy, SearchEfficiencyReport, Site } from "../contracts/index.ts";
-import { buildModel, repositoryFolder } from "../model/build.ts";
+import { buildModel, repositoryFolder, type ModelResult } from "../model/build.ts";
 import { listCalendarsOf } from "../calendar/links.ts";
 import { writeUrlsLock } from "../data/urls-lock.ts";
 import { writeBlocksLock } from "../blocks/lock.ts";
@@ -129,6 +129,11 @@ export interface BuildOptions {
    * content is written, and a page, collection, or block marked private or audience-specific is left out.
    */
   readonly audience?: readonly string[];
+  /**
+   * A model already assembled by the caller with this build's config and plugins, so a caller that checked the
+   * content first (such as `doctor`) does not assemble the model twice.
+   */
+  readonly model?: ModelResult;
 }
 
 /** What {@link build} wrote and found. */
@@ -416,7 +421,7 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
   // The config stage is everything from the start until the model is asked to build: reading the config, the overrides,
   // the evidence and federation locks, and the cache key and restore decision. The model's own timers split the rest.
   const configMs = performance.now() - startedAt;
-  const model = await buildModel(root, {
+  const model = options.model ?? await buildModel(root, {
     loaded: loadedConfig.config,
     ...(cacheRoot === undefined ? {} : { pageCacheDir: join(cacheRoot, "pages") }),
     plugins: code.plugins,

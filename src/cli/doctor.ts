@@ -21,6 +21,7 @@ import { staleSnapshots } from "../data/snapshot.ts";
 import type { DataStats, Diagnostic, SiteConfig, UpgradeReport } from "../contracts/index.ts";
 import { buildModel } from "../model/build.ts";
 import { build } from "../pipeline/build.ts";
+import { loadCodeConfig } from "../plugins/hooks.ts";
 import { createDiagnostics, sortDiagnostics } from "../pipeline/diagnostics.ts";
 import { loadRegistry } from "../render/registry.ts";
 import { driftDiagnosticsOf } from "../outputs/drift-report.ts";
@@ -56,6 +57,8 @@ export interface DoctorOptions {
   readonly nodeVersion?: string;
   /** Today as `YYYY-MM-DD`, supplied by the caller; without it no snapshot is checked for age. */
   readonly today?: string;
+  /** Pages to render at once in worker threads, as `build --workers`; passed through to the build check. */
+  readonly workers?: number;
 }
 
 /** Help added to a config finding that does not carry its own, so every config finding is actionable. */
@@ -263,7 +266,8 @@ export async function doctorReport(options: DoctorOptions): Promise<DoctorReport
     checks.push(skipped("content", missingSource));
   } else {
     try {
-      const built = await buildModel(root);
+      const code = await loadCodeConfig(root);
+      const built = await buildModel(root, { plugins: code.plugins });
       model = built;
       publish(built.diagnostics);
       const network = networkSummary(built);
@@ -301,7 +305,11 @@ export async function doctorReport(options: DoctorOptions): Promise<DoctorReport
     checks.push(skipped("data", SKIP_CONFIG));
   } else {
     try {
-      const collected = await loadCollections({ root, config });
+      // The model already loaded the collections; reading them again only repeats the file parse and schema check.
+      const collected: { readonly diagnostics: readonly Diagnostic[]; readonly stats: DataStats } =
+        model === undefined
+          ? await loadCollections({ root, config })
+          : { diagnostics: model.dataDiagnostics, stats: model.dataStats };
       publish(collected.diagnostics);
       const dataErrors = collected.diagnostics.some(isError);
       checks.push(dataErrors ? failed("data", "the data check found errors") : passed("data"));
@@ -364,6 +372,8 @@ export async function doctorReport(options: DoctorOptions): Promise<DoctorReport
         out,
         themeRoot,
         ...(options.defaultLayout === undefined ? {} : { defaultLayout: options.defaultLayout }),
+        ...(options.workers === undefined ? {} : { workers: options.workers }),
+        ...(model === undefined ? {} : { model }),
       });
       const fresh = publish(result.diagnostics);
       const renderErrors = result.diagnostics.some((found) => isError(found) && found.id.startsWith("render."));
