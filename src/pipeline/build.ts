@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { access, mkdir, mkdtemp, readFile, readdir, rename, rm } from "node:fs/promises";
-import { basename, dirname, isAbsolute, join, posix, relative, resolve, sep } from "node:path";
+import { mkdir, mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { basename, dirname, join, posix, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadConfig, CONFIG_FILE } from "../config/load.ts";
 import { normalizeBase } from "../content/permalink.ts";
@@ -8,8 +8,8 @@ import { EVIDENCE_REPORT_PATH, evidenceReport } from "../evidence/report.ts";
 import { loadLockedEvidence } from "../evidence/store.ts";
 import { loadFederation } from "../federation/lock.ts";
 import { discover } from "../content/discover.ts";
-import type { BuildStageReport, Diagnostic, Output, OutputContext, OutputFile, OutputThemeSocial, Page, PageStale, PreviewPolicy, SearchEfficiencyReport, Site } from "../contracts/index.ts";
-import { buildModel, repositoryFolder, type ModelResult } from "../model/build.ts";
+import type { BuildStageReport, Diagnostic, OutputFile, OutputThemeSocial, Page, PageStale, SearchEfficiencyReport, Site } from "../contracts/index.ts";
+import { buildModel, repositoryFolder } from "../model/build.ts";
 import { listCalendarsOf } from "../calendar/links.ts";
 import { writeUrlsLock } from "../data/urls-lock.ts";
 import { writeBlocksLock } from "../blocks/lock.ts";
@@ -25,7 +25,8 @@ import { createCssBundler, type CssBundle } from "../render/css.ts";
 import { loadRegistry } from "../render/registry.ts";
 import { resolveThemeSocial } from "../render/theme-social.ts";
 import { copyAssets } from "./assets.ts";
-import { loadOutputs } from "./outputs-load.ts";
+import { loadOutputEntries } from "./outputs-load.ts";
+import { runOutputs } from "./outputs-parallel.ts";
 import { buildIslandModules, islandUrl } from "../render/islands.ts";
 import { cacheKey, cacheRootOf, includedSnippets, renderSettingsKey, restoreCache, writeCache } from "./cache.ts";
 import { CACHE_KINDS, type CacheKind } from "./cache-controls.ts";
@@ -41,165 +42,27 @@ import { planInvalidation, formatActionableBuildReport, type InvalidationPlan } 
 import { pruneRenderCache, pruneRenderEntries, readRenderInputs, recordKeyOf, recordShapeOf, renderCache, renderPageKey, writeRenderInputs, type RenderCache, type RenderCacheEntry } from "./render-cache.ts";
 import { EXAMPLES_LOCK_FILE, pinnedExamplesOf, readExamplesLock } from "../examples/pinned.ts";
 import { plannedSocialImages } from "../social/plan.ts";
-import { createRenderPool, renderOnePage, type RenderPool } from "./parallel.ts";
+import { createRenderPool, isRenderClosedError, renderOnePage, type RenderPool, type RenderedPage } from "./parallel.ts";
+import { RenderPoolRun } from "./render-pool-run.ts";
 import { buildPageTools, TOOL_ISLANDS_KEY } from "../tools/props.ts";
 import { placeholderDiagnostics } from "./placeholder-diagnostic.ts";
 import { buildStageReport, themeDigest, type BuildStageFacts } from "./stages.ts";
 import { profileOfBuild, profileOfCacheHit } from "./build-metrics.ts";
-import type { BuildProfileReport } from "../contracts/build-profile.ts";
+import type { BuildProfileReport, BuildProfileWorkers } from "../contracts/build-profile.ts";
 import { isContentPath } from "./contents.ts";
+import type { ContentManifest } from "../contracts/content-manifest.ts";
 import { recordStagedBuildHash } from "./staging.ts";
 import { isOutputPath, placeFiles, previousOutput, selectiveWriter, withDependencyCounts, withWriteCounts, type PreviousOutput } from "./writes.ts";
 import type { BuildTimings } from "./timings.ts";
+import type { BuildOptions, BuildResult, BuildResultWithoutContents } from "./build-types.ts";
+import { assertOutOutsideSource, commit } from "./build-io.ts";
 
 export type { BuildTimings } from "./timings.ts";
-import type { ContentManifest } from "../contracts/content-manifest.ts";
+export type { BuildOptions, BuildResult, BuildResultWithoutContents } from "./build-types.ts";
 import { CONTENT_MANIFEST_VERSION } from "../contracts/version.ts";
 import { persistSearchIndexText, searchBuildOf } from "../search-efficiency/build.ts";
 import { serializeSearchIndex } from "../search-efficiency/report.ts";
 import { optionalFontFaces, optionalFonts } from "./optional-fonts.ts";
-
-/** Options of {@link build}. */
-export interface BuildOptions {
-  /** The site root: the folder that holds `mizzen.yml`. */
-  readonly root: string;
-  /** The folder the site is written to. Replaced as a whole: the old site stays until the new one is complete. */
-  readonly out: string;
-  /** The theme's root folder: its `src/index.ts`, and its `layouts/`, `chrome/`, and `components/` folders. */
-  readonly themeRoot: string;
-  /** Theme files to copy, as paths relative to `themeRoot`; each lands under `assets/theme/` with its hash in the name. */
-  readonly themeFiles?: readonly string[];
-  /** Layout for a page that names none in its front matter or in `defaults`. Without it such a page is an error. */
-  readonly defaultLayout?: string;
-  /** Folder the outputs are read from. Default: `src/outputs/` beside this file. */
-  readonly outputsDir?: string;
-  /** Reuse the output of an unchanged build from the cache. Off by default; `mizzen build` turns it on. */
-  readonly cache?: boolean;
-  /** Folder the cache lives in. Default: `<root>/.mizzen/cache`. Only used when `cache` is true. */
-  readonly cacheDir?: string;
-  /** Which cache kinds to keep when cache is true; default every kind. */
-  readonly cacheKinds?: readonly CacheKind[];
-  /** Prune the cache folder to at most this many bytes after the build; omitted means no extra cap. */
-  readonly cacheMaxBytes?: number;
-  /** Whether to compute and return {@link BuildResult.contents}; default true, and false skips it for CLI builds without `--diagnose`. */
-  readonly contents?: boolean;
-  /** Whether to build and persist `.mizzen/search-index.json` even when the cache is off; `mizzen build` turns it on. */
-  readonly searchIndex?: boolean;
-  /**
-   * Pages to render at once in worker threads. `1`, the default, renders in this process, byte for byte as before;
-   * `2` or more starts that many workers, each loading the theme, and pages are rendered in batches. A worker that
-   * fails renders its pages in this process with a diagnostic. There is no config key for this: it is a machine
-   * setting, like a make job count, and `mizzen build --workers <n|auto>` is how a person sets it.
-   */
-  readonly workers?: number;
-  /**
-   * Accept every record page's current URL and write `urls.lock.json`: a URL that changed keeps its old one as a
-   * redirect. `mizzen build --update-urls` sets this; no other command writes the lock.
-   */
-  readonly updateUrls?: boolean;
-  /**
-   * Give every page its block ids and write `blocks.lock.json`: a block that declares one keeps it when it moves, and
-   * one without a declaration gets a content-derived id. `mizzen build --update-blocks` sets this.
-   */
-  readonly updateBlocks?: boolean;
-  /**
-   * The as-of date, `YYYY-MM-DD`, from `--as-of`; it wins over the config's `asOf`. The build never reads the clock:
-   * `--as-of today` is resolved by the CLI before it gets here.
-   */
-  readonly asOf?: string;
-  /**
-  /**
-   * Explain each page rebuilt after a warm build in {@link BuildResult.report}: the changed input and the shortest
-   * dependency chain to the page. `mizzen build --report` prints it; a build that rebuilt nothing reports nothing.
-   */
-  readonly report?: boolean;
-  /**
-   * Always compute an {@link BuildResult.invalidation} plan. A warm build that narrowed the work gives its narrow plan;
-   * a cold build, a settings change, or an unreadable render cache gives a complete plan that names every output and the
-   * reason the whole site ran. `mizzen build --diagnose` sets this so it can write `.mizzen/invalidation-plan.json`.
-   */
-  readonly diagnose?: boolean;
-  /**
-   * The site `base` this build is written under, from `--base`: `/preview/pr-1` builds the same pages and assets under
-   * that path, so each preview gets its own. Wins over the config's `base`.
-   */
-  readonly basePath?: string;
-  /**
-   * The preview policy from `--preview-canonical`: every page is `noindex` and its canonical points at
-   * `canonicalBase` and the page's own URL. Wins over `config.url` for the canonical; front matter `canonical_url`
-   * still wins over both. It also carries the commit `--commit` or `GITHUB_SHA` names, for the manifest.
-   */
-  readonly preview?: PreviewPolicy;
-  /**
-   * The latest public build to compare this preview with: a built folder with its manifest, from `--baseline`. Only a
-   * preview build uses it. The difference is written to `.mizzen/preview-diff.json` beside the preview, naming the
-   * baseline's build hash; a preview without a baseline writes no such file.
-   */
-  readonly baseline?: string;
-  /**
-   * The audiences this variant may publish, from `--audience`. Empty or absent is the public default: only public
-   * content is written, and a page, collection, or block marked private or audience-specific is left out.
-   */
-  readonly audience?: readonly string[];
-  /**
-   * A model already assembled by the caller with this build's config and plugins, so a caller that checked the
-   * content first (such as `doctor`) does not assemble the model twice.
-   */
-  readonly model?: ModelResult;
-}
-
-/** What {@link build} wrote and found. */
-interface BuildResultBase {
-  /** Absolute path of the output folder. */
-  readonly out: string;
-  /** Every file written, relative to `out`, sorted by path. */
-  readonly files: readonly string[];
-  /** Every finding of the build, sorted. The site is written even when there are errors; the caller decides whether to fail. */
-  readonly diagnostics: readonly Diagnostic[];
-  /** Doc pages the build rendered, rather than read from the per-page render cache. */
-  readonly renderedPages: number;
-  /** Doc pages served from the per-page render cache in this build. */
-  readonly cachedPages: number;
-  /**
-   * Where this build spent its wall time. Absent on a whole-build cache hit, where no stage ran: the output was
-   * restored from the cache.
-   */
-  readonly timings?: BuildTimings | undefined;
-  /**
-   * What a warm build had to rebuild, from the dependency graph and the pages whose render key changed. Absent on a
-   * cold build or when the settings changed, where every output is rebuilt and there is nothing to narrow.
-   */
-  readonly invalidation?: InvalidationPlan | undefined;
-  /** Why each page was rebuilt, from `invalidation`, when `report` is on and a warm build narrowed the work. */
-  readonly report?: string | undefined;
-  /**
-   * Each stage's independent inputs and outputs, with the code each reported. Absent unless `diagnose` is on: a normal
-   * build carries no stage record, and `mizzen build --diagnose` writes it to `.mizzen/build-stages.json`.
-   */
-  readonly stages?: BuildStageReport | undefined;
-  /**
-   * Where this build spent its time, stage by stage and output by output. Absent unless `diagnose` is on:
-   * `mizzen build --diagnose` writes it to `.mizzen/build-profile.json`.
-   */
-  readonly profile?: BuildProfileReport | undefined;
-  /** The efficiency report, only with `--diagnose`; `mizzen build --diagnose` writes `.mizzen/search-efficiency.json`. */
-  readonly search?: SearchEfficiencyReport | undefined;
-}
-
-/** What {@link build} wrote and found, with the content manifest. */
-export interface BuildResult extends BuildResultBase {
-  /**
-   * The content manifest of the files this build wrote: each file's path, the SHA-256 of its bytes, and its size, plus
-   * what the run did with the content-addressed store. `files` is content only, so two builds of the same input agree on
-   * `contents.files`; `contents.store` counts what one run wrote, reused, linked, and copied.
-   */
-  readonly contents: ContentManifest;
-}
-
-/** What {@link build} returns when `contents: false` was requested. */
-export interface BuildResultWithoutContents extends BuildResultBase {
-  readonly contents?: ContentManifest | undefined;
-}
 
 /** The default folder of outputs: `src/outputs/` beside this file's folder. */
 const OUTPUTS_DIR = fileURLToPath(new URL("../outputs/", import.meta.url));
@@ -207,44 +70,6 @@ const OUTPUTS_DIR = fileURLToPath(new URL("../outputs/", import.meta.url));
 /** Compares by code point, never by locale. */
 function byCodePoint(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
-}
-
-async function exists(path: string): Promise<boolean> {
-  try {
-    await access(path);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-
-/**
- * Puts `staging` in place of `out`. The old folder is moved aside first and removed only once the new one is in
- * place, so a failed swap puts the old site back.
- */
-async function commit(staging: string, out: string): Promise<void> {
-  const replaced = `${staging}-replaced`;
-  const hadOld = await exists(out);
-  if (hadOld) await rename(out, replaced);
-  try {
-    await rename(staging, out);
-  } catch (err) {
-    if (hadOld) await rename(replaced, out);
-    throw err;
-  }
-  if (hadOld) await rm(replaced, { recursive: true, force: true });
-}
-
-/** Fails when `out` is the source folder or sits inside it under a name discovery would not skip. */
-function assertOutOutsideSource(sourceDir: string, out: string): void {
-  const rel = relative(sourceDir, out);
-  const inside = rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
-  if (inside && (rel === "" || !/^[_.]/.test(rel.split(sep)[0] ?? ""))) {
-    throw new TypeError(
-      `build: the output folder "${out}" is inside the source folder "${sourceDir}"; name it with a leading "_" (such as _site) or put it outside.`,
-    );
-  }
 }
 
 /**
@@ -764,24 +589,31 @@ export async function build(options: BuildOptions): Promise<BuildResultWithoutCo
   // Reading the site and preparing the build is over; what is left is rendering pages, running the outputs, and writing.
   const dataMs = performance.now() - startedAt;
 
+  let pool: RenderPool | undefined;
+  let renderRun: RenderPoolRun | undefined;
+  const docPages = site.pages.filter((page) => page.kind === "doc");
   // With one worker, pages render in this process exactly as before. With more, the pool starts rendering the doc
   // pages the html output will ask for while the outputs are still being loaded, then serves them from its results.
   // A pool that renders a page nobody asks for reports nothing: reporting happens when an output asks for the page.
-  const pool: RenderPool | undefined =
-    workers > 1
-      ? createRenderPool({
-          themeRoot,
-          siteRoot: root,
-          overrides: loaded.config.theme.overrides,
-          site: renderSite,
-          registry,
-          images: socialPages,
-          ...(options.defaultLayout === undefined ? {} : { defaultLayout: options.defaultLayout }),
-          workers,
-        })
-      : undefined;
-  if (pool !== undefined && site.config.outputs.html !== false) {
-    pool.prefetch(site.pages.filter((page) => page.kind === "doc" && !cachedRenders.has(page.url)));
+  // The pool closes as soon as every doc page is rendered or cached; later requests use the memoized result, an open
+  // pool for pages it never held, and this process once the pool has closed.
+  if (workers > 1 && docPages.some((page) => !cachedRenders.has(page.url))) {
+    pool = createRenderPool({
+      themeRoot,
+      siteRoot: root,
+      overrides: loaded.config.theme.overrides,
+      site: renderSite,
+      registry,
+      images: socialPages,
+      ...(options.defaultLayout === undefined ? {} : { defaultLayout: options.defaultLayout }),
+      workers,
+    });
+    renderRun = new RenderPoolRun({
+      pool,
+      docPages,
+      cachedPages: cachedRenders,
+      prefetch: site.config.outputs.html !== false,
+    });
   }
 
   // Outputs may ask for the same page: render it once and report its diagnostics once.
@@ -792,6 +624,8 @@ export async function build(options: BuildOptions): Promise<BuildResultWithoutCo
   let cachedPages = 0;
   /** Wall time spent rendering pages, and so not attributable to the outputs that asked for them. */
   let renderMs = 0;
+  /** Wall time spent waiting for results from the render worker pool. */
+  let workerRenderWaitMs = 0;
   const reportedLayouts = new Set<string>();
   /** Reports a page's rendering findings, once per missing layout for record pages only. */
   const reportRendered = (
@@ -823,6 +657,7 @@ export async function build(options: BuildOptions): Promise<BuildResultWithoutCo
         cachedRenders.delete(page.url);
         cachedPages += 1;
         reportRendered(cached, page);
+        renderRun?.markSettled(page);
         const html = await withCss({
           html: cached.html,
           css: cached.css,
@@ -834,8 +669,30 @@ export async function build(options: BuildOptions): Promise<BuildResultWithoutCo
       }
       const renderStartedAt = performance.now();
       try {
-        const rendered =
-          pool === undefined ? renderOnePage(registry, renderSite, page, options.defaultLayout, socialPages) : await pool.render(page);
+        let rendered: RenderedPage;
+        const prefetched = renderRun?.prefetched(page.url);
+        if (prefetched !== undefined) {
+          const waitStarted = performance.now();
+          try {
+            rendered = await prefetched;
+          } finally {
+            workerRenderWaitMs += performance.now() - waitStarted;
+          }
+        } else if (renderRun === undefined || renderRun.closing) {
+          rendered = renderOnePage(registry, renderSite, page, options.defaultLayout, socialPages);
+        } else {
+          const waitStarted = performance.now();
+          try {
+            try {
+              rendered = await renderRun.render(page);
+            } catch (error) {
+              if (!isRenderClosedError(error)) throw error;
+              rendered = renderOnePage(registry, renderSite, page, options.defaultLayout, socialPages);
+            }
+          } finally {
+            workerRenderWaitMs += performance.now() - waitStarted;
+          }
+        }
         renderedPages += 1;
         reportRendered(rendered, page);
         if (renderStore !== undefined && settingsKey !== undefined) {
@@ -852,16 +709,11 @@ export async function build(options: BuildOptions): Promise<BuildResultWithoutCo
         return html;
       } finally {
         renderMs += performance.now() - renderStartedAt;
+        renderRun?.markSettled(page);
       }
     })();
     renderedHtml.set(page.url, pending);
     return pending;
-  };
-
-  const ctx: OutputContext = {
-    renderPage: renderPaged,
-    build: outputBuildOf({ root, workers, themeRoot, renderedHtmlHashes, ...(themeSocial === undefined ? {} : { themeSocial }), ...(cacheRoot === undefined ? {} : { cacheRoot }), kinds: activeKinds }),
-    report: (d) => diagnostics.report(d),
   };
 
   // Outputs run in memory and the plugins' `outputs` hooks run on what they produced, so every path is checked before
@@ -880,24 +732,45 @@ export async function build(options: BuildOptions): Promise<BuildResultWithoutCo
   const outputsStartedAt = performance.now();
   /** Renders happen inside an output that asks for a page; that time belongs to rendering, not to the output. */
   const rendersBeforeOutputs = renderMs;
-  /** Wall time each output spent, not counting the page renders it asked for, so the sum is the outputs stage's own. */
+  /** Wall time each output spent, not counting the page renders it asked for; parallel outputs overlap, so their sum can exceed the stage's wall time. */
   const outputTimes: { name: string; ms: number }[] = [];
   try {
-    for (const output of await loadOutputs(outputsDir, diagnostics)) {
-      if (site.config.outputs[output.name] === false) continue;
-      const outputStartedAt = performance.now();
-      const rendersBeforeOutput = renderMs;
-      for (const file of await output.run(site, ctx)) {
+    const entries = await loadOutputEntries(outputsDir, diagnostics);
+    const enabled = entries.filter((entry) => site.config.outputs[entry.output.name] !== false);
+    const runs = await runOutputs({
+      entries: enabled,
+      outputsDir,
+      site,
+      build: outputBuildOf({ root, workers, themeRoot, renderedHtmlHashes, ...(themeSocial === undefined ? {} : { themeSocial }), ...(cacheRoot === undefined ? {} : { cacheRoot }), kinds: activeKinds }),
+      workers,
+      renderPage: renderPaged,
+      renderMs: () => renderMs,
+    });
+    for (const run of runs) {
+      outputTimes.push({ name: run.name, ms: run.ms });
+      for (const file of run.files) {
         produced.push(file);
-        owners.add(file, output.name);
+        owners.add(file, run.name);
       }
-      outputTimes.push({ name: output.name, ms: performance.now() - outputStartedAt - (renderMs - rendersBeforeOutput) });
+      for (const diagnostic of run.diagnostics) diagnostics.report(diagnostic);
     }
   } finally {
-    await pool?.close();
+    await renderRun?.close();
   }
+  const poolTimings = pool?.timings();
+  const workerTimings: BuildProfileWorkers | undefined =
+    poolTimings === undefined
+      ? undefined
+      : {
+          count: poolTimings.count,
+          spawnMs: Math.round(poolTimings.spawnMs),
+          transferMs: Math.round(poolTimings.transferMs),
+          initMs: Math.round(poolTimings.initMs),
+          renderWaitMs: Math.round(workerRenderWaitMs),
+        };
 
   // Every page's render is in the output files now; the per-page copies are not needed to write them.
+  renderRun?.clear();
   renderedHtml.clear();
   cachedRenders.clear();
 
@@ -1124,6 +997,7 @@ export async function build(options: BuildOptions): Promise<BuildResultWithoutCo
       pages: site.pages.length,
       renderedPages,
       cachedPages,
+      ...(workerTimings === undefined ? {} : { workers: workerTimings }),
     });
     return {
       out,
@@ -1132,7 +1006,7 @@ export async function build(options: BuildOptions): Promise<BuildResultWithoutCo
       diagnostics: findings,
       renderedPages,
       cachedPages,
-      timings: { dataMs, renderMs, outputsMs, writeMs },
+      timings: { dataMs, renderMs, outputsMs, writeMs, ...(workerTimings === undefined ? {} : { workers: workerTimings }) },
       ...(invalidation === undefined ? {} : { invalidation: withWriteCounts(invalidation, writes) }),
       ...(report === "" ? {} : { report }),
       ...(stages === undefined ? {} : { stages }),

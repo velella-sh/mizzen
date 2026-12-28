@@ -13,7 +13,11 @@ export interface OutputFile {
 export interface OutputBuild {
   /** Absolute path of the site root: the folder that holds `mizzen.yml`. */
   readonly root: string;
-  /** Worker threads the build may use, as `--workers` set them; `1` means work in this process. */
+  /**
+   * Worker threads the build may use, as `--workers` set them; `1` means work in this process. A parallel output,
+   * and any output running inside an output worker, sees `1`; a main-thread output beside an output pool sees the
+   * workers left after that pool's share.
+   */
   readonly workers: number;
   /** Absolute folder an output may keep reusable results in, or absent when the build does not cache. */
   readonly cacheDir?: string;
@@ -53,6 +57,12 @@ export interface OutputContext {
 export interface Output {
   /** The output's name, equal to its file name; the config's `outputs` map switches it off by this name. */
   readonly name: string;
+  /**
+   * True when the output is pure enough to run in a worker thread with its own copy of the site: it returns only
+   * files, reports findings through `ctx.report`, never calls `ctx.renderPage`, and shares no mutable state with
+   * another output. Default false: it runs in the main process in output order.
+   */
+  readonly parallel?: boolean;
   /** Produces the files, in a deterministic order. */
   run(site: Site, ctx: OutputContext): Promise<readonly OutputFile[]>;
 }

@@ -37,7 +37,7 @@ for a given measurement.
 
 ## Shape
 
-The **report** is `{ version, cached, totalMs, writeMs, stages, substages, outputs, bottlenecks, files, bytes, largestOutputs, counts }`.
+The **report** is `{ version, cached, totalMs, writeMs, stages, substages, outputs, bottlenecks, files, bytes, largestOutputs, counts, workers? }`.
 
 | Field | Required | Meaning |
 | --- | --- | --- |
@@ -53,6 +53,7 @@ The **report** is `{ version, cached, totalMs, writeMs, stages, substages, outpu
 | `bytes` | additive | Total bytes of every file the build wrote. Absent from older version 1 reports. |
 | `largestOutputs` | additive | Up to three largest outputs by bytes, then files, then name, each `{ name, files, bytes }`. Absent from older version 1 reports. |
 | `counts` | yes | `{ pages, renderedPages, cachedPages }`, so a profile is read with the shape of the site it came from. |
+| `workers` | no | The render pool's timings, present when the build started a render pool (`--workers` above 1 and at least one uncached doc page): `{ count, spawnMs, transferMs, initMs, renderWaitMs }`. |
 
 A **stage** is `{ id, ms }`; `id` is one of `config`, `discover`, `front-matter`, `markdown`, `html`, `model`, `render`,
 `outputs`. The model stage is the part of the data phase the per-page stages did not spend; the four phases
@@ -63,7 +64,8 @@ planning, and the remaining data-phase work such as hooks, routing, examples, an
 rounding, and an ordinary build without `--diagnose` performs no substage timing. An **output** is `{ name, ms, files,
 bytes }`, where `ms` excludes the page renders the output asked for, which the render stage measures, and `files`/`bytes`
 count the files that output produced that remain in the final output (after site-file overrides and duplicate removal;
-older reports may omit those two fields). `files` and `bytes` on the report total every file in the final output, and
+older reports may omit those two fields). Outputs marked parallel can overlap, so their individual wall times can sum to
+more than the `outputs` stage's wall time. `files` and `bytes` on the report total every file in the final output, and
 `largestOutputs` names the biggest outputs by bytes. Use these metrics to see which optional outputs dominate the
 artifact: turning off `social-images`, `search`, page JSON, API, or sourcemap outputs in `outputs` reduces the file and
 byte totals directly, at the cost of those published files.
@@ -106,13 +108,14 @@ fixture the profile was recorded from, and `pages` is the doc page count the rec
 | --- | --- |
 | `build-profile.type` | The document or one field has the wrong JSON type. |
 | `build-profile.version` | `version` is not 1. |
-| `build-profile.unknown-key` | A top-level, stage, output, bottleneck, or counts field version 1 does not name. |
+| `build-profile.unknown-key` | A top-level, stage, output, bottleneck, counts, or workers field version 1 does not name. |
 | `build-profile.stage` | A stage has an unknown id, is out of canonical order, is duplicated, or is missing. |
 | `build-profile.output` | An output has no name, a non-whole time, or malformed file/byte counts; a largest-output entry is malformed. |
 | `build-profile.substage` | A model substage has an unknown id, is out of canonical order, is duplicated, or is missing. |
 | `build-profile.unsorted` | Outputs do not ascend by name, bottlenecks do not descend by time, or largest outputs are duplicated or out of order. |
 | `build-profile.bottleneck` | A bottleneck has an unknown kind, an empty id, a fractional or negative time, a share outside `0..1`, or there are more than three. |
 | `build-profile.counts` | A count is not a whole number of at least 0, or an unknown count key appears. |
+| `build-profile.workers` | `workers` is not an object of whole millisecond timings with `count` at least 1 and `spawnMs`/`transferMs`/`initMs`/`renderWaitMs` at least 0. |
 | `profile-corpus.json` | The file is not well-formed JSON, or a key appears twice. The position is where it stopped. |
 | `profile-corpus.type` | The document is not a JSON object. |
 | `profile-corpus.version` | `version` is not 1. |

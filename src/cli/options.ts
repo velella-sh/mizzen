@@ -72,7 +72,7 @@ export const CLI_OPTIONS: readonly CliOptionDefinition[] = [
   },
   {
     flags: "--workers",
-    help: "  --workers <n|auto>   Render pages in n worker threads; auto is the CPU count minus one (default: 1)",
+    help: "  --workers <n|auto>   Render pages in n worker threads; auto is the CPU count (default: 1)",
   },
   {
     flags: "--no-cache",

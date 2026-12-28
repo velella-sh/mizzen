@@ -25,8 +25,14 @@ function isOutput(value: unknown): value is Output {
   return typeof name === "string" && typeof run === "function";
 }
 
-/** Reads every `*.ts` file of the outputs folder in file-name order and returns the outputs they export. */
-export async function loadOutputs(dir: string, diagnostics: Diagnostics): Promise<Output[]> {
+/** One loaded output and the module file it came from, so a worker can import the same file. */
+export interface LoadedOutput {
+  readonly output: Output;
+  readonly file: string;
+}
+
+/** Reads every `*.ts` file of the outputs folder in file-name order and returns the outputs with their files. */
+export async function loadOutputEntries(dir: string, diagnostics: Diagnostics): Promise<LoadedOutput[]> {
   if (!existsSync(dir)) {
     diagnostics.error("output.missing-folder", `Output folder "${dir}" does not exist.`, {
       help: "Point `outputsDir` at the folder of output files.",
@@ -38,7 +44,7 @@ export async function loadOutputs(dir: string, diagnostics: Diagnostics): Promis
     .map((entry) => entry.name)
     .sort(byCodePoint);
 
-  const outputs: Output[] = [];
+  const outputs: LoadedOutput[] = [];
   for (const file of names) {
     let mod: Record<string, unknown>;
     try {
@@ -69,7 +75,7 @@ export async function loadOutputs(dir: string, diagnostics: Diagnostics): Promis
       });
       continue;
     }
-    outputs.push(output);
+    outputs.push({ output, file });
   }
   return outputs;
 }

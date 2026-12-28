@@ -15,6 +15,7 @@ import { build } from "../src/pipeline/build.ts";
 import { CACHE_KINDS, parseCacheKinds, resolveCacheControls } from "../src/pipeline/cache-controls.ts";
 import { pruneCacheToBytes } from "../src/pipeline/cache-size.ts";
 import { cacheEntryState, writeCache } from "../src/pipeline/cache.ts";
+import { outputBuildOf, outputCacheDirFor, outputCacheKindsOf, outputViewOf } from "../src/pipeline/output-cache.ts";
 
 const BIN = fileURLToPath(new URL("../bin/mizzen.ts", import.meta.url));
 
@@ -110,6 +111,21 @@ test("cache controls resolve flag over environment over default", () => {
   assert.deepEqual(parseCacheKinds("all").kinds, [...CACHE_KINDS]);
   assert.match(parseCacheKinds("render,all").error ?? "", /all alone/);
   assert.match(parseCacheKinds("").error ?? "", /at least one/);
+});
+
+test("an output view keeps cacheDir only for selected kinds, including across worker copies", () => {
+  const build = outputBuildOf({ root: "/site", workers: 3, themeRoot: "/theme", cacheRoot: "/cache", kinds: ["render"] });
+  const cloned = { ...build, workers: 1 };
+  const kinds = outputCacheKindsOf(build);
+  assert.equal(outputCacheDirFor(build, "search"), undefined);
+  assert.equal(outputCacheDirFor(build, "render"), "/cache");
+  assert.equal(outputViewOf(cloned, "search", 1, kinds).cacheDir, undefined);
+  assert.equal(outputViewOf(cloned, "social-images", 1, kinds).cacheDir, undefined);
+  assert.equal(outputViewOf(cloned, "custom-output", 2, kinds).cacheDir, "/cache");
+  assert.equal(outputViewOf(cloned, "custom-output", 2, kinds).workers, 2);
+  const searchOnly = outputBuildOf({ root: "/site", workers: 3, themeRoot: "/theme", cacheRoot: "/cache", kinds: ["search"] });
+  assert.equal(outputViewOf({ ...searchOnly, workers: 1 }, "search", 1, outputCacheKindsOf(searchOnly)).cacheDir, "/cache");
+  assert.equal(outputViewOf({ ...searchOnly, workers: 1 }, "social-images", 1, outputCacheKindsOf(searchOnly)).cacheDir, undefined);
 });
 
 test("--no-cache and MIZZEN_CACHE=0 create no cache and give byte-identical output", () => {

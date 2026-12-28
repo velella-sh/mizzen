@@ -2,7 +2,7 @@
  * Build profile assembly for the pipeline (#2686, #2701): turns the build's own timers and the selective writer's
  * file records into the versioned profile without adding work to an ordinary build.
  */
-import type { BuildProfileReport, BuildProfileSubstageId } from "../contracts/build-profile.ts";
+import type { BuildProfileReport, BuildProfileSubstageId, BuildProfileWorkers } from "../contracts/build-profile.ts";
 import type { ContentManifestFile } from "../contracts/content-manifest.ts";
 import { buildProfileReport } from "./profile.ts";
 
@@ -28,6 +28,7 @@ export interface BuildProfileInput {
   readonly pages: number;
   readonly renderedPages: number;
   readonly cachedPages: number;
+  readonly workers?: BuildProfileWorkers | undefined;
 }
 
 /** The profile for one built site, or `undefined` when `--diagnose` is off. */
@@ -73,6 +74,7 @@ export function profileOfBuild(input: BuildProfileInput): BuildProfileReport | u
     cachedPages: input.cachedPages,
     files: input.stagedFiles.length,
     bytes: totalBytes,
+    ...(input.workers === undefined ? {} : { workers: input.workers }),
   });
 }
 

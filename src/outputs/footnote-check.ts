@@ -147,6 +147,7 @@ export function unresolvedFootnotes(markdown: string, file: string, bodyLine = 1
  */
 export const footnoteCheck: Output = {
   name: "footnote-check",
+  parallel: true,
   async run(site: Site, ctx: OutputContext): Promise<readonly OutputFile[]> {
     const pages: readonly Page[] = [...site.pages].sort((a, b) => byCodePoint(a.url, b.url));
     for (const page of pages) {

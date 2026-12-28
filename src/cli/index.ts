@@ -1671,7 +1671,7 @@ export function parseArgs(args: readonly string[]): Parsed {
         }
         const raw = value();
         if (raw === "auto") {
-          workers = Math.max(1, availableParallelism() - 1);
+          workers = Math.max(1, availableParallelism());
         } else {
           const parsed = Number(raw);
           if (!/^\d+$/.test(raw) || !Number.isInteger(parsed) || parsed < 1) {

@@ -20,6 +20,7 @@ import { buildModel } from "../src/model/build.ts";
 import {
   createRenderPool,
   DEFAULT_RENDER_DEADLINE_MS,
+  isRenderClosedError,
   isRenderTimeout,
   renderOnePage,
   RENDER_TIMEOUT_DIAGNOSTIC,
@@ -344,6 +345,7 @@ test("a page that never answers costs only its own worker; the rest of the pool 
     const hang = byURL.get(HANG_URL)!;
     if (hang.status !== "rejected") assert.fail("the hung page is rejected, not retried on the main thread");
     assert.ok(isRenderTimeout(hang.reason), "the rejection is the explicit render-timeout error");
+    assert.equal(isRenderClosedError(hang.reason), false, "a deadline rejection is not mistaken for a closed-pool rejection");
     assert.match(hang.reason.message, new RegExp(`timed out after ${BATCH_DEADLINE_MS} ms`));
     assert.equal(hang.reason.diagnostic.id, RENDER_TIMEOUT_DIAGNOSTIC);
     assert.equal(hang.reason.diagnostic.severity, "error");

@@ -105,6 +105,7 @@ function sourcePath(page: Page, file = page.source.file): string {
  */
 export const sourcemap: Output = {
   name: "sourcemap",
+  parallel: true,
   async run(site: Site, ctx: OutputContext): Promise<readonly OutputFile[]> {
     const options = { pages: site.pages };
     const pages: PageEntry[] = [];

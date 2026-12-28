@@ -8,7 +8,7 @@ import { parseArgs } from "../src/cli/index.ts";
 import type { Diagnostic, Page } from "../src/contracts/index.ts";
 import { buildModel } from "../src/model/build.ts";
 import { build } from "../src/pipeline/build.ts";
-import { createRenderPool, type RenderPool, type RenderPoolOptions, type RenderedPage } from "../src/pipeline/parallel.ts";
+import { createRenderPool, isRenderClosedError, type RenderPool, type RenderPoolOptions, type RenderedPage } from "../src/pipeline/parallel.ts";
 import { loadRegistry } from "../src/render/registry.ts";
 
 /** The theme that ships in this repository. */
@@ -329,6 +329,12 @@ test("50 pages: both times are recorded, the sites are the same, and workers spe
     assert.deepEqual(many.files, one.files);
     assert.deepEqual(snapshot(parallel.out), snapshot(serial.out));
     assert.equal(many.files.filter((file) => file.endsWith("index.html")).length, 50);
+    const poolTimings = many.timings?.workers;
+    assert.ok(poolTimings, "a worker build reports its pool timings");
+    assert.equal(poolTimings.count, workers);
+    for (const ms of [poolTimings.spawnMs, poolTimings.transferMs, poolTimings.initMs, poolTimings.renderWaitMs]) {
+      assert.ok(Number.isInteger(ms) && ms >= 0, "worker timings are whole milliseconds");
+    }
     // Generous on purpose: a loaded machine can make workers look slow, and the suite must not fail for that. The
     // bound only catches a regression that serializes the render stage or worse.
     assert.ok(
@@ -415,7 +421,10 @@ test("closing the pool cancels queued and in-flight work and settles every waite
       const pending = assert.rejects(pool.render(pages[pages.length - 1]!), /the pool closed before/);
       await pool.close();
       await pending;
-      await assert.rejects(pool.render(pages[0]!), /the pool closed before/);
+      await assert.rejects(
+        pool.render(pages[0]!),
+        (error: unknown) => isRenderClosedError(error) && /the pool closed before/.test(error.message),
+      );
       const after = spansIn(dir).length;
       assert.ok(after < pages.length, "close stopped the prefetch queue instead of draining it");
       await sleep(150);
@@ -444,6 +453,108 @@ test("a page whose layout throws everywhere rejects its render instead of hangin
     }
   } finally {
     cleanup(theme, root);
+  }
+});
+
+test("a site with html output off renders pages directly through the pool", async () => {
+  const root = tree({
+    "mizzen.yml": "title: No HTML\nurl: https://example.com\noutputs: { html: false }\n",
+    "a.md": "---\ntitle: A\n---\n# A\n",
+    "b.md": "---\ntitle: B\n---\n# B\n",
+  });
+  const outputs = tree({
+    "package.json": JSON.stringify({ type: "module", name: "temp-outputs" }),
+    "one.ts": `export const one = {
+  name: "one",
+  async run(site, ctx) {
+    const files = [];
+    for (const page of site.pages) {
+      if (page.kind !== "doc") continue;
+      files.push({ path: page.url.replace(/^\\//, "") + "index.html", contents: await ctx.renderPage(page) });
+    }
+    return files;
+  },
+};
+`,
+  });
+  const serial = scratch();
+  const parallel = scratch();
+  try {
+    const one = await build({ root, out: serial.out, themeRoot: PARALLEL_THEME, outputsDir: outputs, defaultLayout: "doc" });
+    const many = await build({ root, out: parallel.out, themeRoot: PARALLEL_THEME, outputsDir: outputs, defaultLayout: "doc", workers: 2 });
+    assert.deepEqual(snapshot(parallel.out), snapshot(serial.out));
+    assert.deepEqual(many.diagnostics, one.diagnostics);
+    assert.deepEqual(errors(many.diagnostics), []);
+    assert.equal(many.timings?.workers?.count, 2, "the direct-render pool reported its timings");
+  } finally {
+    cleanup(root, outputs, serial.parent, parallel.parent);
+  }
+});
+
+test("a render pool whose site cannot be serialized terminates the workers it started", async () => {
+  const { site } = await buildModel(PARALLEL_SITE);
+  const registry = await loadRegistry(PARALLEL_THEME);
+  const unserializable = { ...site, data: { ...site.data, bad: () => 1 } } as unknown as typeof site;
+  assert.throws(
+    () => createRenderPool({ themeRoot: PARALLEL_THEME, site: unserializable, registry, workers: 2 }),
+    /clone|serialize|function/i,
+  );
+});
+
+test("the render pool closes after the doc pages render, and later outputs get memoized and lazy pages", async () => {
+  const root = tree({
+    "a.md": "---\ntitle: A\n---\n# A\n",
+    "b.md": "---\ntitle: B\n---\n# B\n",
+    "app/index.html": "<!doctype html>\n<html><body>App</body></html>\n",
+  });
+  const outputs = tree({
+    "package.json": JSON.stringify({ type: "module", name: "temp-outputs" }),
+    "a.ts": `export const a = {
+  name: "a",
+  async run(site, ctx) {
+    const pages = [];
+    for (const page of site.pages) if (page.kind === "doc") pages.push(await ctx.renderPage(page));
+    return [{ path: "docs.txt", contents: pages.join("\\n") }];
+  },
+};
+`,
+    "z.ts": `export const z = {
+  name: "z",
+  async run(site, ctx) {
+    const doc = site.pages.find((page) => page.kind === "doc");
+    const app = site.pages.find((page) => page.kind === "app");
+    return [
+      { path: "doc.html", contents: await ctx.renderPage(doc) },
+      { path: "app.html", contents: await ctx.renderPage(app) },
+    ];
+  },
+};
+`,
+  });
+  const serial = scratch();
+  const parallel = scratch();
+  try {
+    const one = await traced(async (dir) => {
+      const built = await build({ root, out: serial.out, themeRoot: PARALLEL_THEME, outputsDir: outputs, defaultLayout: "doc" });
+      return { built, spans: spansIn(dir) };
+    });
+    const many = await traced(async (dir) => {
+      const built = await build({ root, out: parallel.out, themeRoot: PARALLEL_THEME, outputsDir: outputs, defaultLayout: "doc", workers: 2 });
+      return { built, spans: spansIn(dir) };
+    });
+    assert.deepEqual(snapshot(parallel.out), snapshot(serial.out), "the memoized and lazily rendered pages are the same bytes");
+    assert.deepEqual(many.built.diagnostics, one.built.diagnostics);
+    assert.deepEqual(errors(many.built.diagnostics), []);
+    assert.equal(many.spans.length, 3, "two doc pages and the app page rendered once each, despite the late requests");
+    assert.deepEqual(
+      many.spans.map((span) => span.url).sort(),
+      ["/a/", "/app/", "/b/"],
+      "the later output's doc page was memoized and the app page rendered lazily",
+    );
+    const appSpan = many.spans.find((span) => span.url === "/app/");
+    assert.equal(appSpan?.thread, 0, "the app page rendered in the main thread after the pool closed");
+  } finally {
+    cleanup(root, outputs, serial.parent, parallel.parent);
   }
 });
 
@@ -539,7 +650,7 @@ test("--workers is parsed for build and check, in numbers or auto, and refused e
   const auto = parseArgs(["check", "--workers", "auto"]);
   const count = "options" in auto && auto.options.command === "check" ? auto.options.workers : undefined;
   assert.ok(typeof count === "number" && count >= 1, "auto is at least one worker");
-  assert.equal(count, Math.max(1, availableParallelism() - 1));
+  assert.equal(count, Math.max(1, availableParallelism()));
   assert.equal("error" in parseArgs(["build", "--workers", "0"]), true);
   assert.equal("error" in parseArgs(["build", "--workers", "many"]), true);
   assert.equal("error" in parseArgs(["watch", "--workers", "2"]), true);

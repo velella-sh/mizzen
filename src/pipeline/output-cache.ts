@@ -35,3 +35,35 @@ export function outputCacheDirFor(build: OutputBuild | undefined, kind: CacheKin
   const kinds = KINDS.get(build);
   return kinds === undefined || kinds.has(kind) ? build.cacheDir : undefined;
 }
+
+/** The cache kinds kept for one build, or undefined when the build did not register a selection. */
+export function outputCacheKindsOf(build: OutputBuild): readonly CacheKind[] | undefined {
+  const kinds = KINDS.get(build);
+  return kinds === undefined ? undefined : [...kinds];
+}
+
+/** The cache kind a built-in output reads through {@link outputCacheDirFor}. */
+function cacheKindOfOutput(name: string): CacheKind | undefined {
+  return name === "search" ? "search" : name === "social-images" ? "social" : undefined;
+}
+
+/**
+ * The build facts one named output sees: `workers` as given, and `cacheDir` removed when that output's kind is not
+ * kept. Worker threads cannot carry the WeakMap selection, so `kinds` can be passed explicitly.
+ */
+export function outputViewOf(
+  build: OutputBuild,
+  name: string,
+  workers: number,
+  kinds?: readonly CacheKind[],
+): OutputBuild {
+  const selected = kinds ?? outputCacheKindsOf(build);
+  const kind = cacheKindOfOutput(name);
+  const keep = kind === undefined || selected === undefined || selected.includes(kind);
+  const { cacheDir, ...rest } = build;
+  return {
+    ...rest,
+    ...(workers === build.workers ? {} : { workers }),
+    ...(keep && cacheDir !== undefined ? { cacheDir } : {}),
+  };
+}

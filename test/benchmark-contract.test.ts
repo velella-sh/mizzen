@@ -53,6 +53,31 @@ test("a report whose measurement is missing a number or names another case is re
   assert.ok(refused.problems.some((problem) => problem.path === "/measurements/0/case" && problem.code === "benchmark.case"));
 });
 
+test("worker timings inside a measurement's stages are optional, additive, and validated", () => {
+  const base = read("valid-report.json") as { measurements: Record<string, unknown>[] };
+  const withWorkers = structuredClone(base);
+  withWorkers.measurements[0]!.timings = {
+    dataMs: 2400,
+    renderMs: 700,
+    outputsMs: 150,
+    writeMs: 55,
+    workers: { count: 4, spawnMs: 1, transferMs: 2, initMs: 3, renderWaitMs: 4 },
+  };
+  const readWith = readDataBenchmarkReport(withWorkers);
+  assert.deepEqual(readWith.problems, []);
+  assert.deepEqual(readWith.report?.measurements[0]?.timings?.workers, { count: 4, spawnMs: 1, transferMs: 2, initMs: 3, renderWaitMs: 4 });
+
+  const badCount = structuredClone(withWorkers);
+  badCount.measurements[0]!.timings = { ...(badCount.measurements[0]!.timings as object), workers: { count: 0, spawnMs: 1, transferMs: 2, initMs: 3, renderWaitMs: 4 } };
+  assert.ok(readDataBenchmarkReport(badCount).problems.some((problem) => problem.path === "/measurements/0/timings/workers/count"));
+  const badField = structuredClone(withWorkers);
+  badField.measurements[0]!.timings = { ...(badField.measurements[0]!.timings as object), workers: { count: 2, spawnMs: 1, transferMs: 2, initMs: 3, renderWaitMs: 4, extra: 1 } };
+  assert.ok(readDataBenchmarkReport(badField).problems.some((problem) => problem.code === "benchmark.unknown-key" && problem.path.endsWith("/workers/extra")));
+  const fractional = structuredClone(withWorkers);
+  fractional.measurements[0]!.timings = { ...(fractional.measurements[0]!.timings as object), workers: { count: 2, spawnMs: 1.5, transferMs: 2, initMs: 3, renderWaitMs: 4 } };
+  assert.ok(readDataBenchmarkReport(fractional).problems.some((problem) => problem.code === "benchmark.number" && problem.path === "/measurements/0/timings/workers/spawnMs"));
+});
+
 test("a report with a negative or non-finite number is refused", () => {
   const base = read("valid-report.json") as { measurements: Record<string, unknown>[] };
   const negative = structuredClone(base);

@@ -106,6 +106,30 @@ test("the invalid report gives one positioned problem for every shape this versi
   for (const problem of parsed.problems) assert.notEqual(problem.message.trim(), "", `${problem.path} has a message`);
 });
 
+test("the optional workers object is additive, validates in the schema, and refuses malformed timings", () => {
+  const base = copy("report-clean.json");
+  base.workers = { count: 2, spawnMs: 1, transferMs: 2, initMs: 3, renderWaitMs: 4 };
+  const parsed = parseBuildProfileReport(base);
+  assert.deepEqual(parsed.problems, []);
+  assert.deepEqual(parsed.report?.workers, base.workers);
+  assert.equal(serializeBuildProfileReport(parsed.report!), `${JSON.stringify(base, null, 2)}\n`, "the writer preserves workers");
+  const Ajv2020 = createRequire(import.meta.url)("ajv/dist/2020.js") as typeof Ajv2020Class;
+  const schema = JSON.parse(readFileSync(new URL("../schema/build-profile.schema.json", import.meta.url), "utf8")) as object;
+  const validate = new Ajv2020({ strict: true, allErrors: true }).compile(schema);
+  assert.equal(validate(base), true, JSON.stringify(validate.errors));
+
+  const badCount = copy("report-clean.json");
+  badCount.workers = { ...base.workers, count: 0 };
+  assert.ok(parseBuildProfileReport(badCount).problems.some((problem) => problem.code === "build-profile.workers" && problem.path === "/workers/count"));
+  const badTime = copy("report-clean.json");
+  badTime.workers = { ...base.workers, renderWaitMs: -1 };
+  assert.ok(parseBuildProfileReport(badTime).problems.some((problem) => problem.code === "build-profile.workers" && problem.path === "/workers/renderWaitMs"));
+  const unknown = copy("report-clean.json");
+  unknown.workers = { ...base.workers, extra: 1 };
+  assert.ok(parseBuildProfileReport(unknown).problems.some((problem) => problem.code === "build-profile.unknown-key" && problem.path === "/workers/extra"));
+  assert.equal(validate(unknown), false, "the schema refuses an unknown workers field");
+});
+
 test("the reader refuses a duplicate stage, a missing stage, and a bad bottleneck", () => {
   const duplicate = copy("report-clean.json");
   duplicate["stages"][2]["id"] = "config";

@@ -30,6 +30,7 @@ export const THEME_CONTRACT_HISTORY: readonly ThemeContractRelease[] = [
   { major: 1, minor: 11, release: "0.2.9", adds: "The `javadoc` API reference format on the site config. Additive." },
   { major: 1, minor: 12, release: "0.2.9", adds: "The `asyncapi` and `typedoc` API reference formats on the site config. Additive." },
   { major: 1, minor: 13, release: "0.2.15", adds: "Optional rendered HTML hashes on the build context an output can reuse. Additive." },
+  { major: 1, minor: 14, release: "0.2.15", adds: "The optional `parallel` flag on outputs for the bounded output worker pool. Additive." },
 ];
 
 /** The contract version this build ships, as the history's last row. */

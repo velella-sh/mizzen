@@ -24,16 +24,6 @@ function under(url: string, prefix: string): boolean {
   return boundary === "" || boundary === "/";
 }
 
-/** Walks the tree depth-first, collecting every link (leaves) in reading order. */
-function leaves(items: readonly NavItem[]): NavLink[] {
-  const out: NavLink[] = [];
-  for (const item of items) {
-    if (isGroup(item)) out.push(...leaves(item.children));
-    else out.push(item);
-  }
-  return out;
-}
-
 /** The first leaf under `items`, in reading order. */
 function firstLeaf(items: readonly NavItem[]): NavLink | undefined {
   for (const item of items) {
@@ -47,38 +37,70 @@ function firstLeaf(items: readonly NavItem[]): NavLink | undefined {
   return undefined;
 }
 
-/**
- * Path of items from the list root to the leaf where `pick` returns true.
- * Groups on the path become `NavLink`s whose `url` is the matched leaf's `match`
- * when set, otherwise the group's first leaf (so breadcrumbs link the section).
- */
-function pathTo(
-  items: readonly NavItem[],
-  pick: (link: NavLink) => boolean,
-): NavLink[] | undefined {
-  for (const item of items) {
-    if (isGroup(item)) {
-      const child = pathTo(item.children, pick);
-      if (child === undefined) continue;
-      const leaf = child.at(-1)!;
-      const head = firstLeaf(item.children)!;
-      const section: NavLink = { title: item.title, url: leaf.match ?? head.url };
-      return [section, ...child];
-    }
-    if (pick(item)) return [item];
-  }
-  return undefined;
-}
-
-/** Previous and next among `order` for the leaf at `url`. */
-function pagerFor(order: readonly NavLink[], url: string): Pager {
-  const index = order.findIndex((leaf) => leaf.url === url);
-  if (index < 0) return {};
+/** Previous and next among `order` for the leaf at `index`. */
+function pagerFor(order: readonly NavLink[], index: number): Pager {
   const prev = index > 0 ? order[index - 1] : undefined;
   const next = index < order.length - 1 ? order[index + 1] : undefined;
   return {
     ...(prev === undefined ? {} : { prev }),
     ...(next === undefined ? {} : { next }),
+  };
+}
+
+/** One prepared navigation list: its leaves, their URLs and trails, and its `match` candidates. */
+interface PreparedNav {
+  readonly order: readonly NavLink[];
+  readonly indexByUrl: ReadonlyMap<string, number>;
+  /** Leaves with a `match` prefix, longest prefix first, then reading order, so a tie keeps the earlier leaf. */
+  readonly matches: readonly { readonly leaf: NavLink; readonly index: number }[];
+  readonly trails: readonly Trail[];
+}
+
+/** Walks the tree once, collecting reading order and each leaf's trail. */
+function prepareNav(items: readonly NavItem[]): PreparedNav {
+  const order: NavLink[] = [];
+  const trails: Trail[] = [];
+  const groups: { readonly title: string; readonly head: NavLink }[] = [];
+  const walk = (list: readonly NavItem[]): void => {
+    for (const item of list) {
+      if (isGroup(item)) {
+        const head = firstLeaf(item.children);
+        if (head === undefined) continue;
+        groups.push({ title: item.title, head });
+        walk(item.children);
+        groups.pop();
+        continue;
+      }
+      order.push(item);
+      trails.push([...groups.map(({ title, head }) => ({ title, url: item.match ?? head.url })), item]);
+    }
+  };
+  walk(items);
+  const indexByUrl = new Map<string, number>();
+  for (const [index, leaf] of order.entries()) {
+    if (!indexByUrl.has(leaf.url)) indexByUrl.set(leaf.url, index);
+  }
+  const matches = order
+    .map((leaf, index) => ({ leaf, index }))
+    .filter(({ leaf }) => leaf.match !== undefined)
+    .sort((a, b) => (b.leaf.match?.length ?? 0) - (a.leaf.match?.length ?? 0) || a.index - b.index);
+  return { order, indexByUrl, matches, trails };
+}
+
+/** One page's navigation state against a prepared list. */
+function navStateOf(prepared: PreparedNav, url: string): NavState {
+  const index = prepared.indexByUrl.get(url);
+  const current = index === undefined ? undefined : prepared.order[index];
+  let active: { readonly leaf: NavLink; readonly index: number } | undefined;
+  if (current === undefined) {
+    active = prepared.matches.find(({ leaf }) => leaf.match !== undefined && under(url, leaf.match));
+  }
+  const trailIndex = index ?? active?.index;
+  return {
+    ...(current === undefined ? {} : { current }),
+    ...(active === undefined ? {} : { active: active.leaf }),
+    trail: trailIndex === undefined ? [] : (prepared.trails[trailIndex] ?? []),
+    pager: index === undefined ? {} : pagerFor(prepared.order, index),
   };
 }
 
@@ -92,30 +114,11 @@ function pagerFor(order: readonly NavLink[], url: string): Pager {
  * empty when the page is not listed.
  */
 export function navState(items: readonly NavItem[], url: string): NavState {
-  const order = leaves(items);
-  const current = order.find((leaf) => leaf.url === url);
+  return navStateOf(prepareNav(items), url);
+}
 
-  let active: NavLink | undefined;
-  if (current === undefined) {
-    for (const leaf of order) {
-      if (leaf.match === undefined || !under(url, leaf.match)) continue;
-      if (active === undefined || leaf.match.length > (active.match?.length ?? 0)) {
-        active = leaf;
-      }
-    }
-  }
-
-  const trailPath =
-    current !== undefined
-      ? pathTo(items, (leaf) => leaf.url === url)
-      : active !== undefined
-        ? pathTo(items, (leaf) => leaf === active)
-        : undefined;
-
-  return {
-    ...(current === undefined ? {} : { current }),
-    ...(active === undefined ? {} : { active }),
-    trail: trailPath ?? [],
-    pager: current === undefined ? {} : pagerFor(order, url),
-  };
+/** Builds the reading order, trails, and `match` index once for a navigation list and resolves URLs through it. */
+export function navLocator(items: readonly NavItem[]): (url: string) => NavState {
+  const prepared = prepareNav(items);
+  return (url) => navStateOf(prepared, url);
 }

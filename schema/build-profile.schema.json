@@ -66,7 +66,8 @@
       "maxItems": 3,
       "items": { "$ref": "#/$defs/largestOutput" }
     },
-    "counts": { "$ref": "#/$defs/counts" }
+    "counts": { "$ref": "#/$defs/counts" },
+    "workers": { "$ref": "#/$defs/workers" }
   },
   "$defs": {
     "stageId": {
@@ -141,6 +142,19 @@
         "pages": { "type": "integer", "minimum": 0, "description": "Source pages in the model; 0 on a whole-build cache hit." },
         "renderedPages": { "type": "integer", "minimum": 0, "description": "Doc pages rendered rather than read from the per-page render cache." },
         "cachedPages": { "type": "integer", "minimum": 0, "description": "Doc pages read from the per-page render cache." }
+      }
+    },
+    "workers": {
+      "type": "object",
+      "description": "The render pool's setup and wait times, present when the build started a render pool (`workers` above 1 with at least one uncached doc page).",
+      "required": ["count", "spawnMs", "transferMs", "initMs", "renderWaitMs"],
+      "additionalProperties": false,
+      "properties": {
+        "count": { "type": "integer", "minimum": 1, "description": "The worker threads the pool was asked to start." },
+        "spawnMs": { "type": "integer", "minimum": 0, "description": "Creating the worker threads, in whole milliseconds." },
+        "transferMs": { "type": "integer", "minimum": 0, "description": "Serializing the site snapshot once and sending it to every worker, in whole milliseconds." },
+        "initMs": { "type": "integer", "minimum": 0, "description": "Waiting for every worker to load the theme and report ready or fail, in whole milliseconds." },
+        "renderWaitMs": { "type": "integer", "minimum": 0, "description": "Waiting for worker page results while outputs rendered pages, in whole milliseconds." }
       }
     }
   }
