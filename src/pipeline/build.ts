@@ -49,13 +49,14 @@ import { profileOfBuild, profileOfCacheHit } from "./build-metrics.ts";
 import type { BuildProfileReport } from "../contracts/build-profile.ts";
 import { isContentPath } from "./contents.ts";
 import { recordStagedBuildHash } from "./staging.ts";
-import { placeFiles, previousOutput, selectiveWriter, withDependencyCounts, withWriteCounts, type PreviousOutput } from "./writes.ts";
+import { isOutputPath, placeFiles, previousOutput, selectiveWriter, withDependencyCounts, withWriteCounts, type PreviousOutput } from "./writes.ts";
 import type { BuildTimings } from "./timings.ts";
 
 export type { BuildTimings } from "./timings.ts";
 import type { ContentManifest } from "../contracts/content-manifest.ts";
 import { CONTENT_MANIFEST_VERSION } from "../contracts/version.ts";
-import { persistSearchIndex, searchBuildOf } from "../search-efficiency/build.ts";
+import { persistSearchIndexText, searchBuildOf } from "../search-efficiency/build.ts";
+import { serializeSearchIndex } from "../search-efficiency/report.ts";
 import { optionalFontFaces, optionalFonts } from "./optional-fonts.ts";
 
 /** Options of {@link build}. */
@@ -217,12 +218,6 @@ async function exists(path: string): Promise<boolean> {
   }
 }
 
-/** True for a path an output may write: relative, `/`-separated, and with no empty, `.`, or `..` segment. */
-function isInside(path: string): boolean {
-  if (path === "" || path.startsWith("/") || path.includes("\\") || /^[A-Za-z]:/.test(path)) return false;
-  return path.split("/").every((segment) => segment !== "" && segment !== "." && segment !== "..");
-}
-
 
 /**
  * Puts `staging` in place of `out`. The old folder is moved aside first and removed only once the new one is in
@@ -372,6 +367,7 @@ export async function build(options: BuildOptions): Promise<BuildResultWithoutCo
       : undefined;
   const activeKinds = cacheRoot === undefined ? [] : CACHE_KINDS.filter((kind) => requestedKinds.has(kind));
   const hasKind = (kind: CacheKind): boolean => activeKinds.includes(kind);
+  const persistIndex = options.searchIndex === true || cacheRoot !== undefined;
   let key: string | undefined;
   if (cacheRoot !== undefined && hasKind("build")) {
     key = await cacheKey({
@@ -396,7 +392,9 @@ export async function build(options: BuildOptions): Promise<BuildResultWithoutCo
       const hit = await restoreCache(cacheRoot, key, out).catch(() => undefined);
       if (hit !== undefined) {
         try {
+          if (persistIndex && loaded.config.search !== false && hit.searchIndex === undefined) throw new Error("cache entry has no search index");
           await commit(hit.staging, out);
+          if (persistIndex && hit.searchIndex !== undefined) await persistSearchIndexText(root, hit.searchIndex);
           // Nothing had to rebuild: the cache entry was the whole output. `--diagnose` records that as an empty plan
           // and a stage record in which only the config stage ran.
           const elapsedMs = performance.now() - startedAt;
@@ -430,15 +428,13 @@ export async function build(options: BuildOptions): Promise<BuildResultWithoutCo
               }
             : {};
           // The entry recorded each file's blob and size, so a hit needs no second read to describe its content.
-          const contents: ContentManifest = {
-            version: CONTENT_MANIFEST_VERSION,
-            files: hit.contents.map((file) => ({ path: file.path, sha256: file.sha256, bytes: file.bytes })).sort((a, b) => byCodePoint(a.path, b.path)),
-            store: hit.store,
-          };
+          const contents: ContentManifest | undefined = wantContents
+            ? { version: CONTENT_MANIFEST_VERSION, files: hit.contents.map((file) => ({ path: file.path, sha256: file.sha256, bytes: file.bytes })).sort((a, b) => byCodePoint(a.path, b.path)), store: hit.store }
+            : undefined;
           if (options.cacheMaxBytes !== undefined) {
             await pruneCacheToBytes(cacheRoot, options.cacheMaxBytes, { keepKey: key }).catch(() => undefined);
           }
-          return { out, files: hit.files, ...(wantContents ? { contents } : {}), diagnostics: [...hit.diagnostics], renderedPages: 0, cachedPages: 0, ...empty };
+          return { out, files: hit.files, ...(contents === undefined ? {} : { contents }), diagnostics: [...hit.diagnostics], renderedPages: 0, cachedPages: 0, ...empty };
         } catch {
           // A cache entry that cannot be put in place is no better than no entry: build cold below.
         } finally {
@@ -902,7 +898,6 @@ export async function build(options: BuildOptions): Promise<BuildResultWithoutCo
   renderedHtml.clear();
   cachedRenders.clear();
 
-  const persistIndex = options.searchIndex === true || cacheRoot !== undefined;
   const searchFinding = (diagnostic: Diagnostic): void => diagnostics.report(diagnostic);
   const searchState = await searchBuildOf({ root, site, diagnose: options.diagnose === true, cache: persistIndex, report: searchFinding });
 
@@ -919,7 +914,7 @@ export async function build(options: BuildOptions): Promise<BuildResultWithoutCo
   for (const file of hookedOutputs.value) {
     const from = resolvedOwners.get(file);
     const who = from === undefined ? "The outputs hook" : `Output "${from}"`;
-    if (!isInside(file.path)) {
+    if (!isOutputPath(file.path)) {
       diagnostics.error("output.bad-path", `${who} writes "${file.path}", which is not inside the output folder.`, {
         help: "Use a relative path with `/` separators and no `..`.",
       });
@@ -1025,9 +1020,10 @@ export async function build(options: BuildOptions): Promise<BuildResultWithoutCo
       }
     }
     const fileList = stagedEntries.map((file) => file.path);
+    const searchIndexText = searchState.index === undefined ? undefined : serializeSearchIndex(searchState.index);
     const cached =
       cacheRoot !== undefined && key !== undefined && hasKind("build")
-        ? await writeCache(cacheRoot, key, staging, fileList, findings, stagedEntries)
+        ? await writeCache(cacheRoot, key, staging, fileList, findings, stagedEntries, searchIndexText)
         : undefined;
     const contentFiles = wantContents ? stagedEntries.filter((file) => isContentPath(file.path)) : [];
     const blobCount = new Set(contentFiles.map((file) => file.sha256)).size;
@@ -1038,7 +1034,7 @@ export async function build(options: BuildOptions): Promise<BuildResultWithoutCo
     };
 
     await commit(staging, out);
-    if (persistIndex) await persistSearchIndex(root, searchState.index);
+    if (persistIndex) await persistSearchIndexText(root, searchIndexText);
     // The lock is a promise about what this build published, so only a clean build writes it.
     if (options.updateUrls === true && !findings.some((finding) => finding.severity === "error")) {
       await writeUrlsLock(root, model.urls.next);

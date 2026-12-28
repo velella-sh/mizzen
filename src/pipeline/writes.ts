@@ -20,8 +20,9 @@ import type { InvalidationPlan } from "../contracts/invalidation.ts";
 const MANIFEST = ".mizzen/manifest.json";
 
 /** True for a path a build may place: relative, `/`-separated, and with no empty, `.`, or `..` segment. */
-function isInside(path: string): boolean {
+export function isOutputPath(path: string): boolean {
   if (path === "" || path.startsWith("/") || path.includes("\\") || /^[A-Za-z]:/.test(path)) return false;
+  if (/[\u0000-\u001f\u007f]/.test(path)) return false;
   return path.split("/").every((segment) => segment !== "" && segment !== "." && segment !== "..");
 }
 
@@ -54,7 +55,7 @@ export async function previousOutput(out: string): Promise<PreviousOutput | unde
   if (typeof files !== "object" || files === null || Array.isArray(files)) return undefined;
   const hashes = new Map<string, string>();
   for (const [path, hash] of Object.entries(files as Record<string, unknown>)) {
-    if (typeof hash === "string" && /^[0-9a-f]{64}$/.test(hash) && isInside(path)) hashes.set(path, hash);
+    if (typeof hash === "string" && /^[0-9a-f]{64}$/.test(hash) && isOutputPath(path)) hashes.set(path, hash);
   }
   return { root: out, hashes };
 }
@@ -98,14 +99,26 @@ export async function runLimited<T>(
   run: (item: T, index: number) => Promise<void>,
 ): Promise<void> {
   let next = 0;
+  let failed = false;
+  let failure: unknown;
   const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
     for (;;) {
+      if (failed) return;
       const index = next++;
       if (index >= items.length) return;
-      await run(items[index]!, index);
+      try {
+        await run(items[index]!, index);
+      } catch (error) {
+        if (!failed) {
+          failed = true;
+          failure = error;
+        }
+        return;
+      }
     }
   });
   await Promise.all(workers);
+  if (failed) throw failure;
 }
 
 /**
@@ -121,7 +134,7 @@ export function selectiveWriter(staging: string, previous: PreviousOutput | unde
 
   return {
     async put(path, contents) {
-      if (!isInside(path)) throw new TypeError(`writes: "${path}" is not a path inside the output folder.`);
+      if (!isOutputPath(path)) throw new TypeError(`writes: "${path}" is not a path inside the output folder.`);
       const abs = join(staging, path);
       await mkdir(dirname(abs), { recursive: true });
       const sha256 = sha256Of(contents);

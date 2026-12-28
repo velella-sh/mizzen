@@ -152,6 +152,8 @@ export interface CacheRestore {
   readonly store: CacheStoreCounts;
   /** Every restored file's path, blob, and size, as the entry recorded them, so a caller need not re-hash. */
   readonly contents: readonly CacheEntryFile[];
+  /** The serialized `.mizzen/search-index.json` the entry carries, when it had one. */
+  readonly searchIndex?: string;
 }
 
 /** Why an entry could not be used: no entry, unreadable bytes, or an entry this engine must not read. */
@@ -203,6 +205,8 @@ interface CacheManifest {
   /** Every file the build wrote, sorted by path, each naming the blob its bytes live in. */
   readonly files: readonly CacheEntryFile[];
   readonly diagnostics: readonly Diagnostic[];
+  /** SHA-256 of the entry's sibling `search-index.json`, when the build carried the provider-neutral index. */
+  readonly searchIndex?: string;
   /** SHA-256 of every other field, so a corrupted manifest is a miss rather than stale diagnostics. */
   readonly checksum: string;
 }
@@ -243,6 +247,7 @@ function checksumOf(payload: CachePayload): string {
       engine: payload.engine,
       files: payload.files,
       diagnostics: payload.diagnostics,
+      ...(payload.searchIndex === undefined ? {} : { searchIndex: payload.searchIndex }),
     }),
   );
 }
@@ -295,6 +300,7 @@ export async function cacheEntryState(cacheRoot: string, key: string): Promise<C
     return "corrupt";
   }
   if (!manifest["files"].every(isEntryFile)) return "corrupt";
+  if (manifest["searchIndex"] !== undefined && !isCacheHash(manifest["searchIndex"])) return "corrupt";
   const files = manifest["files"] as CacheEntryFile[];
   const payload: CachePayload = {
     version: manifest["version"] as number,
@@ -302,6 +308,7 @@ export async function cacheEntryState(cacheRoot: string, key: string): Promise<C
     engine: manifest["engine"] as string,
     files,
     diagnostics: manifest["diagnostics"] as readonly Diagnostic[],
+    ...(manifest["searchIndex"] === undefined ? {} : { searchIndex: manifest["searchIndex"] as string }),
   };
   if (manifest["checksum"] !== checksumOf(payload)) return "corrupt";
   const sizes = new Map<string, number>();
@@ -309,6 +316,10 @@ export async function cacheEntryState(cacheRoot: string, key: string): Promise<C
   for (const [blob, bytes] of sizes) {
     const info = await stat(join(artifactsDir(cacheRoot), blob)).catch(() => undefined);
     if (info === undefined || info.size !== bytes) return "corrupt";
+  }
+  if (payload.searchIndex !== undefined) {
+    const index = await readFile(join(entry, "search-index.json"), "utf8").catch(() => undefined);
+    if (index === undefined || hashOf(index) !== payload.searchIndex) return "corrupt";
   }
   return "valid";
 }
@@ -977,6 +988,7 @@ function isManifest(value: unknown): value is CacheManifest {
       (file as CacheEntryFile).bytes >= 0,
   );
   if (!filesOk) return false;
+  if (manifest.searchIndex !== undefined && (typeof manifest.searchIndex !== "string" || !KEY.test(manifest.searchIndex))) return false;
   if (!Array.isArray(manifest.diagnostics)) return false;
   return manifest.diagnostics.every(
     (d): boolean =>
@@ -1099,6 +1111,14 @@ export async function restoreCache(
       options.onMiss?.(read.reason);
       return undefined;
     }
+    let searchIndex: string | undefined;
+    if (read.entry.manifest.searchIndex !== undefined) {
+      searchIndex = await readFile(join(read.entry.dir, "search-index.json"), "utf8").catch(() => undefined);
+      if (searchIndex === undefined || hashOf(searchIndex) !== read.entry.manifest.searchIndex) {
+        options.onMiss?.("corrupt");
+        return undefined;
+      }
+    }
 
     const parent = dirname(out);
     await mkdir(parent, { recursive: true });
@@ -1138,6 +1158,7 @@ export async function restoreCache(
         diagnostics: read.entry.manifest.diagnostics,
         store: { blobs: blobs.size, stored: 0, reused: blobs.size, linked, copied },
         contents: [...files].sort((a, b) => byCodePoint(a.path, b.path)),
+        ...(searchIndex === undefined ? {} : { searchIndex }),
       };
     } catch {
       await rm(staging, { recursive: true, force: true });
@@ -1164,6 +1185,7 @@ async function writeEntry(
   diagnostics: readonly Diagnostic[],
   owns: () => Promise<boolean>,
   precomputed?: ReadonlyMap<string, CacheEntryFile>,
+  searchIndex?: string,
 ): Promise<CacheWrite | undefined> {
   const temp = await mkdtemp(join(cacheRoot, TEMP_PREFIX));
   try {
@@ -1200,7 +1222,15 @@ async function writeEntry(
       }
       await state;
     });
-    const payload: CachePayload = { version: CACHE_FORMAT, key, engine: version, files: entries, diagnostics };
+    const payload: CachePayload = {
+      version: CACHE_FORMAT,
+      key,
+      engine: version,
+      files: entries,
+      diagnostics,
+      ...(searchIndex === undefined ? {} : { searchIndex: hashOf(searchIndex) }),
+    };
+    if (searchIndex !== undefined) await writeFile(join(temp, "search-index.json"), searchIndex);
     const manifest: CacheManifest = { ...payload, checksum: checksumOf(payload) };
     await writeFile(join(temp, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
 
@@ -1249,6 +1279,7 @@ export async function writeCache(
   files: readonly string[],
   diagnostics: readonly Diagnostic[],
   entries?: readonly CacheEntryFile[],
+  searchIndex?: string,
 ): Promise<CacheWrite | undefined> {
   try {
     if (!KEY.test(key)) return undefined;
@@ -1269,7 +1300,7 @@ export async function writeCache(
       await cleanAbandoned(cacheRoot);
       const owns = () => ownsLock(cacheRoot, held.token);
       if (!(await owns())) return undefined;
-      const write = await writeEntry(cacheRoot, key, source, sorted, diagnostics, owns, precomputed);
+      const write = await writeEntry(cacheRoot, key, source, sorted, diagnostics, owns, precomputed, searchIndex);
       if (write !== undefined && (await owns())) await pruneCacheRetention(cacheRoot, key, CACHE_RETENTION);
       return write;
     } finally {

@@ -5,14 +5,14 @@
  */
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { build } from "../src/pipeline/build.ts";
 import { writeCache } from "../src/pipeline/cache.ts";
 import { contentManifestOf } from "../src/pipeline/contents.ts";
-import { previousOutput, selectiveWriter } from "../src/pipeline/writes.ts";
+import { previousOutput, runLimited, selectiveWriter } from "../src/pipeline/writes.ts";
 
 /** A temporary directory with `files` written under it. */
 function tree(files: Readonly<Record<string, string | Uint8Array>>): string {
@@ -27,6 +27,59 @@ function tree(files: Readonly<Record<string, string | Uint8Array>>): string {
 function sha256(bytes: string | Uint8Array): string {
   return createHash("sha256").update(bytes).digest("hex");
 }
+
+test("runLimited stops scheduling after a failure and waits for in-flight work", async () => {
+  const started: number[] = [];
+  let settle!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    settle = resolve;
+  });
+  let secondFinished = false;
+  const pending = runLimited([0, 1, 2, 3, 4], 2, async (item) => {
+    started.push(item);
+    if (item === 0) throw new Error("boom");
+    await gate;
+    secondFinished = true;
+  });
+  const tick = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
+  await tick();
+  assert.deepEqual(started, [0, 1], "no item is started after the failure");
+  let rejected = false;
+  void pending.catch(() => {
+    rejected = true;
+  });
+  await tick();
+  assert.equal(rejected, false, "runLimited waits for in-flight work before rejecting");
+  settle();
+  await assert.rejects(pending, /boom/);
+  assert.equal(secondFinished, true, "in-flight work settled before the rejection");
+  assert.deepEqual(started, [0, 1]);
+});
+
+test("a failed parallel write removes its hidden staging folder", async () => {
+  const root = tree({ "mizzen.yml": "title: Failed\nurl: https://example.test\n", "index.md": "---\ntitle: Home\n---\n# Home\n" });
+  const themeRoot = tree({
+    "src/index.ts": 'export const theme = { name: "failed", folders: ["layouts"] };\n',
+    "layouts/doc.ts": 'export default (p: any) => `<html><body>${p.page.html}</body></html>`;\n',
+  });
+  const outputs = tree({
+    "package.json": JSON.stringify({ type: "module", name: "temp-outputs" }),
+    "conflict.ts":
+      'export const conflict = { name: "conflict", run() { const files = [{ path: "conflict", contents: "a" }, { path: "conflict/child.txt", contents: "b" }]; for (let i = 0; i < 40; i += 1) files.push({ path: `dir/file-${i}.txt`, contents: "x" }); return Promise.resolve(files); } };\n',
+  });
+  const parent = mkdtempSync(join(tmpdir(), "write-hashing-failed-"));
+  const out = join(parent, "site");
+  try {
+    await assert.rejects(build({ root, out, themeRoot, defaultLayout: "doc", outputsDir: outputs }));
+    assert.deepEqual(
+      readdirSync(parent).filter((name) => name.startsWith(".")),
+      [],
+      "no hidden staging folder remains after a failed build",
+    );
+  } finally {
+    for (const path of [root, themeRoot, outputs, parent]) rmSync(path, { recursive: true, force: true });
+  }
+});
 
 test("the selective writer records sorted hashes and byte sizes, and overwrites keep one record", async () => {
   const staging = mkdtempSync(join(tmpdir(), "write-hashing-staging-"));

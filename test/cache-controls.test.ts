@@ -191,6 +191,8 @@ test("selective cache kinds keep only the named stores and leave output byte-ide
     for (const forbidden of ["render", "pages", "search", "social-images", "deps"]) {
       assert.equal(dirs.includes(forbidden), false, `${forbidden} cache was not created`);
     }
+    const indexText = readFileSync(join(root, ".mizzen", "search-index.json"), "utf8");
+    rmSync(join(root, ".mizzen", "search-index.json"));
     const hit = await build({
       root,
       out: join(parent, "build-2"),
@@ -201,6 +203,7 @@ test("selective cache kinds keep only the named stores and leave output byte-ide
       cacheKinds: ["build"],
     });
     assert.equal(hit.renderedPages, 0, "the second whole-build cache hit rendered nothing");
+    assert.equal(readFileSync(join(root, ".mizzen", "search-index.json"), "utf8"), indexText, "a cache hit restores the search index");
     assert.deepEqual(snapshot(join(parent, "build-2")), cleanFiles);
 
     await assert.rejects(build({ root, out: join(parent, "bad"), themeRoot, defaultLayout: "doc", cache: true, cacheKinds: ["nope" as never] }), /unknown cache kind/);

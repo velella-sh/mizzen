@@ -227,6 +227,26 @@ test("an output path outside the output folder is an error and is not written", 
   }
 });
 
+test("an output path with a control character is an error and is not written", async () => {
+  const root = tree({ "logo.txt": "logo\n" });
+  const outputs = outputsTree({
+    "control.ts": 'export const control = { name: "control", run() { return Promise.resolve([{ path: "docs/a\\tb.html", contents: "x" }]); } };\n',
+  });
+  const { parent, out } = scratch();
+  try {
+    const result = await build({ root, out, themeRoot: THEME, outputsDir: outputs });
+    assert.deepEqual(
+      result.diagnostics.filter((d) => d.id === "output.bad-path").map((d) => d.severity),
+      ["error"],
+    );
+    assert.equal(existsSync(join(out, "docs")), false);
+  } finally {
+    rmSync(root, { recursive: true });
+    rmSync(outputs, { recursive: true });
+    rmSync(parent, { recursive: true });
+  }
+});
+
 test("an output whose name differs from its file name is an error and does not run", async () => {
   const root = tree({ "logo.txt": "logo\n" });
   const outputs = outputsTree({ "c.ts": 'export const c = { name: "other", run() { return Promise.resolve([{ path: "c.txt", contents: "c" }]); } };\n' });
