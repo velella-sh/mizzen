@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { relative, resolve, sep } from "node:path";
+import { ambiguousMergePaths, type MergeCommit } from "./git-merge.ts";
 
 /**
  * The limits every git call in this module is held to. Review evidence is an input, not something a build may wait
@@ -180,25 +181,33 @@ function readHistory(root: string): RepoHistory | undefined {
   let text: string;
   try {
     // `--relative` with `-- .` limits the log to `root` and names files relative to it; `-z` keeps odd names unquoted.
-    // `--cc` lists the files a merge resolution changed, matching `git log -1 -- <path>`, while ordinary merges stay out.
-    text = execFileSync("git", ["log", "--relative", "--cc", "--format=%x01%cI%x02%aN", "--name-only", "-z", "--", "."], {
-      cwd: root,
-      encoding: "utf8",
-      maxBuffer: GIT_MAX_OUTPUT_BYTES,
-      timeout: GIT_TIMEOUT_MS,
-      stdio: ["ignore", "pipe", "ignore"],
-    });
+    // `--full-history` keeps merge headers so ambiguous merge dates can be resolved; `--cc` lists conflict resolutions
+    // changed relative to all parents, matching `git log -1 -- <path>`, while ordinary merges stay out.
+    text = execFileSync(
+      "git",
+      ["log", "--full-history", "--relative", "--cc", "--format=%x01%H%x02%cI%x02%aN%x02%P", "--name-only", "-z", "--", "."],
+      {
+        cwd: root,
+        encoding: "utf8",
+        maxBuffer: GIT_MAX_OUTPUT_BYTES,
+        timeout: GIT_TIMEOUT_MS,
+        stdio: ["ignore", "pipe", "ignore"],
+      },
+    );
   } catch {
     return undefined;
   }
 
   const reviews = new Map<string, Review>();
   const dates = new Map<string, Date>();
+  const merges: MergeCommit[] = [];
 
-  // Each record is `\x01 date \x02 author NUL \n file NUL file NUL ...`; the author never holds a NUL or \x01.
+  // Each record is `\x01 hash \x02 date \x02 author \x02 parents NUL \n file NUL file NUL ...`.
   for (const record of text.split("\x01")) {
     const [head = "", ...files] = record.split("\0");
-    const [date = "", author = ""] = head.split("\x02");
+    const [commit = "", date = "", author = "", parentText = ""] = head.split("\x02");
+    const parents = parentText.split(" ").filter((part) => part !== "");
+    if (parents.length > 1) merges.push({ commit, parents });
     const trimmedAuthor = author.trim();
     const instant = canonicalInstant(date);
     if (instant === undefined) continue;
@@ -209,6 +218,30 @@ function readHistory(root: string): RepoHistory | undefined {
       if (!dates.has(path)) dates.set(path, moment);
       if (trimmedAuthor !== "" && !reviews.has(path)) reviews.set(path, { date: instant, author: trimmedAuthor });
     }
+  }
+
+  // Merge simplification can drop a side branch whose commit was newer for a path. Resolve only those paths alone.
+  for (const path of ambiguousMergePaths(root, merges)) {
+    let exact: string;
+    try {
+      exact = execFileSync("git", ["log", "-1", "--format=%cI%x02%aN", "--", path], {
+        cwd: root,
+        encoding: "utf8",
+        maxBuffer: GIT_MAX_OUTPUT_BYTES,
+        timeout: GIT_TIMEOUT_MS,
+        stdio: ["ignore", "pipe", "ignore"],
+      }).trim();
+    } catch {
+      continue;
+    }
+    if (exact === "") continue;
+    const [date = "", author = ""] = exact.split("\x02");
+    const instant = canonicalInstant(date);
+    if (instant === undefined) continue;
+    dates.set(path, new Date(instant));
+    const trimmedAuthor = author.trim();
+    if (trimmedAuthor !== "") reviews.set(path, { date: instant, author: trimmedAuthor });
+    else reviews.delete(path);
   }
   return { reviews, dates };
 }
@@ -354,6 +387,7 @@ function readWindow(root: string, since: number, until: number): Map<string, Rev
       [
         "log",
         "--relative",
+        "--cc",
         "--format=%x01%cI%x02%aN",
         "--name-only",
         "-z",

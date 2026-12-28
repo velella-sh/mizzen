@@ -3,6 +3,7 @@ import remarkDirective from "remark-directive";
 import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import type { Page } from "../../contracts/index.ts";
+import { hasTableDelimiter } from "../../markdown/tables.ts";
 import type { Fact } from "../facts.ts";
 
 /** The reading rate used when a caller does not choose one: 200 words per minute. */
@@ -123,6 +124,10 @@ function containerDirectiveLine(line: string): { readonly kind: "open" | "close"
 function fastProse(markdown: string): string | undefined {
   // CRLF bodies keep their `\r`; let the parser normalize them instead of guessing fence line endings.
   if (markdown.includes("\r")) return undefined;
+  // GFM autolink literals, tables, and blockquotes need the parser's block and inline rules.
+  if (/:\/\/|www\.|@/i.test(markdown)) return undefined;
+  if (markdown.includes("|") && hasTableDelimiter(markdown)) return undefined;
+  if (/(?:^|\n)[ \t]*(?:>[ \t]?|(?:[-+*]|\d{1,9}[.)])[ \t]+>)/.test(markdown)) return undefined;
   const parts: string[] = [];
   let pending = "";
   const flush = (): void => {
@@ -210,15 +215,28 @@ function fastProse(markdown: string): string | undefined {
         continue;
       }
       const image = next > cursor && text[next - 1] === "!";
-      const close = text.indexOf("]", next + 1);
+      let close = -1;
+      let bracketDepth = 0;
+      for (let at = next; at < text.length; at += 1) {
+        const char = text[at]!;
+        if (char === "\\" || char === "\n") return false;
+        if (char === "[") bracketDepth += 1;
+        else if (char === "]") {
+          bracketDepth -= 1;
+          if (bracketDepth === 0) {
+            close = at;
+            break;
+          }
+        }
+      }
       if (close === -1) return false;
+      const label = text.slice(next + 1, close);
+      if (/[\[\]\n]/.test(label)) return false;
       if (text[close + 1] !== "(") {
         if (!add("[")) return false;
         cursor = next + 1;
         continue;
       }
-      const label = text.slice(next + 1, close);
-      if (/[\[\]\n]/.test(label)) return false;
       let at = close + 2;
       let depth = 0;
       let end = -1;
@@ -248,12 +266,11 @@ function fastProse(markdown: string): string | undefined {
   };
   let blockStart = true;
   let inList = false;
+  let containers = 0;
   let fence: { readonly char: string; readonly length: number } | undefined;
   for (const rawLine of markdown.split("\n")) {
     if (fence !== undefined) {
-      let probe = rawLine;
-      while (/^ {0,3}>/.test(probe)) probe = probe.replace(/^ {0,3}> ?/, "");
-      const close = /^ {0,3}(`{3,}|~{3,})[ \t]*$/.exec(probe);
+      const close = /^ {0,3}(`{3,}|~{3,})[ \t]*$/.exec(rawLine);
       if (close !== null && close[1]![0] === fence.char && close[1]!.length >= fence.length) {
         fence = undefined;
         blockStart = true;
@@ -284,6 +301,8 @@ function fastProse(markdown: string): string | undefined {
     if (/^(?:\*(?:[ \t]*\*){2,}|-(?:[ \t]*-){2,}|_(?:[ \t]*_){2,})[ \t]*$/.test(content)) return undefined;
     const openFence = /^(`{3,}|~{3,})/.exec(content);
     if (openFence !== null) {
+      // A blockquote fence can end at lazy blockquote boundaries the line scan does not model.
+      if (quoted) return undefined;
       const marker = openFence[1]!;
       if (marker[0] === "`" && content.slice(marker.length).includes("`")) return undefined;
       fence = { char: marker[0]!, length: marker.length };
@@ -296,9 +315,15 @@ function fastProse(markdown: string): string | undefined {
       const directive = containerDirectiveLine(content);
       if (directive === undefined) return undefined;
       flush();
-      if (directive.kind === "open" && directive.label !== undefined && directive.label !== "") {
-        if (!addInline(directive.label, false)) return undefined;
-        flush();
+      if (directive.kind === "close") {
+        if (containers === 0) return undefined;
+        containers -= 1;
+      } else {
+        containers += 1;
+        if (directive.label !== undefined && directive.label !== "") {
+          if (!addInline(directive.label, false)) return undefined;
+          flush();
+        }
       }
       blockStart = true;
       continue;
@@ -341,7 +366,7 @@ function fastProse(markdown: string): string | undefined {
       }
     }
     if (listItem) {
-      const task = /^\[[ xX]\][ \t]+/.exec(content);
+      const task = /^\[[ xX]\](?:[ \t]+|$)/.exec(content);
       if (task !== null) content = content.slice(task[0].length);
       if (content.startsWith(":::") || /^::[a-zA-Z]/.test(content)) return undefined;
       if (/^(?:[-+*]|\d{1,9}[.)])[ \t]+/.test(content)) return undefined;
@@ -353,7 +378,7 @@ function fastProse(markdown: string): string | undefined {
     blockStart = heading !== null || quoted;
   }
   flush();
-  return parts.join(" ");
+  return fence === undefined && containers === 0 ? parts.join(" ") : undefined;
 }
 
 /** Compares by code point, never by locale. */

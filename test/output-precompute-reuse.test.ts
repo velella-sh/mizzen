@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import type { Heading, Page, Site, SiteConfig } from "../src/contracts/index.ts";
 import type { OutputContext, OutputFile } from "../src/contracts/output.ts";
+import { dataKeyOf } from "../src/outputs/cache-key.ts";
 import { driftPagesOf, driftReport, driftReportOf } from "../src/outputs/drift-report.ts";
 import { trust, trustPagesOf, trustReport } from "../src/outputs/trust.ts";
 
@@ -229,6 +230,22 @@ test("trust cache keys follow root, asOf, and changed site data", async () => {
     rmSync(missingRoot, { recursive: true, force: true });
     rmSync(presentRoot, { recursive: true, force: true });
   }
+});
+
+test("dataKeyOf keeps nested values JSON.stringify drops distinct", () => {
+  assert.notEqual(dataKeyOf({}), dataKeyOf({ "/a/": undefined }));
+  assert.notEqual(dataKeyOf({ "/a/": undefined }), dataKeyOf({ "/a/": () => 1 }));
+  assert.notEqual(dataKeyOf([1, undefined]), dataKeyOf([1, null]));
+  assert.notEqual(dataKeyOf({ s: Symbol("x") }), dataKeyOf({ s: Symbol("x") }));
+  assert.equal(dataKeyOf({ a: [1, "x", { b: undefined }] }), dataKeyOf({ a: [1, "x", { b: undefined }] }));
+});
+
+test("trust cache distinguishes a nested undefined drift override from an empty one", async () => {
+  const model = site([page("/a/")], {});
+  const empty = await trustPagesOf(model, { drift: {} });
+  const nested = await trustPagesOf(model, { drift: { "/a/": undefined } });
+  assert.notEqual(nested, empty);
+  assert.notEqual(nested.pages["/a/"]?.provenance.drift.source, empty.pages["/a/"]?.provenance.drift.source);
 });
 
 test("trust output uses build rendered HTML hashes and falls back when a page has none", async () => {

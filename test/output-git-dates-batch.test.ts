@@ -336,6 +336,55 @@ test(
   },
 );
 
+test(
+  "a merge resolution that keeps one parent's older file reports that parent's date",
+  { skip: hasGit ? false : "git is not installed" },
+  async () => {
+    const root = repository();
+    try {
+      writeCommit(root, "guide/a.md", "2026-01-01T00:00:00Z", "base a\n");
+      writeCommit(root, "guide/b.md", "2026-01-01T00:00:00Z", "base b\n");
+      const main = execFileSync("git", ["rev-parse", "--abbrev-ref", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+      execFileSync("git", ["checkout", "-q", "-b", "topic"], { cwd: root });
+      writeCommit(root, "guide/a.md", "2026-01-05T00:00:00Z", "topic a\n");
+      writeCommit(root, "guide/b.md", "2026-01-05T00:00:00Z", "topic b\n");
+      execFileSync("git", ["checkout", "-q", main], { cwd: root });
+      writeCommit(root, "guide/a.md", "2026-01-03T00:00:00Z", "main a\n");
+      writeCommit(root, "guide/b.md", "2026-01-03T00:00:00Z", "main b\n");
+      const merge = spawnSync("git", ["merge", "topic"], { cwd: root, encoding: "utf8" });
+      assert.notEqual(merge.status, 0, "the two sides conflict");
+      write(root, "guide/a.md", "main a\n");
+      write(root, "guide/b.md", "topic b\n");
+      execFileSync("git", ["add", "-A"], { cwd: root });
+      execFileSync("git", ["commit", "-q", "-m", "merge topic"], {
+        cwd: root,
+        env: {
+          ...process.env,
+          GIT_AUTHOR_NAME: "Git Dates Test",
+          GIT_AUTHOR_EMAIL: "git-dates@example.com",
+          GIT_COMMITTER_NAME: "Git Dates Test",
+          GIT_COMMITTER_EMAIL: "git-dates@example.com",
+          GIT_AUTHOR_DATE: "2026-01-06T00:00:00Z",
+          GIT_COMMITTER_DATE: "2026-01-06T00:00:00Z",
+        },
+      });
+
+      const model = site(
+        [
+          page("/guide/a/", { source: { ...POS, file: "guide/a.md" } }),
+          page("/guide/b/", { source: { ...POS, file: "guide/b.md" } }),
+        ],
+        { url: "https://x.io" },
+      );
+      const xml = String((await changesFeed(model, root))[0]?.contents);
+      assert.equal(entryDate(xml, "https://x.io/guide/a/"), "2026-01-03T00:00:00.000Z");
+      assert.equal(entryDate(xml, "https://x.io/guide/b/"), "2026-01-05T00:00:00.000Z");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  },
+);
+
 test("non-git folders and failed git history fall back to front matter without throwing", async () => {
   const plain = mkdtempSync(join(tmpdir(), "git-dates-plain-"));
   try {

@@ -149,6 +149,15 @@ test("simple Markdown prose follows the parser's word rules", () => {
     ["___\ntext", 1],
     ["&#X1F600;", 0],
     ["- ~~~js\nconst x = 1;\n~~~", 3],
+    ["http://localhost:3000", 3],
+    ["[a [b] c](/u)", 3],
+    ["![a [b] c](/u)", 0],
+    ["| a | b |\n| --- | --- |\n| [x|y](/u) | z |", 6],
+    ["```\ncode\n> ```\ninside code\n```\nafter", 1],
+    ["> beta\ngamma\n2. text", 3],
+    ["- > [id]: /u", 0],
+    ["- [x]\n  done", 1],
+    [":::\n2. ordered two", 3],
   ];
   for (const [markdown, expected] of cases) assert.equal(countWords(markdown), expected, markdown);
 });

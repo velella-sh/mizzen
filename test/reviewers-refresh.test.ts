@@ -181,6 +181,39 @@ test("two windows and the last review are read from one HEAD, never from two", {
   }
 });
 
+test("a merge conflict resolution is included in a review window", { skip: hasGit ? false : "git is not installed" }, () => {
+  const root = repository([{ path: "a.md", date: "2026-01-01T00:00:00Z", author: "Base Writer", text: "base\n" }]);
+  const window = windowOf("2026-01-01T00:00:00Z", "2026-12-31T00:00:00Z");
+  try {
+    const main = execFileSync("git", ["rev-parse", "--abbrev-ref", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+    execFileSync("git", ["checkout", "-q", "-b", "topic"], { cwd: root });
+    commitAt(root, { path: "a.md", date: "2026-01-05T00:00:00Z", author: "Topic Writer", text: "topic\n" });
+    execFileSync("git", ["checkout", "-q", main], { cwd: root });
+    commitAt(root, { path: "a.md", date: "2026-01-03T00:00:00Z", author: "Main Writer", text: "main\n" });
+    assert.notEqual(spawnSync("git", ["merge", "topic"], { cwd: root, encoding: "utf8" }).status, 0);
+    writeFileSync(join(root, "a.md"), "resolved\n");
+    execFileSync("git", ["add", "-A"], { cwd: root });
+    execFileSync("git", ["commit", "-q", "-m", "merge topic"], {
+      cwd: root,
+      env: {
+        ...process.env,
+        GIT_AUTHOR_NAME: "Merge Writer",
+        GIT_AUTHOR_EMAIL: "merge@example.com",
+        GIT_COMMITTER_NAME: "Merge Writer",
+        GIT_COMMITTER_EMAIL: "merge@example.com",
+        GIT_AUTHOR_DATE: "2026-01-06T00:00:00Z",
+        GIT_COMMITTER_DATE: "2026-01-06T00:00:00Z",
+      },
+    });
+
+    const history = reviewHistory(root, "a.md", window);
+    assert.ok(history.commits.some((commit) => commit.author === "Merge Writer" && commit.date === "2026-01-06T00:00:00.000Z"));
+    assert.deepEqual(reviewers(root, "a.md"), { date: "2026-01-06T00:00:00.000Z", author: "Merge Writer" });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("a folder that becomes a work tree is available on the next lookup", { skip: hasGit ? false : "git is not installed" }, () => {
   const root = mkdtempSync(join(tmpdir(), "reviewers-refresh-plain-"));
   try {
