@@ -73,6 +73,9 @@ test("worker timings inside a measurement's stages are optional, additive, and v
   const badField = structuredClone(withWorkers);
   badField.measurements[0]!.timings = { ...(badField.measurements[0]!.timings as object), workers: { count: 2, spawnMs: 1, transferMs: 2, initMs: 3, renderWaitMs: 4, extra: 1 } };
   assert.ok(readDataBenchmarkReport(badField).problems.some((problem) => problem.code === "benchmark.unknown-key" && problem.path.endsWith("/workers/extra")));
+  const fractional = structuredClone(withWorkers);
+  fractional.measurements[0]!.timings = { ...(fractional.measurements[0]!.timings as object), workers: { count: 2, spawnMs: 1.5, transferMs: 2, initMs: 3, renderWaitMs: 4 } };
+  assert.ok(readDataBenchmarkReport(fractional).problems.some((problem) => problem.code === "benchmark.number" && problem.path === "/measurements/0/timings/workers/spawnMs"));
 });
 
 test("a report with a negative or non-finite number is refused", () => {

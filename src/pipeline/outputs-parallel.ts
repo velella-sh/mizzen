@@ -248,19 +248,25 @@ async function runWorkerPool(
     finishIfDone();
   };
 
-  for (let index = 0; index < workerCount; index++) {
-    const worker = new Worker(workerUrl, {
-      workerData: { site: shared, build: options.build } satisfies WorkerInit,
-      execArgv: [],
-      name: "mizzen-output",
-    });
-    const slot: PoolSlot = { worker, current: undefined, dead: false, termination: undefined };
-    worker.on("message", (message: ResultMessage) => onMessage(slot, message));
-    worker.on("error", (error: unknown) => failSlot(slot, error instanceof Error ? error.message : String(error)));
-    worker.on("exit", (code: number) => {
-      if (!slot.dead && !finished) failSlot(slot, `the worker thread exited with code ${String(code)}`);
-    });
-    slots.push(slot);
+  try {
+    for (let index = 0; index < workerCount; index++) {
+      const worker = new Worker(workerUrl, {
+        workerData: { site: shared, build: options.build } satisfies WorkerInit,
+        execArgv: [],
+        name: "mizzen-output",
+      });
+      const slot: PoolSlot = { worker, current: undefined, dead: false, termination: undefined };
+      worker.on("message", (message: ResultMessage) => onMessage(slot, message));
+      worker.on("error", (error: unknown) => failSlot(slot, error instanceof Error ? error.message : String(error)));
+      worker.on("exit", (code: number) => {
+        if (!slot.dead && !finished) failSlot(slot, `the worker thread exited with code ${String(code)}`);
+      });
+      slots.push(slot);
+    }
+  } catch (error) {
+    finished = true;
+    await Promise.all(slots.map((slot) => retire(slot)));
+    throw error;
   }
   fill();
   finishIfDone();

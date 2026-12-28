@@ -587,37 +587,48 @@ class WorkerPool implements RenderPool {
     this.#state = state;
     this.#canonicalPages = new Map(state.site.pages.map((page) => [page.url, page]));
     const startedAt = performance.now();
-    for (let index = 0; index < workers; index++) {
-      // An empty execArgv keeps the test runner's flags out of the worker; type stripping is on by default on Node 24+.
-      const worker = new Worker(new URL(`./parallel${OWN_EXTENSION}`, import.meta.url), { execArgv: [], name: "mizzen-render" });
-      const slot: Slot = { worker, ready: false, dead: false, initSettled: false, current: undefined, batchID: 0, deadline: undefined };
-      worker.on("message", (reply: Reply) => this.#onReply(slot, reply));
-      worker.on("error", (error: unknown) => this.#fail(slot, messageOf(error)));
-      worker.on("exit", (code: number) => {
-        if (!this.#closed && !slot.dead) this.#fail(slot, `the worker exited with code ${code}`);
-      });
-      this.#slots.push(slot);
+    let spawnedAt = startedAt;
+    let transferredAt = startedAt;
+    try {
+      for (let index = 0; index < workers; index++) {
+        // An empty execArgv keeps the test runner's flags out of the worker; type stripping is on by default on Node 24+.
+        const worker = new Worker(new URL(`./parallel${OWN_EXTENSION}`, import.meta.url), { execArgv: [], name: "mizzen-render" });
+        const slot: Slot = { worker, ready: false, dead: false, initSettled: false, current: undefined, batchID: 0, deadline: undefined };
+        worker.on("message", (reply: Reply) => this.#onReply(slot, reply));
+        worker.on("error", (error: unknown) => this.#fail(slot, messageOf(error)));
+        worker.on("exit", (code: number) => {
+          if (!this.#closed && !slot.dead) this.#fail(slot, `the worker exited with code ${code}`);
+        });
+        this.#slots.push(slot);
+      }
+      spawnedAt = performance.now();
+      // One serialization is shared as bytes by every worker: each deserializes its own copy instead of the main thread
+      // repeating the structured clone of the full site model for each thread.
+      const bytes = serialize(state.site);
+      const shared = new SharedArrayBuffer(bytes.byteLength);
+      new Uint8Array(shared).set(bytes);
+      for (const slot of this.#slots) {
+        slot.worker.postMessage({
+          type: "init",
+          themeRoot: state.themeRoot,
+          siteRoot: state.siteRoot,
+          overrides: state.overrides,
+          site: shared,
+          defaultLayout: state.defaultLayout,
+          images: state.images,
+        } satisfies InitMessage);
+        // A theme that never finishes loading would otherwise leave this worker pending forever (#108).
+        this.#arm(slot, `the worker thread did not initialize within ${String(state.deadlineMs)} ms`);
+      }
+      transferredAt = performance.now();
+    } catch (error) {
+      for (const slot of this.#slots) {
+        this.#clearDeadline(slot);
+        slot.dead = true;
+        void slot.worker.terminate().catch(() => undefined);
+      }
+      throw error;
     }
-    const spawnedAt = performance.now();
-    // One serialization is shared as bytes by every worker: each deserializes its own copy instead of the main thread
-    // repeating the structured clone of the full site model for each thread.
-    const bytes = serialize(state.site);
-    const shared = new SharedArrayBuffer(bytes.byteLength);
-    new Uint8Array(shared).set(bytes);
-    for (const slot of this.#slots) {
-      slot.worker.postMessage({
-        type: "init",
-        themeRoot: state.themeRoot,
-        siteRoot: state.siteRoot,
-        overrides: state.overrides,
-        site: shared,
-        defaultLayout: state.defaultLayout,
-        images: state.images,
-      } satisfies InitMessage);
-      // A theme that never finishes loading would otherwise leave this worker pending forever (#108).
-      this.#arm(slot, `the worker thread did not initialize within ${String(state.deadlineMs)} ms`);
-    }
-    const transferredAt = performance.now();
     this.#initStartedAt = transferredAt;
     this.#pendingInit = workers;
     this.#timings = {

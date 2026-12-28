@@ -851,7 +851,7 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
   const outputsStartedAt = performance.now();
   /** Renders happen inside an output that asks for a page; that time belongs to rendering, not to the output. */
   const rendersBeforeOutputs = renderMs;
-  /** Wall time each output spent, not counting the page renders it asked for, so the sum is the outputs stage's own. */
+  /** Wall time each output spent, not counting the page renders it asked for; parallel outputs overlap, so their sum can exceed the stage's wall time. */
   const outputTimes: { name: string; ms: number }[] = [];
   try {
     const entries = await loadOutputEntries(outputsDir, diagnostics);

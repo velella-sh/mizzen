@@ -136,7 +136,9 @@ function workersOf(value: unknown, path: string, problems: DataBenchmarkProblem[
     problems.push(problem(`${path}/count`, "benchmark.number", "`count` must be a whole number of at least 1."));
   }
   for (const field of ["spawnMs", "transferMs", "initMs", "renderWaitMs"] as const) {
-    if (!isCount(value[field])) problems.push(problem(`${path}/${field}`, "benchmark.number", `\`${field}\` must be a finite number of at least 0.`));
+    if (!isCount(value[field]) || !Number.isInteger(value[field])) {
+      problems.push(problem(`${path}/${field}`, "benchmark.number", `\`${field}\` must be a whole number of at least 0.`));
+    }
   }
   if (problems.length !== before) return undefined;
   return {
