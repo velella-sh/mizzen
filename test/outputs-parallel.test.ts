@@ -295,6 +295,53 @@ export const where = {
   }
 });
 
+test("a worker creation failure rejects cleanly without an unhandled rejection while a main output runs", async () => {
+  const dir = outputsFolder({
+    "a.ts": `export const a = {
+  name: "a",
+  async run() {
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    return [{ path: "a.txt", contents: "a" }];
+  },
+};
+`,
+    "x.ts": `export const x = {
+  name: "x",
+  parallel: true,
+  async run() {
+    return [{ path: "x.txt", contents: "x" }];
+  },
+};
+`,
+  });
+  try {
+    const entries = await entriesOf(dir);
+    const site = siteOf(MIN_OUTPUT_WORKER_SITE_BYTES + 1024);
+    const opts = options(dir, entries, site, 2);
+    const bad = {
+      ...opts,
+      build: {
+        ...opts.build,
+        themeSocial: { templates: "social", tokens: { bad: (() => 1) as unknown as string }, fonts: [] },
+      },
+    };
+    const unhandled: unknown[] = [];
+    const listener = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    process.on("unhandledRejection", listener);
+    try {
+      await assert.rejects(runOutputs(bad), /clone|DataClone|function/i);
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      assert.deepEqual(unhandled, [], "no unhandled rejection escaped while the main output was awaited");
+    } finally {
+      process.off("unhandledRejection", listener);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("when every output worker dies, queued work is failed instead of hanging the build", async () => {
   const dir = outputsFolder({
     "a.ts": `export const a = { name: "a", parallel: true, async run() { process.exit(7); } };

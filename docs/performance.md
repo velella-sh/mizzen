@@ -216,22 +216,23 @@ nothing starts a thread. With more than one worker:
   above 1 instead of reporting an incomplete per-output table.
 
 Measured on the generated 1,000-record data fixture (`scripts/bench-data.ts --records 1000 --runs 1 --cases cold
---workers N` on a 10-core Apple M5, Node 22.23.1; one cold build per row, so wall times are one sample):
+--workers N` on a 10-core Apple M5, Node 24.24.0; one cold build per row, so wall times and memory are one sample):
 
 | Workers | Build wall | Render stage | Outputs stage | Render init | Peak RSS |
 | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 4.9 s | 1.49 s | 952 ms | – | 502 MB |
-| 2 | 5.8 s | 2.11 s | 318 ms | 948 ms | 719 MB |
-| 3 | 4.5 s | 1.27 s | 349 ms | 666 ms | 951 MB |
-| 4 | 4.9 s | 1.49 s | 346 ms | 961 ms | 1,212 MB |
+| 1 | 4.5 s | 1.41 s | 856 ms | – | 608 MB |
+| 2 | 3.7 s | 1.15 s | 286 ms | 463 ms | 1,319 MB |
+| 3 | 4.1 s | 1.51 s | 289 ms | 822 ms | 1,647 MB |
+| 4 | 4.2 s | 1.10 s | 297 ms | 708 ms | 1,501 MB |
 
 The outputs stage drops by about two thirds once independent outputs run on worker threads; `renderMs` and the build
 wall time move with machine load and worker count, and the pool initialization is the clear replacement cost visible in
-`workers.initMs`. Memory grows roughly 150–180 MB per extra worker thread on this fixture: both the render pool and the
-output pool hold their own worker isolates and deserialized site copies while they overlap. The benchmark budgets in
-`bench/budget.json` are measured with the default single worker; a 4-core CI runner that uses `--workers auto` should
-expect roughly 1.2 GB of peak RSS at 1,000 records and needs headroom for that when choosing worker count. The committed
-fixture's one-worker measurements stay within the existing budgets.
+`workers.initMs`. Peak memory is the real cost on this fixture: it rises from about 600 MB with one worker to 1.3–1.6 GB
+with two to four workers, because the render pool and the output pool each hold worker isolates and deserialized site
+copies while they overlap (the single-run memory figures vary with GC). The benchmark budgets in `bench/budget.json`
+are measured with the default single worker; a 4-core CI runner that uses `--workers auto` should expect roughly
+1.5 GB of peak RSS at 1,000 records and needs headroom for that when choosing worker count. The committed fixture's
+one-worker measurements stay within the existing budgets.
 
 ## Limits
 
