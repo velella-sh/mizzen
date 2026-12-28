@@ -23,6 +23,7 @@ import type {
 } from "../contracts/content-manifest.ts";
 import type { SourcePos } from "../contracts/source.ts";
 import { CONTENT_MANIFEST_VERSION } from "../contracts/version.ts";
+import { runLimited } from "./writes.ts";
 
 /** Where `mizzen build --diagnose` writes the manifest, relative to the site root. */
 export const CONTENT_MANIFEST_PATH = ".mizzen/contents.json";
@@ -47,19 +48,6 @@ export function sha256Of(bytes: string | Uint8Array): string {
 /** How many files {@link contentManifestOf} reads and hashes at once. */
 const HASH_CONCURRENCY = 16;
 
-/** Runs `run` over `items`, at most `limit` at a time, so hashing many files stays inside the file-descriptor limit. */
-async function inBatches<T>(items: readonly T[], limit: number, run: (item: T, index: number) => Promise<void>): Promise<void> {
-  let next = 0;
-  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
-    for (;;) {
-      const index = next++;
-      if (index >= items.length) return;
-      await run(items[index]!, index);
-    }
-  });
-  await Promise.all(workers);
-}
-
 /** What {@link contentManifestOf} needs: the files a build wrote, where they are, and what the store did. */
 export interface ContentManifestInput {
   /** Absolute folder the paths are relative to: the finished build's staging folder. */
@@ -79,7 +67,7 @@ export interface ContentManifestInput {
 export async function contentManifestOf(input: ContentManifestInput): Promise<ContentManifest> {
   const paths = [...new Set(input.files)].filter(isContentPath).sort(byCodePoint);
   const found: (ContentManifestFile | undefined)[] = new Array(paths.length);
-  await inBatches(paths, HASH_CONCURRENCY, async (path, index) => {
+  await runLimited(paths, HASH_CONCURRENCY, async (path, index) => {
     let bytes: Uint8Array;
     try {
       bytes = await readFile(join(input.root, path));

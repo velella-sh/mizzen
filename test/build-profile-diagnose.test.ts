@@ -203,6 +203,28 @@ test("output file and byte counts include binary social images and match the wri
   }
 });
 
+test("per-output profile counts survive a no-op outputs hook and count the final manifest bytes", async () => {
+  const root = site({
+    "mizzen.config.ts": 'export default { plugins: [{ name: "noop", inputs: [], outputs(files) { return files; } }] };\n',
+    "index.md": "---\ntitle: Home\n---\n# Home\n",
+    "alpha.md": "---\ntitle: Alpha\n---\n# Alpha\n",
+  });
+  const out = join(mkdtempSync(join(tmpdir(), "profile-hook-")), "dist");
+  try {
+    const result = await pipelineBuild({ root, out, themeRoot: THEME, defaultLayout: "doc", diagnose: true });
+    const related = result.profile?.outputs.find((output) => output.name === "related");
+    assert.ok((related?.files ?? 0) > 0, "a no-op outputs hook keeps the per-output file count");
+    assert.ok((related?.bytes ?? 0) > 0, "a no-op outputs hook keeps the per-output byte count");
+    const manifest = result.profile?.outputs.find((output) => output.name === "manifest");
+    assert.ok(manifest !== undefined, "the manifest output is named");
+    assert.equal(manifest.bytes, statSync(join(out, ".mizzen", "manifest.json")).size, "manifest bytes are counted after the build hash is written");
+    assert.ok(result.profile?.largestOutputs !== undefined && result.profile.largestOutputs.length > 0);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(dirname(out), { recursive: true, force: true });
+  }
+});
+
 test("an unknown corpus field is refused with its position, and comparing a cache hit says so", () => {
   const root = site({ "index.md": "---\ntitle: Home\n---\n# Home\n" });
   const out = mkdtempSync(join(tmpdir(), "profile-out-"));

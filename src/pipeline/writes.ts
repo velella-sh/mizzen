@@ -92,7 +92,11 @@ function byCodePoint(a: string, b: string): number {
 }
 
 /** Runs `run` for every item, at most `limit` at a time, so large staging writes stay inside the file-descriptor limit. */
-export async function runLimited<T>(items: readonly T[], limit: number, run: (item: T, index: number) => Promise<void>): Promise<void> {
+export async function runLimited<T>(
+  items: readonly T[],
+  limit: number,
+  run: (item: T, index: number) => Promise<void>,
+): Promise<void> {
   let next = 0;
   const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
     for (;;) {

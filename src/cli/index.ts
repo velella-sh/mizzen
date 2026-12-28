@@ -2996,6 +2996,7 @@ export async function main(args: readonly string[], io: Io = {}): Promise<number
           await mkdir(join(root, ".mizzen"), { recursive: true });
           await writeFile(join(root, BUILD_STAGES_PATH), serializeBuildStageReport(result.stages));
         }
+        if (result.contents === undefined) throw new Error("--diagnose did not return a content manifest");
         await mkdir(join(root, ".mizzen"), { recursive: true });
         await writeFile(join(root, CONTENT_MANIFEST_PATH), serializeContentManifest(result.contents));
         comparison.push(...(await recordProfile(root, result.profile, options.profileCorpus)));

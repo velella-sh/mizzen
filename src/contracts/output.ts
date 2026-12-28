@@ -1,6 +1,5 @@
 import type { Diagnostic } from "./diagnostic.ts";
 import type { Page, Site } from "./content.ts";
-import type { CacheKind } from "./cache.ts";
 
 /** One file an output writes. */
 export interface OutputFile {
@@ -18,8 +17,6 @@ export interface OutputBuild {
   readonly workers: number;
   /** Absolute folder an output may keep reusable results in, or absent when the build does not cache. */
   readonly cacheDir?: string;
-  /** Which cache kinds the build keeps; absent means every kind. */
-  readonly cacheKinds?: readonly CacheKind[];
   /** Absolute path of the theme folder; absent where an output is run without a build. */
   readonly themeRoot?: string;
   /** What the theme's `social.resolve` returned for this build; absent when the theme has no `social` hook. */

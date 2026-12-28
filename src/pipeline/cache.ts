@@ -52,6 +52,7 @@ import { resolveNpmSource } from "../data/package-source.ts";
 import { sourcesOf } from "../data/sources.ts";
 import { historyPath } from "../data/changes/format.ts";
 import { pruneCacheRetention } from "./cache-retention.ts";
+import { runLimited } from "./writes.ts";
 
 /** Bumped when the meaning of an entry changes, so an entry written by an older engine is never trusted. */
 export const CACHE_FORMAT = 3;
@@ -350,19 +351,6 @@ async function filesUnder(dir: string): Promise<WalkedFile[]> {
 /** True when `path` is `root` or below it; both are real paths with no symbolic links left in them. */
 function isWithin(root: string, path: string): boolean {
   return path === root || path.startsWith(root.endsWith(sep) ? root : `${root}${sep}`);
-}
-
-/** Runs `run` for every item, at most `limit` at a time, so a thousand small reads stay inside the file descriptor limit. */
-async function inBatches<T>(items: readonly T[], limit: number, run: (item: T, index: number) => Promise<void>): Promise<void> {
-  let next = 0;
-  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
-    for (;;) {
-      const index = next++;
-      if (index >= items.length) return;
-      await run(items[index]!, index);
-    }
-  });
-  await Promise.all(workers);
 }
 
 /** A held cache lock, or why it could not be taken. */
@@ -735,7 +723,7 @@ export async function cacheKey(options: CacheKeyOptions): Promise<string> {
   }
 
   const digests: string[] = new Array(inputs.length);
-  await inBatches(inputs, 32, async (input, index) => {
+  await runLimited(inputs, 32, async (input, index) => {
     if (input.linkRoot !== undefined) {
       digests[index] = await symlinkDigest(input.path, input.linkRoot);
       return;
@@ -923,7 +911,7 @@ export async function renderSettingsKey(options: RenderSettingsOptions): Promise
   }
 
   const digests: string[] = new Array(inputs.length);
-  await inBatches(inputs, 32, async (input, index) => {
+  await runLimited(inputs, 32, async (input, index) => {
     if (input.pathOnly === true) {
       digests[index] = "";
       return;
@@ -1122,7 +1110,7 @@ export async function restoreCache(
       const verified = new Set<string>();
       let linked = 0;
       let copied = 0;
-      await inBatches(files, 32, async (file) => {
+      await runLimited(files, 32, async (file) => {
         const stored = join(artifactsDir(cacheRoot), file.sha256);
         // The first file of a blob verifies it; every later file shares the same already-verified bytes.
         if (!verified.has(file.sha256)) {
@@ -1182,7 +1170,7 @@ async function writeEntry(
     await mkdir(artifactsDir(cacheRoot), { recursive: true });
     const entries: CacheEntryFile[] = new Array(files.length);
     const seen = new Map<string, Promise<"stored" | "reused">>();
-    await inBatches(files, 32, async (file, index) => {
+    await runLimited(files, 32, async (file, index) => {
       const known = precomputed?.get(file);
       let sha256: string;
       let bytes: number;
@@ -1270,7 +1258,7 @@ export async function writeCache(
         ? undefined
         : new Map(entries.filter(isEntryFile).map((entry) => [entry.path, entry]));
     // A list that does not describe the finished output is stale: write nothing, and do not even take the lock.
-    await inBatches(sorted, 32, async (file) => {
+    await runLimited(sorted, 32, async (file) => {
       await stat(join(source, file));
     });
 

@@ -6,6 +6,7 @@ import { socialImageFile } from "../social/image-path.ts";
 import { drawImages, type ImageResult } from "../social/batch.ts";
 import { ImageCache, imageKey } from "../social/cache.ts";
 import { loadTemplate, templateNameFor, themeDefaultTemplate, themeTemplatesOf, type SocialTemplate } from "../social/template.ts";
+import { outputCacheDirFor } from "../pipeline/output-cache.ts";
 
 /**
  * Writes one 1200 by 630 PNG per page under `assets/social/`, drawn from the SVG template the site names in
@@ -80,7 +81,8 @@ export const socialImages: Output = {
     }
     if (jobs.length === 0) return [];
 
-    const cache = build.cacheDir === undefined || (build.cacheKinds !== undefined && !build.cacheKinds.includes("social")) ? undefined : new ImageCache(build.cacheDir);
+    const cacheDir = outputCacheDirFor(build, "social");
+    const cache = cacheDir === undefined ? undefined : new ImageCache(cacheDir);
     const prepared = jobs.map(({ page, file, template }) => {
       const values = valuesOf(site, page, template.slots.map((slot) => slot.field));
       return { page, file, template, values, key: imageKey(template.hash, fonts.key, values, template.tokens) };

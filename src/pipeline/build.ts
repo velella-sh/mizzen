@@ -30,6 +30,7 @@ import { buildIslandModules, islandUrl } from "../render/islands.ts";
 import { cacheKey, cacheRootOf, includedSnippets, renderSettingsKey, restoreCache, writeCache } from "./cache.ts";
 import { CACHE_KINDS, type CacheKind } from "./cache-controls.ts";
 import { pruneCacheToBytes } from "./cache-size.ts";
+import { registerOutputCacheKinds } from "./output-cache.ts";
 import { createDiagnostics, sortDiagnostics, type Diagnostics } from "./diagnostics.ts";
 import { stalePageStates } from "../stale/diagnostics.ts";
 import { applyVersionRouting } from "../versions/apply.ts";
@@ -276,7 +277,8 @@ function assertOutOutsideSource(sourceDir: string, out: string): void {
  * starts with `_` or `.`, which discovery skips.
  */
 export function build(options: BuildOptions & { readonly contents: false }): Promise<BuildResultWithoutContents>;
-export function build(options: BuildOptions): Promise<BuildResult>;
+export function build(options: BuildOptions & { readonly contents?: true }): Promise<BuildResult>;
+export function build(options: BuildOptions): Promise<BuildResult | BuildResultWithoutContents>;
 export async function build(options: BuildOptions): Promise<BuildResultWithoutContents> {
   const startedAt = performance.now();
   const diagnostics = createDiagnostics();
@@ -302,11 +304,7 @@ export async function build(options: BuildOptions): Promise<BuildResultWithoutCo
     throw new TypeError(`build: cacheMaxBytes must be a whole number of at least 0, not ${String(options.cacheMaxBytes)}.`);
   }
   let modelWallMs = 0;
-  let driftMs = 0;
-  let trustMs = 0;
-  let toolsMs = 0;
-  let renderSettingsMs = 0;
-  let socialMs = 0;
+  let driftMs = 0, trustMs = 0, toolsMs = 0, renderSettingsMs = 0, socialMs = 0;
 
   // The config is read before the cache so the source folder is known without building the model.
   const basePath = options.basePath === undefined ? undefined : normalizeBase(options.basePath);
@@ -853,30 +851,28 @@ export async function build(options: BuildOptions): Promise<BuildResultWithoutCo
     return pending;
   };
 
-  const ctx: OutputContext = {
-    renderPage: renderPaged,
-    build: {
-      root,
-      workers,
-      themeRoot,
-      ...(themeSocial === undefined ? {} : { themeSocial }),
-      ...(cacheRoot === undefined ? {} : { cacheDir: cacheRoot, cacheKinds: activeKinds }),
-    },
-    report: (d) => diagnostics.report(d),
+  const outputBuild = {
+    root,
+    workers,
+    themeRoot,
+    ...(themeSocial === undefined ? {} : { themeSocial }),
+    ...(cacheRoot === undefined ? {} : { cacheDir: cacheRoot }),
   };
+  if (cacheRoot !== undefined) registerOutputCacheKinds(outputBuild, activeKinds);
+  const ctx: OutputContext = { renderPage: renderPaged, build: outputBuild, report: (d) => diagnostics.report(d) };
 
   // Outputs run in memory and the plugins' `outputs` hooks run on what they produced, so every path is checked before
   // anything is written.
   const produced: OutputFile[] = [];
-  const owner = new Map<OutputFile, string>();
+  const ownerByPath = new Map<string, string>();
   if (externalEvidence !== undefined) {
     const file = { path: EVIDENCE_REPORT_PATH, contents: externalEvidence };
     produced.push(file);
-    owner.set(file, "external-evidence");
+    if (!ownerByPath.has(file.path)) ownerByPath.set(file.path, "external-evidence");
   }
   for (const file of toolBuild.files) {
     produced.push(file);
-    owner.set(file, "page-tools");
+    if (!ownerByPath.has(file.path)) ownerByPath.set(file.path, "page-tools");
   }
   const outputsStartedAt = performance.now();
   /** Renders happen inside an output that asks for a page; that time belongs to rendering, not to the output. */
@@ -890,7 +886,7 @@ export async function build(options: BuildOptions): Promise<BuildResultWithoutCo
       const rendersBeforeOutput = renderMs;
       for (const file of await output.run(site, ctx)) {
         produced.push(file);
-        owner.set(file, output.name);
+        if (!ownerByPath.has(file.path)) ownerByPath.set(file.path, output.name);
       }
       outputTimes.push({ name: output.name, ms: performance.now() - outputStartedAt - (renderMs - rendersBeforeOutput) });
     }
@@ -915,7 +911,7 @@ export async function build(options: BuildOptions): Promise<BuildResultWithoutCo
   const claimed = new Map<string, string>();
   const pending: OutputFile[] = [];
   for (const file of hookedOutputs.value) {
-    const from = owner.get(file);
+    const from = ownerByPath.get(file.path);
     const who = from === undefined ? "The outputs hook" : `Output "${from}"`;
     if (!isInside(file.path)) {
       diagnostics.error("output.bad-path", `${who} writes "${file.path}", which is not inside the output folder.`, {
@@ -936,7 +932,7 @@ export async function build(options: BuildOptions): Promise<BuildResultWithoutCo
   }
   // Only `pending` keeps the files from here on, and it lets go of each as it is written.
   hookedOutputs = undefined;
-  owner.clear();
+  ownerByPath.clear();
   produced.length = 0;
   const outputsMs = performance.now() - outputsStartedAt - (renderMs - rendersBeforeOutputs);
 
@@ -974,14 +970,6 @@ export async function build(options: BuildOptions): Promise<BuildResultWithoutCo
       generated.push({ path: bundle.path, contents: bundle.css });
     }
 
-    const outputTotals = profiles ? new Map(outputTimes.map((output) => [output.name, { files: 0, bytes: 0 }])) : new Map<string, { files: number; bytes: number }>();
-    for (const file of pending) {
-      if (!profiles || assetPaths.has(file.path)) continue;
-      const total = outputTotals.get(claimed.get(file.path) ?? "");
-      if (total === undefined) continue;
-      total.files += 1;
-      total.bytes += typeof file.contents === "string" ? Buffer.byteLength(file.contents) : file.contents.byteLength;
-    }
     const toPlace: OutputFile[] = [...generated];
     const waiting: (OutputFile | undefined)[] = pending;
     for (let i = 0; i < waiting.length; i++) {
@@ -1019,6 +1007,16 @@ export async function build(options: BuildOptions): Promise<BuildResultWithoutCo
     }
 
     const stagedEntries = writer.entries();
+    const outputTotals = profiles ? new Map(outputTimes.map((output) => [output.name, { files: 0, bytes: 0 }])) : new Map<string, { files: number; bytes: number }>();
+    if (profiles) {
+      for (const file of stagedEntries) {
+        if (assetPaths.has(file.path)) continue;
+        const total = outputTotals.get(claimed.get(file.path) ?? "");
+        if (total === undefined) continue;
+        total.files += 1;
+        total.bytes += file.bytes;
+      }
+    }
     const fileList = stagedEntries.map((file) => file.path);
     const cached =
       cacheRoot !== undefined && key !== undefined && hasKind("build")

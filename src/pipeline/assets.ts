@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { lstat, mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { DiscoveredFile } from "../content/discover.ts";
+import { runLimited } from "./writes.ts";
 
 /** One file the assets unit wrote to the output folder. */
 export interface CopiedFile {
@@ -167,19 +168,6 @@ async function resolveInside(rel: string, base: string, what: string): Promise<s
 /** How many assets are read and placed at once, so a large asset tree stays inside the file-descriptor limit. */
 const PLACE_CONCURRENCY = 16;
 
-/** Runs `run` over `items`, at most `limit` at a time. */
-async function inBatches<T>(items: readonly T[], limit: number, run: (item: T, index: number) => Promise<void>): Promise<void> {
-  let next = 0;
-  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
-    for (;;) {
-      const index = next++;
-      if (index >= items.length) return;
-      await run(items[index]!, index);
-    }
-  });
-  await Promise.all(workers);
-}
-
 /** One theme asset that passed every check: the bytes read from the real theme root, and where they go. */
 interface ThemeWrite {
   readonly from: string;
@@ -247,13 +235,13 @@ export async function copyAssets(options: CopyAssetsOptions): Promise<CopyAssets
   };
   const assets = files.filter((file) => file.kind === "asset" || file.kind === "app");
   const placedAssets: (CopiedFile | undefined)[] = new Array(assets.length);
-  await inBatches(assets, PLACE_CONCURRENCY, async (file, index) => {
+  await runLimited(assets, PLACE_CONCURRENCY, async (file, index) => {
     const bytes = await readFile(join(source, file.disk));
     placedAssets[index] = await placeAt(file.path, file.path, join(out, file.path), bytes);
   });
   for (const item of placedAssets) if (item !== undefined) copied.push(item);
   const placedTheme: (CopiedFile | undefined)[] = new Array(theme.length);
-  await inBatches(theme, PLACE_CONCURRENCY, async (item, index) => {
+  await runLimited(theme, PLACE_CONCURRENCY, async (item, index) => {
     placedTheme[index] = await placeAt(item.from, item.path, item.abs, item.bytes);
   });
   for (const item of placedTheme) if (item !== undefined) copied.push(item);

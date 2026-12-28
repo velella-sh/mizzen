@@ -7,13 +7,11 @@
  * search, or social entries may still be worth restoring. These helpers resolve the explicit controls once at the CLI
  * edge and keep the default local behavior unchanged.
  */
-import type { CacheKind as ContractCacheKind } from "../contracts/cache.ts";
-
 /** Every cache kind a build can keep, in the order documentation lists them. */
 export const CACHE_KINDS = ["build", "render", "pages", "search", "social", "deps", "examples"] as const;
 
 /** One selectable cache kind. */
-export type CacheKind = ContractCacheKind;
+export type CacheKind = (typeof CACHE_KINDS)[number];
 
 /** A parsed cache-kind list, or the reason the user's value is not one. */
 export type ParsedCacheKinds = { readonly kinds: readonly CacheKind[]; readonly error?: undefined } | { readonly kinds?: undefined; readonly error: string };
