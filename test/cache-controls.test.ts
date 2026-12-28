@@ -182,6 +182,7 @@ test("selective cache kinds keep only the named stores and leave output byte-ide
 
     const buildCache = join(parent, "build-cache");
     await build({ root, out: join(parent, "build-1"), themeRoot, defaultLayout: "doc", cache: true, cacheDir: buildCache, cacheKinds: ["build"] });
+    assert.equal(existsSync(join(root, ".mizzen", "search-index.json")), true, "the search index stays a build product outside the cache");
     const dirs = readdirSync(buildCache);
     assert.ok(dirs.includes("artifacts"), "the selected whole-build cache stored blobs");
     assert.ok(dirs.some((name) => /^[0-9a-f]{64}$/.test(name)), "the selected whole-build cache stored an entry");

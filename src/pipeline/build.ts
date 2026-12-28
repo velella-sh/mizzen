@@ -31,6 +31,7 @@ import { cacheKey, cacheRootOf, includedSnippets, renderSettingsKey, restoreCach
 import { CACHE_KINDS, type CacheKind } from "./cache-controls.ts";
 import { pruneCacheToBytes } from "./cache-size.ts";
 import { registerOutputCacheKinds } from "./output-cache.ts";
+import { OutputOwners } from "./output-owners.ts";
 import { createDiagnostics, sortDiagnostics, type Diagnostics } from "./diagnostics.ts";
 import { stalePageStates } from "../stale/diagnostics.ts";
 import { applyVersionRouting } from "../versions/apply.ts";
@@ -869,15 +870,15 @@ export async function build(options: BuildOptions): Promise<BuildResultWithoutCo
   // Outputs run in memory and the plugins' `outputs` hooks run on what they produced, so every path is checked before
   // anything is written.
   const produced: OutputFile[] = [];
-  const ownerByPath = new Map<string, string>();
+  const owners = new OutputOwners();
   if (externalEvidence !== undefined) {
     const file = { path: EVIDENCE_REPORT_PATH, contents: externalEvidence };
     produced.push(file);
-    if (!ownerByPath.has(file.path)) ownerByPath.set(file.path, "external-evidence");
+    owners.add(file, "external-evidence");
   }
   for (const file of toolBuild.files) {
     produced.push(file);
-    if (!ownerByPath.has(file.path)) ownerByPath.set(file.path, "page-tools");
+    owners.add(file, "page-tools");
   }
   const outputsStartedAt = performance.now();
   /** Renders happen inside an output that asks for a page; that time belongs to rendering, not to the output. */
@@ -891,7 +892,7 @@ export async function build(options: BuildOptions): Promise<BuildResultWithoutCo
       const rendersBeforeOutput = renderMs;
       for (const file of await output.run(site, ctx)) {
         produced.push(file);
-        if (!ownerByPath.has(file.path)) ownerByPath.set(file.path, output.name);
+        owners.add(file, output.name);
       }
       outputTimes.push({ name: output.name, ms: performance.now() - outputStartedAt - (renderMs - rendersBeforeOutput) });
     }
@@ -904,7 +905,7 @@ export async function build(options: BuildOptions): Promise<BuildResultWithoutCo
   cachedRenders.clear();
 
   const searchFinding = (diagnostic: Diagnostic): void => diagnostics.report(diagnostic);
-  const searchState = await searchBuildOf({ root, site, diagnose: options.diagnose === true, cache: hasKind("search"), report: searchFinding });
+  const searchState = await searchBuildOf({ root, site, diagnose: options.diagnose === true, cache: cacheRoot !== undefined, report: searchFinding });
 
   let hookedOutputs: Awaited<ReturnType<typeof runOutputsHooks>> | undefined = await runOutputsHooks(
     code.plugins,
@@ -913,10 +914,11 @@ export async function build(options: BuildOptions): Promise<BuildResultWithoutCo
   );
   for (const d of hookedOutputs.diagnostics) diagnostics.report(d);
 
+  const resolvedOwners = owners.resolve(hookedOutputs.value);
   const claimed = new Map<string, string>();
   const pending: OutputFile[] = [];
   for (const file of hookedOutputs.value) {
-    const from = ownerByPath.get(file.path);
+    const from = resolvedOwners.get(file);
     const who = from === undefined ? "The outputs hook" : `Output "${from}"`;
     if (!isInside(file.path)) {
       diagnostics.error("output.bad-path", `${who} writes "${file.path}", which is not inside the output folder.`, {
@@ -937,7 +939,7 @@ export async function build(options: BuildOptions): Promise<BuildResultWithoutCo
   }
   // Only `pending` keeps the files from here on, and it lets go of each as it is written.
   hookedOutputs = undefined;
-  ownerByPath.clear();
+  owners.clear();
   produced.length = 0;
   const outputsMs = performance.now() - outputsStartedAt - (renderMs - rendersBeforeOutputs);
 
@@ -1036,7 +1038,7 @@ export async function build(options: BuildOptions): Promise<BuildResultWithoutCo
     };
 
     await commit(staging, out);
-    if (cacheRoot !== undefined && hasKind("search")) await persistSearchIndex(root, searchState.index);
+    if (cacheRoot !== undefined) await persistSearchIndex(root, searchState.index);
     // The lock is a promise about what this build published, so only a clean build writes it.
     if (options.updateUrls === true && !findings.some((finding) => finding.severity === "error")) {
       await writeUrlsLock(root, model.urls.next);

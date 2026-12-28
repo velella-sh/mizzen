@@ -225,6 +225,26 @@ test("per-output profile counts survive a no-op outputs hook and count the final
   }
 });
 
+test("an output file renamed by the outputs hook keeps its output's profile counts", async () => {
+  const root = site({
+    "mizzen.config.ts":
+      'export default { plugins: [{ name: "rename-related", inputs: [], outputs(files) { return files.map((file) => file.path === "related.json" ? { ...file, path: "related-moved.json" } : file); } }] };\n',
+    "index.md": "---\ntitle: Home\n---\n# Home\n",
+    "alpha.md": "---\ntitle: Alpha\n---\n# Alpha\n",
+  });
+  const out = join(mkdtempSync(join(tmpdir(), "profile-rename-")), "dist");
+  try {
+    const result = await pipelineBuild({ root, out, themeRoot: THEME, defaultLayout: "doc", diagnose: true });
+    const related = result.profile?.outputs.find((output) => output.name === "related");
+    assert.ok(related !== undefined);
+    assert.equal(related.files, 1, "the renamed file still counts for the related output");
+    assert.equal(related.bytes, statSync(join(out, "related-moved.json")).size, "its bytes match the renamed file");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(dirname(out), { recursive: true, force: true });
+  }
+});
+
 test("an unknown corpus field is refused with its position, and comparing a cache hit says so", () => {
   const root = site({ "index.md": "---\ntitle: Home\n---\n# Home\n" });
   const out = mkdtempSync(join(tmpdir(), "profile-out-"));

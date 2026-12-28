@@ -14,7 +14,7 @@
  * and runs with `--no-cache`, so the measured write stage is the parallel staging write itself.
  */
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -143,6 +143,10 @@ export function run(argv: readonly string[]): number {
     return 0;
   }
   const file = corpus!;
+  if (!existsSync(file)) {
+    process.stderr.write(`mizzen profile large-site: ${file} does not exist; record it with --write\n`);
+    return 2;
+  }
   const read = readProfileCorpus(readFileSync(file, "utf8"), file);
   if (read.corpus === undefined) {
     for (const problem of read.problems) process.stderr.write(`${problem.path}  ${problem.code}  ${problem.message}\n`);
