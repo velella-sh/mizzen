@@ -190,6 +190,44 @@ with the record count by a bounded amount per record and a 50,000-record build s
 `bench-large` job builds that 50,000-record fixture once and gates its peak memory; see
 [streaming-scale](verified-change/streaming-scale.md).
 
+## Workers, output concurrency, and memory
+
+`--workers auto` uses one worker per logical CPU (`availableParallelism()`); the default remains `--workers 1`, where
+nothing starts a thread. With more than one worker:
+
+- The render pool serializes the site model once and shares the bytes with every worker, sends a page by URL when the
+  page is already in the worker's copy, and resolves each site's navigation lists once per worker instead of rebuilding
+  their leaves for every page. The pool closes as soon as every doc page has rendered or come from the per-page render
+  cache; an output that still asks for a page gets the memoized result, and a page the pool never held (such as an app
+  page) is rendered lazily in the main thread.
+- The outputs marked `parallel: true` run in a bounded worker pool beside the main-thread outputs: the built-ins are
+  `code-meta-check`, `drift-report`, `footnote-check`, `link-check`, `related`, `search`, and `sourcemap`. They return
+  only files and report through `ctx.report`; they never call `ctx.renderPage`. The pool has at most `--workers`
+  threads and is skipped for sites whose serialized model is under 64 KiB, where starting threads would cost more than
+  the work. Results merge in output order, so files, duplicate-path ownership, diagnostics order, and exit codes are the
+  ones a one-worker build writes.
+- `mizzen build --diagnose` records the pool's `workers` timings in the profile: `count`, `spawnMs`, `transferMs`,
+  `initMs`, and `renderWaitMs`. `node scripts/bench-data.ts --workers <n|auto>` records the same object inside the
+  benchmark's `timings.workers`, and `--profile` prints it with the rest of the build timings.
+
+Measured on the generated 1,000-record data fixture (`scripts/bench-data.ts --records 1000 --runs 1 --cases cold
+--workers N` on a 10-core Apple M5, Node 22.23.1; one cold build per row, so wall times are one sample):
+
+| Workers | Build wall | Render stage | Outputs stage | Render init | Peak RSS |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 4.9 s | 1.49 s | 952 ms | – | 502 MB |
+| 2 | 5.8 s | 2.11 s | 318 ms | 948 ms | 719 MB |
+| 3 | 4.5 s | 1.27 s | 349 ms | 666 ms | 951 MB |
+| 4 | 4.9 s | 1.49 s | 346 ms | 961 ms | 1,212 MB |
+
+The outputs stage drops by about two thirds once independent outputs run on worker threads; `renderMs` and the build
+wall time move with machine load and worker count, and the pool initialization is the clear replacement cost visible in
+`workers.initMs`. Memory grows roughly 150–180 MB per extra worker thread on this fixture: both the render pool and the
+output pool hold their own worker isolates and deserialized site copies while they overlap. The benchmark budgets in
+`bench/budget.json` are measured with the default single worker; a 4-core CI runner that uses `--workers auto` should
+expect roughly 1.2 GB of peak RSS at 1,000 records and needs headroom for that when choosing worker count. The committed
+fixture's one-worker measurements stay within the existing budgets.
+
 ## Limits
 
 - Rendering is skipped only when the settings digest, the page model, and the page's own evidence are unchanged. A page

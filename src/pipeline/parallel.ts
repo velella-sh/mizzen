@@ -28,14 +28,15 @@
  * {@link isMainThread} guard at the bottom turns it into a worker. That keeps the unit one file, as the engine's
  * folder-per-unit rule asks.
  */
+import { deserialize, serialize } from "node:v8";
 import { Worker, isMainThread, parentPort } from "node:worker_threads";
 import type { Page, Site } from "../contracts/content.ts";
 import type { ThemeOverridesConfig } from "../contracts/config.ts";
 import type { Diagnostic, DiagnosticFix } from "../contracts/diagnostic.ts";
-import type { Pager, Trail } from "../contracts/nav.ts";
+import type { NavTree, Pager, Trail } from "../contracts/nav.ts";
 import type { SourcePos } from "../contracts/source.ts";
 import { OWN_EXTENSION } from "../runtime/modules.ts";
-import { navState } from "../nav/tree.ts";
+import { navLocator, type NavState } from "../nav/tree.ts";
 import { headMeta } from "../outputs/head-meta.ts";
 import { loadRegistry, type ThemeRegistry } from "../render/registry.ts";
 import { recordPropsWithCalendar } from "../outputs/record-calendar.ts";
@@ -77,6 +78,20 @@ export interface RenderPool {
    * stops the workers. Safe to call more than once, and no work starts after it.
    */
   close(): Promise<void>;
+  /** How long the pool spent creating workers, transferring the site snapshot, and initializing them. */
+  timings(): RenderPoolTimings;
+}
+
+/** The setup timings of a render pool, measured around its worker threads. */
+export interface RenderPoolTimings {
+  /** Worker threads the pool was asked to start. */
+  readonly count: number;
+  /** Creating the worker threads, in milliseconds. */
+  readonly spawnMs: number;
+  /** Serializing the site once and sending the shared snapshot to every worker, in milliseconds. */
+  readonly transferMs: number;
+  /** Waiting for every worker to load the theme and report ready or fail, in milliseconds. */
+  readonly initMs: number;
 }
 
 /**
@@ -94,7 +109,7 @@ export interface RenderPoolOptions {
   readonly siteRoot?: string | undefined;
   /** Site modules that replace selected theme units. */
   readonly overrides?: ThemeOverridesConfig | undefined;
-  /** The site model, copied to every worker once. */
+  /** The site model, serialized once and sent as shared bytes to every worker. */
   readonly site: Site;
   /** The registry this process loaded; the pool renders with it when a worker cannot render a page. */
   readonly registry: ThemeRegistry;
@@ -149,13 +164,38 @@ export function chromeIslandsOf(registry: ThemeRegistry, base: string): Island[]
     });
 }
 
+/** The navigation indexes of one site's lists, and the resolved placement of each URL asked for so far. */
+interface SiteNavCache {
+  readonly lists: readonly ((url: string) => NavState)[];
+  readonly places: Map<string, { readonly trail: Trail; readonly pager: Pager }>;
+}
+
+const NAV_CACHE = new WeakMap<NavTree, SiteNavCache>();
+
 /** The navigation list the page sits in, with its breadcrumb and pager. Lists are tried in name order. */
 function placeOf(site: Site, page: Page): { trail: Trail; pager: Pager } {
-  for (const name of Object.keys(site.nav).sort(byCodePoint)) {
-    const state = navState(site.nav[name] ?? [], page.url);
-    if (state.current !== undefined || state.active !== undefined) return { trail: state.trail, pager: state.pager };
+  let cache = NAV_CACHE.get(site.nav);
+  if (cache === undefined) {
+    cache = {
+      lists: Object.keys(site.nav)
+        .sort(byCodePoint)
+        .map((name) => navLocator(site.nav[name] ?? [])),
+      places: new Map(),
+    };
+    NAV_CACHE.set(site.nav, cache);
   }
-  return { trail: [], pager: {} };
+  const known = cache.places.get(page.url);
+  if (known !== undefined) return known;
+  let place: { readonly trail: Trail; readonly pager: Pager } = { trail: [], pager: {} };
+  for (const locate of cache.lists) {
+    const state = locate(page.url);
+    if (state.current !== undefined || state.active !== undefined) {
+      place = { trail: state.trail, pager: state.pager };
+      break;
+    }
+  }
+  cache.places.set(page.url, place);
+  return place;
 }
 
 function escapeText(value: string): string {
@@ -292,16 +332,27 @@ type InitMessage = {
   readonly themeRoot: string;
   readonly siteRoot: string | undefined;
   readonly overrides: ThemeOverridesConfig | undefined;
-  readonly site: Site;
+  /** The site model serialized once in the main thread, shared as bytes by every worker. */
+  readonly site: SharedArrayBuffer;
   readonly defaultLayout: string | undefined;
   readonly images: ReadonlySet<string> | undefined;
 };
 
+/** A page the worker already holds in its site copy, named by URL instead of copied again. */
+type PageRef = { readonly urlRef: string };
+
+type RenderTarget = Page | PageRef;
+
 type RenderMessage = {
   readonly type: "render";
   readonly id: number;
-  readonly pages: readonly Page[];
+  readonly pages: readonly RenderTarget[];
 };
+
+/** True for a page reference instead of a full page model. */
+function isPageRef(target: RenderTarget): target is PageRef {
+  return "urlRef" in target;
+}
 
 type Request = InitMessage | RenderMessage;
 
@@ -401,6 +452,7 @@ function isIsland(value: unknown): boolean {
 interface WorkerState {
   readonly registry: ThemeRegistry;
   readonly site: Site;
+  readonly pagesByUrl: ReadonlyMap<string, Page>;
   readonly defaultLayout: string | undefined;
   readonly images: ReadonlySet<string> | undefined;
 }
@@ -412,9 +464,24 @@ function startWorker(): void {
   let state: WorkerState | undefined;
   port.on("message", (message: Request) => {
     if (message.type === "init") {
-      void loadRegistry(message.themeRoot, { siteRoot: message.siteRoot, overrides: message.overrides }).then(
+      const registryLoad = loadRegistry(message.themeRoot, { siteRoot: message.siteRoot, overrides: message.overrides });
+      let site: Site;
+      try {
+        site = deserialize(new Uint8Array(message.site)) as Site;
+      } catch (error) {
+        void registryLoad.catch(() => undefined);
+        port.postMessage({ type: "init-failed", message: messageOf(error) } satisfies Reply);
+        return;
+      }
+      void registryLoad.then(
         (registry) => {
-          state = { registry, site: message.site, defaultLayout: message.defaultLayout, images: message.images };
+          state = {
+            registry,
+            site,
+            pagesByUrl: new Map(site.pages.map((page) => [page.url, page])),
+            defaultLayout: message.defaultLayout,
+            images: message.images,
+          };
           port.postMessage({ type: "ready" } satisfies Reply);
         },
         (error: unknown) => port.postMessage({ type: "init-failed", message: messageOf(error) } satisfies Reply),
@@ -428,10 +495,16 @@ function startWorker(): void {
     }
     // A page that throws fails its whole batch; the main thread renders those pages itself, with the diagnostic.
     try {
-      const pages = message.pages.map((page) =>
+      const pages = message.pages.map((target) => {
+        if (!isPageRef(target)) return target;
+        const page = current.pagesByUrl.get(target.urlRef);
+        if (page === undefined) throw new Error(`the worker has no page at ${JSON.stringify(target.urlRef)}`);
+        return page;
+      });
+      const rendered = pages.map((page) =>
         renderOnePage(current.registry, current.site, page, current.defaultLayout, current.images),
       );
-      port.postMessage({ type: "done", id: message.id, pages } satisfies Reply);
+      port.postMessage({ type: "done", id: message.id, pages: rendered } satisfies Reply);
     } catch (error) {
       port.postMessage({ type: "failed", id: message.id, message: messageOf(error) } satisfies Reply);
     }
@@ -455,6 +528,7 @@ interface Slot {
   readonly worker: Worker;
   ready: boolean;
   dead: boolean;
+  initSettled: boolean;
   current: readonly Entry[] | undefined;
   batchID: number;
   /**
@@ -489,6 +563,12 @@ class WorkerPool implements RenderPool {
   readonly #slots: Slot[] = [];
   readonly #queue: Entry[] = [];
   readonly #entries = new Map<string, Entry>();
+  /** The site's canonical pages by URL, so a batch names a page instead of copying its model again. */
+  readonly #canonicalPages: ReadonlyMap<string, Page>;
+  readonly #timings: { count: number; spawnMs: number; transferMs: number; initMs: number };
+  readonly #initStartedAt: number;
+  #pendingInit: number;
+  #initDone = false;
   #lastID = 0;
   #closed = false;
   /** Why the last worker was retired, so a page that arrives afterwards is still told what happened. */
@@ -498,27 +578,66 @@ class WorkerPool implements RenderPool {
 
   constructor(state: PoolState, workers: number) {
     this.#state = state;
+    this.#canonicalPages = new Map(state.site.pages.map((page) => [page.url, page]));
+    const startedAt = performance.now();
     for (let index = 0; index < workers; index++) {
       // An empty execArgv keeps the test runner's flags out of the worker; type stripping is on by default on Node 24+.
       const worker = new Worker(new URL(`./parallel${OWN_EXTENSION}`, import.meta.url), { execArgv: [], name: "mizzen-render" });
-      const slot: Slot = { worker, ready: false, dead: false, current: undefined, batchID: 0, deadline: undefined };
+      const slot: Slot = { worker, ready: false, dead: false, initSettled: false, current: undefined, batchID: 0, deadline: undefined };
       worker.on("message", (reply: Reply) => this.#onReply(slot, reply));
       worker.on("error", (error: unknown) => this.#fail(slot, messageOf(error)));
       worker.on("exit", (code: number) => {
         if (!this.#closed && !slot.dead) this.#fail(slot, `the worker exited with code ${code}`);
       });
-      worker.postMessage({
+      this.#slots.push(slot);
+    }
+    const spawnedAt = performance.now();
+    // One serialization is shared as bytes by every worker: each deserializes its own copy instead of the main thread
+    // repeating the structured clone of the full site model for each thread.
+    const bytes = serialize(state.site);
+    const shared = new SharedArrayBuffer(bytes.byteLength);
+    new Uint8Array(shared).set(bytes);
+    for (const slot of this.#slots) {
+      slot.worker.postMessage({
         type: "init",
         themeRoot: state.themeRoot,
         siteRoot: state.siteRoot,
         overrides: state.overrides,
-        site: state.site,
+        site: shared,
         defaultLayout: state.defaultLayout,
         images: state.images,
       } satisfies InitMessage);
       // A theme that never finishes loading would otherwise leave this worker pending forever (#108).
       this.#arm(slot, `the worker thread did not initialize within ${String(state.deadlineMs)} ms`);
-      this.#slots.push(slot);
+    }
+    const transferredAt = performance.now();
+    this.#initStartedAt = transferredAt;
+    this.#pendingInit = workers;
+    this.#timings = {
+      count: workers,
+      spawnMs: spawnedAt - startedAt,
+      transferMs: transferredAt - spawnedAt,
+      initMs: 0,
+    };
+  }
+
+  timings(): RenderPoolTimings {
+    return {
+      count: this.#timings.count,
+      spawnMs: this.#timings.spawnMs,
+      transferMs: this.#timings.transferMs,
+      initMs: this.#initDone ? this.#timings.initMs : performance.now() - this.#initStartedAt,
+    };
+  }
+
+  /** Settles one worker's initialization exactly once; when every worker is settled, records the init time. */
+  #settleInit(slot: Slot): void {
+    if (slot.initSettled) return;
+    slot.initSettled = true;
+    this.#pendingInit -= 1;
+    if (this.#pendingInit === 0 && !this.#initDone) {
+      this.#initDone = true;
+      this.#timings.initMs = performance.now() - this.#initStartedAt;
     }
   }
 
@@ -545,6 +664,11 @@ class WorkerPool implements RenderPool {
   async close(): Promise<void> {
     if (this.#closed) return;
     this.#closed = true;
+    if (!this.#initDone) {
+      this.#initDone = true;
+      this.#pendingInit = 0;
+      this.#timings.initMs = performance.now() - this.#initStartedAt;
+    }
     for (const entry of this.#queue.splice(0)) this.#reject(entry, closedError(entry.page));
     for (const slot of this.#slots) {
       // No deadline outlives the pool: its worker is about to be terminated either way.
@@ -624,7 +748,12 @@ class WorkerPool implements RenderPool {
       left -= batch.length;
       slot.current = batch;
       slot.batchID = ++this.#lastID;
-      slot.worker.postMessage({ type: "render", id: slot.batchID, pages: batch.map((entry) => entry.page) } satisfies RenderMessage);
+      const pages = batch.map((entry) =>
+        this.#canonicalPages.get(entry.page.url) === entry.page
+          ? ({ urlRef: entry.page.url } satisfies PageRef)
+          : entry.page,
+      );
+      slot.worker.postMessage({ type: "render", id: slot.batchID, pages } satisfies RenderMessage);
       // A layout that never returns posts no reply, so the batch is what the deadline watches (#108).
       this.#arm(slot, `the worker thread did not answer its batch within ${String(this.#state.deadlineMs)} ms`);
     }
@@ -643,6 +772,7 @@ class WorkerPool implements RenderPool {
     if (reply.type === "ready") {
       this.#clearDeadline(slot);
       slot.ready = true;
+      this.#settleInit(slot);
       this.#dispatch();
       return;
     }
@@ -742,6 +872,7 @@ class WorkerPool implements RenderPool {
     this.#clearDeadline(slot);
     slot.dead = true;
     slot.ready = false;
+    this.#settleInit(slot);
     this.#lastFailure = reason;
     const batch = slot.current;
     slot.current = undefined;
@@ -765,6 +896,7 @@ class WorkerPool implements RenderPool {
     this.#clearDeadline(slot);
     slot.dead = true;
     slot.ready = false;
+    this.#settleInit(slot);
     this.#lastFailure = reason;
     const batch = slot.current;
     slot.current = undefined;

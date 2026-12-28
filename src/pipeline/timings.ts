@@ -1,3 +1,5 @@
+import type { BuildProfileWorkers } from "../contracts/build-profile.ts";
+
 /**
  * Where a build spent its wall time, in milliseconds.
  *
@@ -14,4 +16,6 @@ export interface BuildTimings {
   readonly outputsMs: number;
   /** Writing the site, the manifest, and the cache entry. */
   readonly writeMs: number;
+  /** Worker spawn, site transfer, theme initialization, and render wait; present when `workers` above 1 used a pool. */
+  readonly workers?: BuildProfileWorkers;
 }

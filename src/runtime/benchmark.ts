@@ -22,6 +22,7 @@ import type {
   DataBenchmarkReport,
   DataBenchmarkReportResult,
   DataBenchmarkStages,
+  DataBenchmarkWorkers,
 } from "../contracts/benchmark.ts";
 
 /** The cases version 1 measures, in report order. */
@@ -35,7 +36,9 @@ const REPORT_KEYS = ["arch", "cpu", "measurements", "node", "platform", "runs", 
 /** Keys one measurement may carry. */
 const MEASUREMENT_KEYS = ["cachedPages", "case", "cpuMs", "indexKb", "ms", "peakMb", "persistedDeps", "records", "renderedPages", "reusedFiles", "systemMs", "timings", "userMs", "writtenFiles"] as const;
 /** Keys one stage-timing object may carry. */
-const STAGES_KEYS = ["dataMs", "outputsMs", "renderMs", "writeMs"] as const;
+const STAGES_KEYS = ["dataMs", "outputsMs", "renderMs", "workers", "writeMs"] as const;
+/** Keys the optional worker-timing object inside `timings` may carry. */
+const WORKERS_KEYS = ["count", "initMs", "renderWaitMs", "spawnMs", "transferMs"] as const;
 /** Keys a budget may carry; the three prose keys are optional and never read by the check. `version`, `scope`, and `gateway` belong to the Official Performance Baseline contract and are validated there. */
 const BUDGET_KEYS = ["budgets", "gateway", "margin", "method", "note", "scope", "version"] as const;
 /** Keys one budget row may carry. */
@@ -121,7 +124,31 @@ function measurementOf(
   };
 }
 
-/** Reads the four stage times, each required and each a count. */
+/** Reads the optional worker timings inside a stage-timing object. */
+function workersOf(value: unknown, path: string, problems: DataBenchmarkProblem[]): DataBenchmarkWorkers | undefined {
+  if (!isRecord(value)) {
+    problems.push(problem(path, "benchmark.workers", "`workers` must be an object with `count`, `spawnMs`, `transferMs`, `initMs`, and `renderWaitMs`."));
+    return undefined;
+  }
+  const before = problems.length;
+  unknownKeys(value, WORKERS_KEYS, path, problems, "benchmark");
+  if (typeof value.count !== "number" || !Number.isInteger(value.count) || value.count < 1) {
+    problems.push(problem(`${path}/count`, "benchmark.number", "`count` must be a whole number of at least 1."));
+  }
+  for (const field of ["spawnMs", "transferMs", "initMs", "renderWaitMs"] as const) {
+    if (!isCount(value[field])) problems.push(problem(`${path}/${field}`, "benchmark.number", `\`${field}\` must be a finite number of at least 0.`));
+  }
+  if (problems.length !== before) return undefined;
+  return {
+    count: value.count as number,
+    spawnMs: value.spawnMs as number,
+    transferMs: value.transferMs as number,
+    initMs: value.initMs as number,
+    renderWaitMs: value.renderWaitMs as number,
+  };
+}
+
+/** Reads the four stage times, each required and each a count, and the optional worker timings. */
 function stagesOf(value: unknown, path: string, problems: DataBenchmarkProblem[]): DataBenchmarkStages | undefined {
   if (!isRecord(value)) {
     problems.push(problem(path, "benchmark.stages", "`timings` must be an object with `dataMs`, `renderMs`, `outputsMs`, and `writeMs`."));
@@ -129,15 +156,17 @@ function stagesOf(value: unknown, path: string, problems: DataBenchmarkProblem[]
   }
   const before = problems.length;
   unknownKeys(value, STAGES_KEYS, path, problems, "benchmark");
-  for (const field of STAGES_KEYS) {
+  for (const field of ["dataMs", "renderMs", "outputsMs", "writeMs"] as const) {
     if (!isCount(value[field])) problems.push(problem(`${path}/${field}`, "benchmark.number", `\`${field}\` must be a finite number of at least 0.`));
   }
+  const workers = value.workers === undefined ? undefined : workersOf(value.workers, `${path}/workers`, problems);
   if (problems.length !== before) return undefined;
   return {
     dataMs: value.dataMs as number,
     renderMs: value.renderMs as number,
     outputsMs: value.outputsMs as number,
     writeMs: value.writeMs as number,
+    ...(workers === undefined ? {} : { workers }),
   };
 }
 

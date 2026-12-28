@@ -286,6 +286,7 @@ export async function relatedPages(site: Site): Promise<readonly RelatedPage[]> 
  */
 export const related: Output = {
   name: "related",
+  parallel: true,
   async run(site: Site): Promise<readonly OutputFile[]> {
     const pages = await relatedPages(site);
     return [{ path: FILE, contents: `${JSON.stringify({ version: 0, pages }, null, 2)}\n` }];

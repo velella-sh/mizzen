@@ -537,6 +537,7 @@ export function checkLinks(site: Site): LinkFinding[] {
  */
 export const linkCheck: Output = {
   name: "link-check",
+  parallel: true,
   async run(site: Site, ctx: OutputContext): Promise<readonly OutputFile[]> {
     for (const finding of checkLinks(site)) {
       ctx.report({

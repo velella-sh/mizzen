@@ -722,6 +722,7 @@ export function driftRoot(env: NodeJS.ProcessEnv = process.env): string {
  */
 export const driftReport: Output = {
   name: "drift-report",
+  parallel: true,
   async run(site: Site): Promise<readonly OutputFile[]> {
     const body = await driftReportOf(site, { root: driftRoot() });
     return [{ path: "drift.json", contents: `${JSON.stringify(body, null, 2)}\n` }];

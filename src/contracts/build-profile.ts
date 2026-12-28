@@ -50,6 +50,20 @@ export interface BuildProfileCounts {
   readonly cachedPages: number;
 }
 
+/** The render pool's setup and wait times, when a build used worker threads for rendering. */
+export interface BuildProfileWorkers {
+  /** The worker threads the pool was asked to start. */
+  readonly count: number;
+  /** Creating the worker threads, in whole milliseconds. */
+  readonly spawnMs: number;
+  /** Serializing the site snapshot once and sending it to every worker, in whole milliseconds. */
+  readonly transferMs: number;
+  /** Waiting for every worker to load the theme and report ready or fail, in whole milliseconds. */
+  readonly initMs: number;
+  /** Waiting for worker page results while outputs rendered pages, in whole milliseconds. */
+  readonly renderWaitMs: number;
+}
+
 /** One build's measured profile. */
 export interface BuildProfileReport {
   readonly version: BuildProfileVersion;
@@ -66,6 +80,8 @@ export interface BuildProfileReport {
   /** Up to three largest costs, highest first, then by id; empty when the build measured no time. */
   readonly bottlenecks: readonly BuildProfileBottleneck[];
   readonly counts: BuildProfileCounts;
+  /** Worker setup and render wait, present when the build used a render pool (`workers` above 1). */
+  readonly workers?: BuildProfileWorkers;
 }
 
 /** One reason a serialized profile is not the shape this version reads. */

@@ -100,6 +100,7 @@ export function invalidCodeMeta(markdown: string, file: string, bodyLine = 1): r
  */
 export const codeMetaCheck: Output = {
   name: "code-meta-check",
+  parallel: true,
   async run(site: Site, ctx: OutputContext): Promise<readonly OutputFile[]> {
     for (const page of site.pages) {
       for (const diagnostic of invalidCodeMeta(page.markdown, page.source.file, page.source.line)) {

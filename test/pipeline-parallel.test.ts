@@ -447,6 +447,63 @@ test("a page whose layout throws everywhere rejects its render instead of hangin
   }
 });
 
+test("the render pool closes after the doc pages render, and later outputs get memoized and lazy pages", async () => {
+  const root = tree({
+    "a.md": "---\ntitle: A\n---\n# A\n",
+    "b.md": "---\ntitle: B\n---\n# B\n",
+    "app/index.html": "<!doctype html>\n<html><body>App</body></html>\n",
+  });
+  const outputs = tree({
+    "package.json": JSON.stringify({ type: "module", name: "temp-outputs" }),
+    "a.ts": `export const a = {
+  name: "a",
+  async run(site, ctx) {
+    const pages = [];
+    for (const page of site.pages) if (page.kind === "doc") pages.push(await ctx.renderPage(page));
+    return [{ path: "docs.txt", contents: pages.join("\\n") }];
+  },
+};
+`,
+    "z.ts": `export const z = {
+  name: "z",
+  async run(site, ctx) {
+    const doc = site.pages.find((page) => page.kind === "doc");
+    const app = site.pages.find((page) => page.kind === "app");
+    return [
+      { path: "doc.html", contents: await ctx.renderPage(doc) },
+      { path: "app.html", contents: await ctx.renderPage(app) },
+    ];
+  },
+};
+`,
+  });
+  const serial = scratch();
+  const parallel = scratch();
+  try {
+    const one = await traced(async (dir) => {
+      const built = await build({ root, out: serial.out, themeRoot: PARALLEL_THEME, outputsDir: outputs, defaultLayout: "doc" });
+      return { built, spans: spansIn(dir) };
+    });
+    const many = await traced(async (dir) => {
+      const built = await build({ root, out: parallel.out, themeRoot: PARALLEL_THEME, outputsDir: outputs, defaultLayout: "doc", workers: 2 });
+      return { built, spans: spansIn(dir) };
+    });
+    assert.deepEqual(snapshot(parallel.out), snapshot(serial.out), "the memoized and lazily rendered pages are the same bytes");
+    assert.deepEqual(many.built.diagnostics, one.built.diagnostics);
+    assert.deepEqual(errors(many.built.diagnostics), []);
+    assert.equal(many.spans.length, 3, "two doc pages and the app page rendered once each, despite the late requests");
+    assert.deepEqual(
+      many.spans.map((span) => span.url).sort(),
+      ["/a/", "/app/", "/b/"],
+      "the later output's doc page was memoized and the app page rendered lazily",
+    );
+    const appSpan = many.spans.find((span) => span.url === "/app/");
+    assert.equal(appSpan?.thread, 0, "the app page rendered in the main thread after the pool closed");
+  } finally {
+    cleanup(root, outputs, serial.parent, parallel.parent);
+  }
+});
+
 test("a build that fails while pages render leaves no destination and no staging folder", async () => {
   const root = tree({ "a.md": "# A\n", "b.md": "# B\n" });
   const outputs = oneOutput(`export const one = {
@@ -539,7 +596,7 @@ test("--workers is parsed for build and check, in numbers or auto, and refused e
   const auto = parseArgs(["check", "--workers", "auto"]);
   const count = "options" in auto && auto.options.command === "check" ? auto.options.workers : undefined;
   assert.ok(typeof count === "number" && count >= 1, "auto is at least one worker");
-  assert.equal(count, Math.max(1, availableParallelism() - 1));
+  assert.equal(count, Math.max(1, availableParallelism()));
   assert.equal("error" in parseArgs(["build", "--workers", "0"]), true);
   assert.equal("error" in parseArgs(["build", "--workers", "many"]), true);
   assert.equal("error" in parseArgs(["watch", "--workers", "2"]), true);

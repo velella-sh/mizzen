@@ -47,6 +47,12 @@ export interface OutputContext {
 export interface Output {
   /** The output's name, equal to its file name; the config's `outputs` map switches it off by this name. */
   readonly name: string;
+  /**
+   * True when the output is pure enough to run in a worker thread with its own copy of the site: it returns only
+   * files, reports findings through `ctx.report`, never calls `ctx.renderPage`, and shares no mutable state with
+   * another output. Default false: it runs in the main process in output order.
+   */
+  readonly parallel?: boolean;
   /** Produces the files, in a deterministic order. */
   run(site: Site, ctx: OutputContext): Promise<readonly OutputFile[]>;
 }

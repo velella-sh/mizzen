@@ -189,7 +189,7 @@ Options:
   --port <number>      Port for dev (default: 3000; 0 picks a free one)
   --host <host>        Host for dev (default: 127.0.0.1)
   --as-of <date|today> The date the build pretends it is, YYYY-MM-DD (build, check, watch, data quality); today reads the system date once. Wins over the config's asOf
-  --workers <n|auto>   Render pages in n worker threads; auto is the CPU count minus one (default: 1)
+  --workers <n|auto>   Render pages in n worker threads; auto is the CPU count (default: 1)
   --check              For data fetch: compare with mizzen.lock.json without writing; for data transform-diff: exit 1 on a change, 2 on a failure; for reproduce: preflight only
   --cache-proof        For reproduce: build the site and prove its cache output under every hazard; writes .mizzen/cache-proof.json
   --recover            For reproduce: recover abandoned state only, with no report and no build; writes .mizzen/recovery.json
@@ -386,7 +386,7 @@ From this repository, run it as `node bin/mizzen.ts`; from a site that installed
 
 `--as-of <YYYY-MM-DD|today>` (for `build`, `check`, `watch`, and `data quality`) sets the day the build pretends it is, and wins over the config's `asOf` key. `today` reads the system date once, at the command's edge, and prints it; the build itself never reads a clock, so the same data and the same as-of date give the same bytes.
 
-`--workers <n|auto>` (for `build` and `check`) renders pages in `n` worker threads, each one loading the theme; `auto` is the CPU count minus one. The site written is byte for byte the one `--workers 1` writes, diagnostics included. The default is `1`: a small site would pay for threads it cannot use, so a large one opts in with `--workers auto`. A worker that fails renders its pages in the main thread and adds a `render.worker-failed` warning. There is no config key, because how many cores a machine has is a machine setting, not a property of the site.
+`--workers <n|auto>` (for `build` and `check`) renders pages in `n` worker threads, each one loading the theme; `auto` is the logical CPU count (`availableParallelism()`). The site written is byte for byte the one `--workers 1` writes, diagnostics included. The default is `1`: a small site would pay for threads it cannot use, so a large one opts in with `--workers auto`. A worker that fails renders its pages in the main thread and adds a `render.worker-failed` warning. With more than one worker, outputs marked parallel also run in a bounded worker pool, and the render pool closes as soon as every doc page has rendered or come from the render cache; the site bytes and diagnostics stay identical. Worker threads cost memory: on the 1,000-record data fixture the cold build's peak RSS was about 500 MB with one worker and 1.2 GB with four, so choose `--workers auto` only where that headroom exists. There is no config key, because how many cores a machine has is a machine setting, not a property of the site. See [docs/performance.md](docs/performance.md) for the measurements and the list of parallel-safe outputs.
 
 The theme root is picked in this order:
 
