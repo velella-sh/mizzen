@@ -53,7 +53,8 @@ The **report** is `{ version, cached, totalMs, writeMs, stages, outputs, bottlen
 A **stage** is `{ id, ms }`; `id` is one of `config`, `discover`, `front-matter`, `markdown`, `html`, `model`, `render`,
 `outputs`. The model stage is the part of the data phase the per-page stages did not spend; the four phases
 `src/pipeline/build.ts` already reported remain in `BuildResult.timings`. An **output** is `{ name, ms }`, where `ms` excludes
-the page renders the output asked for, which the render stage measures.
+the page renders the output asked for, which the render stage measures. Outputs marked parallel can overlap, so their
+individual wall times can sum to more than the `outputs` stage's wall time.
 
 The **corpus** is `{ version, format, site, pages, budgets }`, where `format` is `"mizzen-profile-corpus"`, `site` is the
 fixture the profile was recorded from, and `pages` is the doc page count the recorded build assembled.
@@ -86,7 +87,7 @@ fixture the profile was recorded from, and `pages` is the doc page count the rec
 | --- | --- |
 | `build-profile.type` | The document or one field has the wrong JSON type. |
 | `build-profile.version` | `version` is not 1. |
-| `build-profile.unknown-key` | A top-level, stage, output, bottleneck, or counts field version 1 does not name. |
+| `build-profile.unknown-key` | A top-level, stage, output, bottleneck, counts, or workers field version 1 does not name. |
 | `build-profile.stage` | A stage has an unknown id, is out of canonical order, is duplicated, or is missing. |
 | `build-profile.output` | An output has no name or a non-whole time. |
 | `build-profile.unsorted` | Outputs do not ascend by name, or bottlenecks do not descend by time. |

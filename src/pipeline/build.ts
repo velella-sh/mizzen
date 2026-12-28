@@ -720,8 +720,8 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
   // With one worker, pages render in this process exactly as before. With more, the pool starts rendering the doc
   // pages the html output will ask for while the outputs are still being loaded, then serves them from its results.
   // A pool that renders a page nobody asks for reports nothing: reporting happens when an output asks for the page.
-  // The pool closes as soon as every doc page is rendered or cached; later requests use the memoized result or fall
-  // back to rendering in this process.
+  // The pool closes as soon as every doc page is rendered or cached; later requests use the memoized result, an open
+  // pool for pages it never held, and this process once the pool has closed.
   if (workers > 1 && docPages.some((page) => !cachedRenders.has(page.url))) {
     pool = createRenderPool({
       themeRoot,

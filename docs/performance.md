@@ -198,8 +198,8 @@ nothing starts a thread. With more than one worker:
 - The render pool serializes the site model once and shares the bytes with every worker, sends a page by URL when the
   page is already in the worker's copy, and resolves each site's navigation lists once per worker instead of rebuilding
   their leaves for every page. The pool closes as soon as every doc page has rendered or come from the per-page render
-  cache; an output that still asks for a page gets the memoized result, and a page the pool never held (such as an app
-  page) is rendered lazily in the main thread.
+  cache; an output that still asks for a page gets the memoized result, a page the pool never held (such as an app
+  page) goes through the pool while it is open, and it is rendered lazily in the main thread once the pool has closed.
 - The outputs marked `parallel: true` run in a bounded worker pool beside the main-thread outputs: the built-ins are
   `code-meta-check`, `drift-report`, `footnote-check`, `link-check`, `related`, `search`, and `sourcemap`. They return
   only files and report through `ctx.report`; they never call `ctx.renderPage`. The pool has at most `--workers`
