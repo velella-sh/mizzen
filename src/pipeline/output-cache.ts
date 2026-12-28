@@ -12,6 +12,7 @@ export function outputBuildOf(input: {
   readonly root: string;
   readonly workers: number;
   readonly themeRoot: string;
+  readonly renderedHtmlHashes?: OutputBuild["renderedHtmlHashes"];
   readonly themeSocial?: OutputBuild["themeSocial"];
   readonly cacheRoot?: string;
   readonly kinds: readonly CacheKind[];
@@ -20,6 +21,7 @@ export function outputBuildOf(input: {
     root: input.root,
     workers: input.workers,
     themeRoot: input.themeRoot,
+    ...(input.renderedHtmlHashes === undefined ? {} : { renderedHtmlHashes: input.renderedHtmlHashes }),
     ...(input.themeSocial === undefined ? {} : { themeSocial: input.themeSocial }),
     ...(input.cacheRoot === undefined ? {} : { cacheDir: input.cacheRoot }),
   };

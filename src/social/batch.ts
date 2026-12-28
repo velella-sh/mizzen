@@ -1,8 +1,8 @@
 /**
- * Draws a batch of social images, in worker threads when the build has them. A worker holds its own copy of the
- * renderer and draws a contiguous share of the jobs, and the results are put back in job order, so one worker or four
- * give the same bytes in the same order. A worker that fails leaves its share to this thread. This is its own pool, not
- * the page-render pool of `src/pipeline/parallel.ts`: that one is bound to the theme and to pages.
+ * Draws a batch of social images, in worker threads when the build has them. Each thread holds its own copy of the
+ * renderer and draws one contiguous share of the jobs, and the results are put back in job order, so one worker or
+ * four give the same bytes in the same order. A worker that fails leaves its share to this thread. This is its own
+ * pool, not the page-render pool of `src/pipeline/parallel.ts`: that one is bound to the theme and to pages.
  *
  * The file is both the pool and the worker entry: Node starts it in a thread, and the {@link isMainThread} guard at
  * the bottom turns it into a worker.
@@ -59,7 +59,7 @@ function drawInWorker(input: BatchInput, jobs: readonly ImageJob[]): Promise<Ima
 /**
  * Draws every job and returns the results in the order of `jobs`.
  *
- * @param workers The most threads to use; `1` draws in this thread.
+ * @param workers The most worker threads to start; `1` draws in this thread.
  * @returns The results, and how many jobs a failed worker left to this thread.
  */
 export async function drawImages(
@@ -68,22 +68,34 @@ export async function drawImages(
   workers: number,
 ): Promise<{ readonly results: readonly ImageResult[]; readonly fellBack: number }> {
   if (jobs.length === 0) return { results: [], fellBack: 0 };
-  const count = Math.min(Math.max(1, Math.floor(workers)), Math.floor(jobs.length / MIN_JOBS_PER_WORKER));
+  const maxWorkers = Math.max(1, Math.floor(workers));
+  if (maxWorkers === 1) return { results: await drawHere(input, jobs), fellBack: 0 };
+  // The main thread draws one share too, so an image batch uses one more core than bare workers would; when there are
+  // not enough jobs to keep that many threads fed, it stays single-threaded instead of paying startup for little work.
+  const count = Math.min(maxWorkers + 1, Math.floor(jobs.length / MIN_JOBS_PER_WORKER));
   if (count <= 1) return { results: await drawHere(input, jobs), fellBack: 0 };
 
-  const size = Math.ceil(jobs.length / count);
+  // Contiguous, balanced shares keep each worker's results in job order and leave no core with a tiny tail.
+  const base = Math.floor(jobs.length / count);
+  const extra = jobs.length % count;
   const shares: ImageJob[][] = [];
-  for (let at = 0; at < jobs.length; at += size) shares.push(jobs.slice(at, at + size));
+  let at = 0;
+  for (let index = 0; index < count; index++) {
+    const size = base + (index < extra ? 1 : 0);
+    shares.push(jobs.slice(at, at + size));
+    at += size;
+  }
   let fellBack = 0;
-  let local: SocialRenderer | undefined;
+  let local: Promise<SocialRenderer> | undefined;
+  const localRenderer = (): Promise<SocialRenderer> => (local ??= SocialRenderer.create(input.fonts));
   const drawn = await Promise.all(
-    shares.map(async (share) => {
+    shares.map(async (share, index) => {
+      if (index === 0) return drawHere(input, share, await localRenderer());
       try {
         return await drawInWorker(input, share);
       } catch {
         fellBack += share.length;
-        local ??= await SocialRenderer.create(input.fonts);
-        return drawHere(input, share, local);
+        return drawHere(input, share, await localRenderer());
       }
     }),
   );

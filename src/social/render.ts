@@ -39,29 +39,24 @@ export type RenderFont = Pick<LoadedFont, "bytes" | "family">;
 /** A renderer bound to one list of fonts. */
 export class SocialRenderer {
   readonly #mod: ResvgModule;
-  readonly #fonts: readonly RenderFont[];
-  readonly #family: string;
+  readonly #options: NonNullable<ConstructorParameters<ResvgModule["Resvg"]>[1]>;
   readonly #widths = new Map<string, number>();
 
   private constructor(mod: ResvgModule, fonts: readonly RenderFont[]) {
     this.#mod = mod;
-    this.#fonts = fonts;
-    this.#family = fonts.find((font) => font.family !== "")?.family ?? "";
+    const family = fonts.find((font) => font.family !== "")?.family ?? "";
+    this.#options = {
+      font: {
+        fontBuffers: fonts.map((font) => font.bytes),
+        defaultFontFamily: family,
+        defaultFontSize: 16,
+      },
+    };
   }
 
   /** Loads the renderer and binds it to `fonts`. */
   static async create(fonts: readonly RenderFont[]): Promise<SocialRenderer> {
     return new SocialRenderer(await resvg(), fonts);
-  }
-
-  #options(): ConstructorParameters<ResvgModule["Resvg"]>[1] {
-    return {
-      font: {
-        fontBuffers: this.#fonts.map((font) => font.bytes),
-        defaultFontFamily: this.#family,
-        defaultFontSize: 16,
-      },
-    };
   }
 
   /** The width of `text` at `size` in the given font family list, shaped by the renderer itself. */
@@ -71,7 +66,7 @@ export class SocialRenderer {
     if (at100 === undefined) {
       const attribute = family === undefined ? "" : ` font-family="${escapeXml(family)}"`;
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="4000" height="400"><text x="0" y="250" font-size="100"${attribute}>${escapeXml(text)}</text></svg>`;
-      const tree = new this.#mod.Resvg(svg, this.#options());
+      const tree = new this.#mod.Resvg(svg, this.#options);
       const box = tree.getBBox();
       // The ink width plus the space on both sides: a slot's box is for the advance, which is a little wider.
       at100 = box === undefined ? text.length * 60 : box.width + 2 * Math.max(0, box.x);
@@ -89,7 +84,7 @@ export class SocialRenderer {
 
   /** Renders `svg` to PNG bytes, metadata stripped. */
   render(svg: string): Uint8Array {
-    const tree = new this.#mod.Resvg(svg, this.#options());
+    const tree = new this.#mod.Resvg(svg, this.#options);
     const image = tree.render();
     const png = image.asPng();
     image.free();

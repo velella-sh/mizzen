@@ -428,9 +428,7 @@ export async function build(options: BuildOptions): Promise<BuildResultWithoutCo
               }
             : {};
           // The entry recorded each file's blob and size, so a hit needs no second read to describe its content.
-          const contents: ContentManifest | undefined = wantContents
-            ? { version: CONTENT_MANIFEST_VERSION, files: hit.contents.map((file) => ({ path: file.path, sha256: file.sha256, bytes: file.bytes })).sort((a, b) => byCodePoint(a.path, b.path)), store: hit.store }
-            : undefined;
+          const contents: ContentManifest | undefined = wantContents ? { version: CONTENT_MANIFEST_VERSION, files: hit.contents.map((file) => ({ path: file.path, sha256: file.sha256, bytes: file.bytes })).sort((a, b) => byCodePoint(a.path, b.path)), store: hit.store } : undefined;
           if (options.cacheMaxBytes !== undefined) {
             await pruneCacheToBytes(cacheRoot, options.cacheMaxBytes, { keepKey: key }).catch(() => undefined);
           }
@@ -542,7 +540,6 @@ export async function build(options: BuildOptions): Promise<BuildResultWithoutCo
         const trust = await trustPagesOf(site, {
           root: trustRoot(),
           ...(asOf === undefined ? {} : { asOf }),
-          ...(evidence.drift === undefined ? {} : { drift: evidence.drift }),
         });
         if (profiles) trustMs = performance.now() - started;
         evidence.trust = trust.pages;
@@ -789,6 +786,8 @@ export async function build(options: BuildOptions): Promise<BuildResultWithoutCo
 
   // Outputs may ask for the same page: render it once and report its diagnostics once.
   const renderedHtml = new Map<string, Promise<string>>();
+  /** SHA-256 of each rendered document, so an output such as trust does not hash the whole site again. */
+  const renderedHtmlHashes: Record<string, string> = {};
   let renderedPages = 0;
   let cachedPages = 0;
   /** Wall time spent rendering pages, and so not attributable to the outputs that asked for them. */
@@ -824,12 +823,14 @@ export async function build(options: BuildOptions): Promise<BuildResultWithoutCo
         cachedRenders.delete(page.url);
         cachedPages += 1;
         reportRendered(cached, page);
-        return withCss({
+        const html = await withCss({
           html: cached.html,
           css: cached.css,
           ...(cached.islands === undefined ? {} : { islands: cached.islands }),
           ...(cached.skipFontPreloads === undefined ? {} : { skipFontPreloads: cached.skipFontPreloads }),
         });
+        renderedHtmlHashes[page.url] = createHash("sha256").update(html).digest("hex");
+        return html;
       }
       const renderStartedAt = performance.now();
       try {
@@ -846,7 +847,9 @@ export async function build(options: BuildOptions): Promise<BuildResultWithoutCo
             diagnostics: rendered.diagnostics,
           });
         }
-        return await withCss(rendered);
+        const html = await withCss(rendered);
+        renderedHtmlHashes[page.url] = createHash("sha256").update(html).digest("hex");
+        return html;
       } finally {
         renderMs += performance.now() - renderStartedAt;
       }
@@ -857,7 +860,7 @@ export async function build(options: BuildOptions): Promise<BuildResultWithoutCo
 
   const ctx: OutputContext = {
     renderPage: renderPaged,
-    build: outputBuildOf({ root, workers, themeRoot, ...(themeSocial === undefined ? {} : { themeSocial }), ...(cacheRoot === undefined ? {} : { cacheRoot }), kinds: activeKinds }),
+    build: outputBuildOf({ root, workers, themeRoot, renderedHtmlHashes, ...(themeSocial === undefined ? {} : { themeSocial }), ...(cacheRoot === undefined ? {} : { cacheRoot }), kinds: activeKinds }),
     report: (d) => diagnostics.report(d),
   };
 

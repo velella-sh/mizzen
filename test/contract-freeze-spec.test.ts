@@ -178,7 +178,7 @@ test("a changed version is breaking, except a theme minor bump", () => {
   assert.equal(api.passed, false);
   assert.deepEqual(api.problems.map((problem) => [problem.path, problem.code]), [["/entries/0", "contract.unannounced-breaking"]]);
 
-  const theme = checkContractFreeze(baseline, withEntry(baseline, ["theme", "lateen"], { version: "1.13" }));
+  const theme = checkContractFreeze(baseline, withEntry(baseline, ["theme", "lateen"], { version: "1.14" }));
   assert.equal(theme.passed, true);
   assert.deepEqual(theme.changes.map((change) => [change.change, change.compatible]), [["changed", true]]);
 

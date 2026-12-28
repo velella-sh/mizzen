@@ -4,6 +4,7 @@ import type { Output, OutputFile } from "../contracts/output.ts";
 import type { CodeRef } from "../drift/code-refs.ts";
 import { comparePages, driftContentOf, type ClaimComparison } from "../drift/compare.ts";
 import { compareContractClaims, type ContractCheck, type ContractState } from "../drift/contract-compare.ts";
+import { dataKeyOf } from "./cache-key.ts";
 
 /**
  * Writes `drift.json`: every drift finding the engine knows, grouped by page URL, so the theme can show a
@@ -178,6 +179,12 @@ export interface DriftReportOptions {
   /** Drift data to use instead of `site.data.drift`, in either documented shape. */
   readonly data?: unknown;
 }
+
+/** Reports already computed for one site's page array, keyed by root, severity, and drift data. */
+const REPORTS = new WeakMap<readonly Page[], Map<string, Promise<DriftReportBody>>>();
+
+/** N09's per-page finding counts already computed for one site's page array, keyed by root. */
+const COUNTS = new WeakMap<readonly Page[], Map<string, Promise<ReadonlyMap<string, number> | undefined>>>();
 
 /** Every state an evidence entry may carry. */
 const STATES: readonly DriftState[] = ["fresh", "stale", "unknown", "unavailable"];
@@ -591,15 +598,59 @@ function orderedCoverage(candidates: Map<string, DriftPageCoverage>): Record<str
   return coverage;
 }
 
+/** Counts of N09's path findings by page URL, in the order of `pages`. */
+function countsOf(pages: readonly Page[], comparisons: readonly ClaimComparison[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const [index, page] of pages.entries()) counts.set(page.url, comparisons[index]?.findings.length ?? 0);
+  return counts;
+}
+
+/** Records the per-page N09 finding counts for a page array and root, replacing any older count. */
+function rememberCounts(
+  pages: readonly Page[],
+  root: string,
+  counts: Promise<ReadonlyMap<string, number> | undefined>,
+): void {
+  let byRoot = COUNTS.get(pages);
+  if (byRoot === undefined) {
+    byRoot = new Map();
+    COUNTS.set(pages, byRoot);
+  }
+  byRoot.set(root, counts);
+}
+
 /**
- * The `drift.json` body: page-keyed findings, per-page coverage, and the evidence behind them. A page in
- * `site.data.drift` (or `options.data`) wins over the computed findings, including an empty list. A
- * stored entry whose evidence no longer matches the current content or files is recomputed when a root
- * is known, and is otherwise kept but marked `stale` or `unavailable`, never fresh. Every doc page gets
- * an evidence and coverage entry, so a page the check could not reach is visibly `unknown` and
- * `checked: false` instead of looking clean.
+ * N09's finding counts per doc page URL, computed once per site pages and root and shared with the drift report's
+ * own comparison. `undefined` when the comparison cannot run, as the trust output has always reported it.
  */
-export async function driftReportOf(
+export async function driftFindingCountsOf(
+  site: Site,
+  root: string,
+): Promise<ReadonlyMap<string, number> | undefined> {
+  const pages = site.pages;
+  let byRoot = COUNTS.get(pages);
+  const known = byRoot?.get(root);
+  if (known !== undefined) return known;
+
+  const pending = (async () => {
+    try {
+      const docs = pages.filter((page) => page.kind === "doc");
+      const comparisons = await comparePages(docs, { root });
+      return countsOf(docs, comparisons);
+    } catch {
+      return undefined;
+    }
+  })();
+  if (byRoot === undefined) {
+    byRoot = new Map();
+    COUNTS.set(pages, byRoot);
+  }
+  byRoot.set(root, pending);
+  return pending;
+}
+
+/** The report computation behind {@link driftReportOf}, run once per matching inputs. */
+async function computeDriftReport(
   site: Site,
   options: DriftReportOptions = {},
 ): Promise<DriftReportBody> {
@@ -607,7 +658,17 @@ export async function driftReportOf(
   const stored = findingsFromData(data);
   const prior = evidenceFromData(data);
   const root = options.root;
-  const comparisons = root === undefined ? undefined : await comparisonsOf(site.pages, root);
+  const comparisonPromise = root === undefined ? undefined : comparisonsOf(site.pages, root);
+  if (root !== undefined) {
+    rememberCounts(
+      site.pages,
+      root,
+      (comparisonPromise as Promise<readonly ClaimComparison[] | undefined>).then((comparisons) =>
+        comparisons === undefined ? undefined : countsOf(site.pages, comparisons),
+      ),
+    );
+  }
+  const comparisons = comparisonPromise === undefined ? undefined : await comparisonPromise;
   const checks = root === undefined ? undefined : await contractChecksOf(site.pages, root, site.config.drift?.severity);
 
   const byFile = new Map<string, ClaimComparison>();
@@ -669,6 +730,44 @@ export async function driftReportOf(
     coverage: orderedCoverage(coverage),
     evidence: orderedEvidence(evidence),
   };
+}
+
+/**
+ * The `drift.json` body: page-keyed findings, per-page coverage, and the evidence behind them. A page in
+ * `site.data.drift` (or `options.data`) wins over the computed findings, including an empty list. A
+ * stored entry whose evidence no longer matches the current content or files is recomputed when a root
+ * is known, and is otherwise kept but marked `stale` or `unavailable`, never fresh. Every doc page gets
+ * an evidence and coverage entry, so a page the check could not reach is visibly `unknown` and
+ * `checked: false` instead of looking clean.
+ *
+ * Two calls over the same `site.pages`, root, severity, and drift data share one report, so a build's pre-render
+ * check and the `drift.json` output do not run the comparison twice. The cache is keyed on the page array and is
+ * discarded with the site model; a different root, severity, or data value is never served another's report.
+ */
+export async function driftReportOf(
+  site: Site,
+  options: DriftReportOptions = {},
+): Promise<DriftReportBody> {
+  const key = JSON.stringify([
+    options.root ?? null,
+    site.config.drift?.severity ?? null,
+    dataKeyOf(options.data ?? site.data.drift),
+  ]);
+  let byKey = REPORTS.get(site.pages);
+  if (byKey === undefined) {
+    byKey = new Map();
+    REPORTS.set(site.pages, byKey);
+  }
+  const known = byKey.get(key);
+  if (known !== undefined) return known;
+
+  const pending = computeDriftReport(site, options);
+  const entries = byKey;
+  entries.set(key, pending);
+  pending.catch(() => {
+    if (entries.get(key) === pending) entries.delete(key);
+  });
+  return pending;
 }
 
 /**

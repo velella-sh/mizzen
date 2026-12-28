@@ -32,6 +32,7 @@ The numbers are plain integers. Read them as numbers; do not build them from, or
 | 1.10 | 0.2.9 | The `rustdoc` API reference format and the reference baseline on the site config. Additive. |
 | 1.11 | 0.2.9 | The `javadoc` API reference format on the site config. Additive. |
 | 1.12 | 0.2.9 | The `asyncapi` and `typedoc` API reference formats on the site config. Additive. |
+| 1.13 | 0.2.15 | Optional rendered HTML hashes on the build context an output can reuse. Additive. |
 <!-- docs-truth:theme-contract:end -->
 
 This table is generated from the theme contract history in code. `mizzen check site` reports `docs-truth.stale-table` when the page and the constants disagree; `node scripts/docs-truth.ts --write` rewrites it.
@@ -68,7 +69,7 @@ The message names both versions and tells you to upgrade Mizzen (or, for an olde
 <!-- docs-truth:version:start -->
 | Contract | Constant | Version |
 | --- | --- | --- |
-| Theme contract | `THEME_CONTRACT_MAJOR`, `THEME_CONTRACT_MINOR` | 1.12 |
+| Theme contract | `THEME_CONTRACT_MAJOR`, `THEME_CONTRACT_MINOR` | 1.13 |
 | Tool module | `TOOL_CONTRACT_VERSION` | 1 |
 | Client adapter | `CLIENT_CONTRACT_VERSION` | 1 |
 | Package | `version` | 0.2.14 |

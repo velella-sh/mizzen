@@ -1,6 +1,5 @@
 import type { Page, Site } from "../contracts/content.ts";
 import type { Output, OutputContext, OutputFile } from "../contracts/output.ts";
-import { comparePages } from "../drift/compare.ts";
 import { examplesOf } from "../markdown/plugins/example-fence.ts";
 import {
   repositoryState,
@@ -23,6 +22,8 @@ import {
   type TrustThresholds,
 } from "../model/trust-score.ts";
 import { hashOf } from "./build-hash.ts";
+import { dataKeyOf } from "./cache-key.ts";
+import { driftFindingCountsOf } from "./drift-report.ts";
 
 /**
  * Writes `trust.json`: one entry per doc page, keyed by its URL, with a stable page key and a build
@@ -337,6 +338,11 @@ export interface TrustReportOptions {
    * Markdown-rendered body (`page.html`), which is not the document a layout writes.
    */
   readonly html?: Readonly<Record<string, string>>;
+  /**
+   * SHA-256 of each doc page's final HTML document, by URL, when the caller already has it. Takes precedence over
+   * `html` for those URLs, so a build's trust output does not hash every rendered document again.
+   */
+  readonly htmlHashes?: Readonly<Record<string, string>>;
 }
 
 /** Compares by code point, never by locale. */
@@ -553,10 +559,17 @@ function pageKeyOf(page: Page): string {
  * and final HTML. The final HTML is the document the build writes, layout included; the fallback is the
  * Markdown-rendered body for callers that have no rendered document.
  */
-function buildIdOf(pages: readonly Page[], html: Readonly<Record<string, string>> | undefined): string {
+function buildIdOf(
+  pages: readonly Page[],
+  html: Readonly<Record<string, string>> | undefined,
+  htmlHashes?: Readonly<Record<string, string>>,
+): string {
   return hashOf(
     pages
-      .map((page) => `${pageKeyOf(page)}\0${hashOf(page.markdown)}\0${hashOf(html?.[page.url] ?? page.html)}\n`)
+      .map((page) => {
+        const htmlHash = htmlHashes?.[page.url] ?? hashOf(html?.[page.url] ?? page.html);
+        return `${pageKeyOf(page)}\0${hashOf(page.markdown)}\0${htmlHash}\n`;
+      })
       .join(""),
   );
 }
@@ -594,23 +607,6 @@ async function declaresExamples(page: Page): Promise<boolean> {
   }
 }
 
-/**
- * The drift finding count per page URL, from {@link comparePages}; `undefined` when the check cannot run.
- * The count comes from each page's own findings, never from a diagnostic's position: a scanner failure
- * points inside the cited target, and would otherwise be attributed to the target instead of the page
- * whose citation earned it. `comparePages` keeps the comparisons in input order.
- */
-async function driftCountsOf(pages: readonly Page[], root: string): Promise<Map<string, number> | undefined> {
-  try {
-    const comparisons = await comparePages(pages, { root });
-    const byUrl = new Map<string, number>();
-    for (const [index, page] of pages.entries()) byUrl.set(page.url, comparisons[index]?.findings.length ?? 0);
-    return byUrl;
-  } catch {
-    return undefined;
-  }
-}
-
 /** The provenance availability, raised to `conflict` when the factor it explains contradicts other evidence. */
 function availabilityOf(
   provenance: TrustSignalProvenance,
@@ -629,12 +625,11 @@ export interface TrustPages {
   readonly asOf?: string;
 }
 
-/**
- * Builds the per-page trust entries from the site model and the available data, without a build identity. Doc pages
- * only, sorted by URL. The build uses this to put the same entries in `site.data` before a theme renders, so the panel
- * and `trust.json` cannot disagree; the repository state is read once for the whole batch, not once per page.
- */
-export async function trustPagesOf(site: Site, options: TrustReportOptions = {}): Promise<TrustPages> {
+/** Trust entries already computed for one site's page array, keyed by root, as-of, thresholds, and data values. */
+const TRUST_PAGES = new WeakMap<readonly Page[], Map<string, Promise<TrustPages>>>();
+
+/** Builds the trust entries behind {@link trustPagesOf}, run once per matching options and site. */
+async function computeTrustPages(site: Site, options: TrustReportOptions = {}): Promise<TrustPages> {
   const pages = site.pages
     .filter((page) => page.kind === "doc")
     .slice()
@@ -651,7 +646,7 @@ export async function trustPagesOf(site: Site, options: TrustReportOptions = {})
 
   const driftCounts =
     root !== undefined && pages.some((page) => !driftData.has(page.url))
-      ? await driftCountsOf(pages, root)
+      ? await driftFindingCountsOf(site, root)
       : undefined;
 
   const body: Record<string, TrustPageEntry> = {};
@@ -754,6 +749,41 @@ export async function trustPagesOf(site: Site, options: TrustReportOptions = {})
 }
 
 /**
+ * Builds the per-page trust entries from the site model and the available data, without a build identity. Doc pages
+ * only, sorted by URL. The build uses this to put the same entries in `site.data` before a theme renders, so the panel
+ * and `trust.json` cannot disagree; the repository state is read once for the whole batch, not once per page.
+ *
+ * Calls with the same `site.pages`, root, `asOf`, thresholds, and data values share one result and one repository
+ * state read, so the pre-render evidence and the `trust.json` output do not score the site twice. The cache is keyed on
+ * the page array, so it dies with the site model; a different root, `asOf`, threshold, or data value is recomputed.
+ */
+export async function trustPagesOf(site: Site, options: TrustReportOptions = {}): Promise<TrustPages> {
+  const key = JSON.stringify([
+    options.root ?? null,
+    asOfOf(options.asOf)?.toISOString() ?? null,
+    reviewDueDaysOf(options.thresholds === undefined ? {} : { thresholds: options.thresholds }),
+    dataKeyOf(options.examples ?? site.data.examples),
+    dataKeyOf(options.drift ?? site.data.drift),
+    dataKeyOf(options.reviewers ?? site.data.reviewers),
+  ]);
+  let byKey = TRUST_PAGES.get(site.pages);
+  if (byKey === undefined) {
+    byKey = new Map();
+    TRUST_PAGES.set(site.pages, byKey);
+  }
+  const known = byKey.get(key);
+  if (known !== undefined) return known;
+
+  const pending = computeTrustPages(site, options);
+  const entries = byKey;
+  entries.set(key, pending);
+  pending.catch(() => {
+    if (entries.get(key) === pending) entries.delete(key);
+  });
+  return pending;
+}
+
+/**
  * Builds `trust.json` from the site model and the available data. Doc pages only, sorted by URL. This is
  * the helper tests call: it takes `root`, `asOf`, and the data inline, and reads no environment itself.
  */
@@ -765,7 +795,7 @@ export async function trustReport(site: Site, options: TrustReportOptions = {}):
     .sort((a, b) => byCodePoint(a.url, b.url));
   const report: TrustReport = {
     version: TRUST_VERSION,
-    build: { algorithm: "sha256", id: buildIdOf(pages, options.html), pages: pages.length },
+    build: { algorithm: "sha256", id: buildIdOf(pages, options.html, options.htmlHashes), pages: pages.length },
     reviewDueDays: entries.reviewDueDays,
     ...(entries.asOf === undefined ? {} : { asOf: entries.asOf }),
     pages: entries.pages,
@@ -776,20 +806,34 @@ export async function trustReport(site: Site, options: TrustReportOptions = {}):
 /**
  * The output that writes `trust.json`. Its root comes from `MIZZEN_SITE_ROOT` (or the working directory)
  * and its `asOf` from `SOURCE_DATE_EPOCH`; see the module comment for the shape and the data channels.
- * The build identity is made from the documents the theme renders, so it follows the layout.
+ * The build identity is made from the documents the theme renders, so it follows the layout. When the build already
+ * has each page's rendered HTML hash on `ctx.build.renderedHtmlHashes`, this uses it instead of calling `renderPage`
+ * and hashing the document again.
  */
 export const trust: Output = {
   name: "trust",
   async run(site: Site, ctx: OutputContext): Promise<readonly OutputFile[]> {
+    const known = ctx.build?.renderedHtmlHashes;
     const html: Record<string, string> = {};
+    const htmlHashes: Record<string, string> = {};
     for (const page of site.pages) {
-      if (page.kind === "doc") html[page.url] = await ctx.renderPage(page);
+      if (page.kind !== "doc") continue;
+      const hash = known?.[page.url];
+      if (typeof hash === "string") {
+        htmlHashes[page.url] = hash;
+        continue;
+      }
+      const document = await ctx.renderPage(page);
+      const renderedHash = known?.[page.url];
+      if (typeof renderedHash === "string") htmlHashes[page.url] = renderedHash;
+      else html[page.url] = document;
     }
     const asOf = trustAsOf();
     return trustReport(site, {
       root: trustRoot(),
       ...(asOf === undefined ? {} : { asOf }),
-      html,
+      ...(Object.keys(html).length === 0 ? {} : { html }),
+      ...(Object.keys(htmlHashes).length === 0 ? {} : { htmlHashes }),
     });
   },
 };

@@ -1,12 +1,11 @@
-import { resolve } from "node:path";
 import type { Page, Site } from "../contracts/content.ts";
 import type { Output, OutputContext, OutputFile } from "../contracts/output.ts";
 import { loadFonts, missingCharacters } from "../social/fonts.ts";
-import { socialImageFile } from "../social/image-path.ts";
 import { drawImages, type ImageResult } from "../social/batch.ts";
 import { ImageCache, imageKey } from "../social/cache.ts";
-import { loadTemplate, templateNameFor, themeDefaultTemplate, themeTemplatesOf, type SocialTemplate } from "../social/template.ts";
 import { outputCacheDirFor } from "../pipeline/output-cache.ts";
+import { socialPlan } from "../social/plan.ts";
+import { themeTemplatesOf } from "../social/template.ts";
 
 /**
  * Writes one 1200 by 630 PNG per page under `assets/social/`, drawn from the SVG template the site names in
@@ -45,40 +44,14 @@ export const socialImages: Output = {
     const config = site.config.social;
     const build = ctx.build;
     if (config === undefined || build === undefined) return [];
-    const sourceDir = resolve(build.root, site.config.source);
 
     const theme = themeTemplatesOf(build);
     const fonts = await loadFonts(build.root, config.fonts, theme === undefined || build.themeSocial === undefined ? undefined : { root: theme.root, fonts: build.themeSocial.fonts });
-    const fallback = await themeDefaultTemplate(theme);
     for (const diagnostic of fonts.diagnostics) ctx.report(diagnostic);
 
-    const templates = new Map<string, SocialTemplate | undefined>();
-    const jobs: { page: Page; file: string; template: SocialTemplate }[] = [];
-    for (const page of site.pages) {
-      const choice = templateNameFor(site.config, page, fallback);
-      if (choice.invalid !== undefined) {
-        ctx.report({
-          id: "social.template-invalid",
-          severity: "error",
-          message: choice.invalid,
-          pos: page.source,
-          help: "Name a template that is a file in `_templates/social/`, or set `social: false` to draw no image.",
-        });
-        continue;
-      }
-      const file = socialImageFile(site, page, fallback);
-      if (choice.name === undefined || file === undefined) continue;
-      if (!templates.has(choice.name)) {
-        const loaded = await loadTemplate(build.root, sourceDir, choice.name, theme);
-        if (loaded.ok) templates.set(choice.name, loaded.template);
-        else {
-          templates.set(choice.name, undefined);
-          for (const diagnostic of loaded.diagnostics) ctx.report(diagnostic);
-        }
-      }
-      const template = templates.get(choice.name);
-      if (template !== undefined) jobs.push({ page, file, template });
-    }
+    const plan = await socialPlan(site, build.root, build);
+    for (const diagnostic of plan.diagnostics) ctx.report(diagnostic);
+    const jobs = plan.jobs;
     if (jobs.length === 0) return [];
 
     const cacheDir = outputCacheDirFor(build, "social");
@@ -91,8 +64,10 @@ export const socialImages: Output = {
     // Reuse what an earlier build drew from the same template, fonts, and text; draw only the rest.
     const results = new Map<string, ImageResult>();
     const todo: typeof prepared = [];
+    const seen = new Set<string>();
     for (const item of prepared) {
-      if (results.has(item.key) || todo.some((t) => t.key === item.key)) continue;
+      if (seen.has(item.key)) continue;
+      seen.add(item.key);
       const hit = await cache?.get(item.key);
       if (hit === undefined) todo.push(item);
       else results.set(item.key, hit);
@@ -101,7 +76,7 @@ export const socialImages: Output = {
     const drawn = await drawImages(
       {
         fonts: fonts.fonts.map((font) => ({ bytes: font.bytes, family: font.family })),
-        templates: Object.fromEntries([...templates].filter((entry): entry is [string, SocialTemplate] => entry[1] !== undefined)),
+        templates: Object.fromEntries(plan.templates),
       },
       todo.map((item) => ({ template: item.template.name, values: item.values })),
       build.workers,

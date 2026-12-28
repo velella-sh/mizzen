@@ -9,6 +9,7 @@ import type { Root } from "mdast";
 import type { Diagnostic, Page, Site, SiteConfig } from "../src/contracts/index.ts";
 import type { OutputContext, OutputFile } from "../src/contracts/output.ts";
 import { buildModel } from "../src/model/build.ts";
+import { relatedPages } from "../src/outputs/related.ts";
 import { linksOf, sourcemap } from "../src/outputs/sourcemap.ts";
 import { sliceSpan } from "../src/source/spans.ts";
 
@@ -350,6 +351,92 @@ test("two runs of the same model write the same bytes", async () => {
     ["drift", "trust"],
     "claims come out in the same order every time",
   );
+});
+
+test("a page with no link or claim syntax yields empty lists without parsing", async () => {
+  const diagnostics: Diagnostic[] = [];
+  const quiet = page("/quiet/", "doc", "# Quiet\n\nPlain text with punctuation: no links or claims.\n");
+  const file = await run(site([quiet]), { ...ctx, report: (diagnostic) => diagnostics.push(diagnostic) });
+  const built = JSON.parse(String(file.contents)) as SourceMap;
+
+  assert.deepEqual(built.pages[0]?.links, []);
+  assert.deepEqual(built.pages[0]?.claims, []);
+  assert.deepEqual(diagnostics, []);
+});
+
+test("the source map is identical when related has already parsed the shared page facts", async () => {
+  const recordMarkdown = "# Record\n\n[template link](/target/) and `src/r.ts:4`\n\n```ts test\nx\n```\n";
+  const record = {
+    ...page("/record/", "doc", recordMarkdown),
+    source: { file: "data/records.json", line: 12, column: 1, endLine: 12, endColumn: 1 },
+    record: {
+      collection: "items",
+      id: "one",
+      position: { file: "data/records.json", startLine: 12, startColumn: 1, endLine: 12, endColumn: 1 },
+      template: "_templates/item.md",
+      templateLine: 4,
+      fallbacks: [],
+    },
+  };
+  const pages = [
+    page("/plain/", "doc", "See [shown](/shown/) and `src/a.ts:2`.\n\n```ts test\nx\n```\n"),
+    page("/math/", "doc", "$$\n[x](/hidden/)\n$$\n\n[shown](/shown/)\n"),
+    { ...page("/stale/", "doc", "```ts test\nx\n```\n"), source: { ...pos, line: 0 } },
+    record,
+  ];
+
+  const warm = site([...pages]);
+  await relatedPages(warm);
+  const warmDiagnostics: Diagnostic[] = [];
+  const warmFile = await run(warm, { ...ctx, report: (diagnostic) => warmDiagnostics.push(diagnostic) });
+
+  // A separate pages array gets its own facts cache, so this is a cold run over the same model.
+  const cold = site([...pages]);
+  const coldDiagnostics: Diagnostic[] = [];
+  const coldFile = await run(cold, { ...ctx, report: (diagnostic) => coldDiagnostics.push(diagnostic) });
+
+  assert.equal(String(warmFile.contents), String(coldFile.contents));
+  assert.deepEqual(warmDiagnostics, coldDiagnostics);
+  assert.ok(warmDiagnostics.some((diagnostic) => diagnostic.id === "sourcemap.stale-range"));
+});
+
+test("a record page reads link positions at its template body line", async () => {
+  const markdown = "# Rec\n\nSee [link](/target/) and `src/app.ts:7`.\n";
+  const recordPage = {
+    ...page("/rec/", "doc", markdown),
+    source: { file: "data/items.json", line: 12, column: 1, endLine: 12, endColumn: 1 },
+    record: {
+      collection: "items",
+      id: "r",
+      position: { file: "data/items.json", startLine: 12, startColumn: 1, endLine: 12, endColumn: 1 },
+      template: "_templates/item.md",
+      templateLine: 4,
+      fallbacks: [],
+    },
+  };
+  const built = await mapOf(site([recordPage]));
+  const entry = built.pages[0]!;
+
+  assert.equal(entry.source, "data/items.json");
+  assert.deepEqual(entry.links.map((link) => [link.href, link.line]), [["/target/", 6]]);
+  assert.equal(entry.claims[0]?.kind, "drift");
+  assert.equal(entry.claims[0]?.line, 6);
+  assert.equal(entry.claims[0]?.reference, "_templates/src/app.ts:7");
+});
+
+test("a backslash source path normalizes the map source but keeps claim resolution exact", async () => {
+  const markdown = "See [x](/x/) and `src/a.ts:1`.\n";
+  const backslash = {
+    ...page("/win/", "doc", markdown),
+    source: { file: "guide\\win.md", line: 1, column: 1, endLine: 1, endColumn: 1 },
+  };
+  const built = await mapOf(site([backslash]));
+  const entry = built.pages[0]!;
+
+  assert.equal(entry.source, "guide/win.md");
+  assert.equal(entry.links[0]?.line, 1);
+  assert.equal(entry.claims[0]?.reference, "src/a.ts:1");
+  assert.deepEqual(entry.claims[0]?.target, { file: "src/a.ts", line: 1 });
 });
 
 test("the schema rejects a source map a tool must not accept", () => {

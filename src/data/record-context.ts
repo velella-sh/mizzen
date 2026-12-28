@@ -186,9 +186,11 @@ export function localizeFields(
   const fallbacks: string[] = [];
   /** Own-key assignment, so a field named `__proto__` stays data and never becomes the prototype. */
   const put = (key: string, value: unknown): void => {
-    Object.defineProperty(out, key, { value, writable: true, enumerable: true, configurable: true });
+    if (key === "__proto__") Object.defineProperty(out, key, { value, writable: true, enumerable: true, configurable: true });
+    else out[key] = value;
   };
-  for (const [key, value] of Object.entries(fields)) {
+  for (const key of Object.keys(fields)) {
+    const value = fields[key];
     if (isLocalized(value, lang, defaultLang)) {
       if (Object.prototype.hasOwnProperty.call(value, lang)) {
         put(key, value[lang]);
