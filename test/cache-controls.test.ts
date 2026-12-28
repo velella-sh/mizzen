@@ -295,18 +295,27 @@ test("size pruning keeps the protected render folder and live entry, and drops e
       JSON.stringify({ files: [{ path: "b", sha256: oldBlob, bytes: 8 }] }),
     );
     put("render/settings-live/page.json", "live-render");
+    put("render/.tmp-live/page.json", "staging-render");
     put("render/settings-old/page.json", "old-render");
+    put("search/.tmp-live/part", "staging-search");
     put("search/digest/part", "old-search");
     put("social-images/ab/key.png", "png");
     put("social-images/ab/key.json", "[]");
     put("pages/entry.json", "old-page");
     put("deps/entry.json", "old-deps");
     put("examples/entry.json", "old-examples");
-    const liveSize = bytesUnder(join(root, keepKey)) + Buffer.byteLength("live-blob") + bytesUnder(join(root, "render", "settings-live"));
+    const liveSize =
+      bytesUnder(join(root, keepKey)) +
+      Buffer.byteLength("live-blob") +
+      bytesUnder(join(root, "render", "settings-live")) +
+      bytesUnder(join(root, "render", ".tmp-live")) +
+      bytesUnder(join(root, "search", ".tmp-live"));
     await pruneCacheToBytes(root, liveSize, { keepKey, keepPaths: ["render/settings-live"] });
     assert.equal(existsSync(join(root, keepKey)), true, "the live entry stays");
     assert.equal(existsSync(join(root, "artifacts", keepBlob)), true, "the live blob stays");
     assert.equal(existsSync(join(root, "render", "settings-live")), true, "the protected render folder stays");
+    assert.equal(existsSync(join(root, "render", ".tmp-live")), true, "a concurrent render staging folder is never pruned");
+    assert.equal(existsSync(join(root, "search", ".tmp-live")), true, "a concurrent Pagefind staging folder is never pruned");
     for (const dead of [
       oldKey,
       `artifacts/${oldBlob}`,

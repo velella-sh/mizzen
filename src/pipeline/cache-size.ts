@@ -21,16 +21,6 @@ interface FoundFile {
   readonly mtime: number;
 }
 
-interface Unit {
-  readonly id: string;
-  readonly paths: string[];
-  readonly bytes: number;
-  readonly mtime: number;
-  readonly protected: boolean;
-  readonly entryKey?: string;
-  readonly removeDir?: string;
-}
-
 /** What a size prune should never remove: the current whole-build entry and relative cache paths that are live. */
 export interface CachePruneOptions {
   readonly keepKey?: string;
@@ -162,7 +152,9 @@ export async function pruneCacheToBytes(cacheRoot: string, maxBytes: number, opt
         unitOf(top, file, false, { entryKey: top, removeDir: join(cacheRoot, top) });
         continue;
       }
-      if ((top === "render" || top === "search") && parts.length >= 3 && !parts[1]!.startsWith(".")) {
+      if ((top === "render" || top === "search") && parts.length >= 3) {
+        // A dot-prefixed folder is a concurrent build's staging folder: deleting part of it could publish a partial entry.
+        if (parts[1]!.startsWith(".")) continue;
         const id = `${top}/${parts[1]!}`;
         unitOf(id, file, isProtectedPath(id), { removeDir: join(cacheRoot, top, parts[1]!) });
         continue;

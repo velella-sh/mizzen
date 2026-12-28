@@ -495,6 +495,7 @@ Inside the repository, each stage is a function with typed input and output:
 - `cacheKinds`: which cache kinds to keep when `cache` is true (`build`, `render`, `pages`, `search`, `social`, `deps`, `examples`); default every kind.
 - `cacheMaxBytes`: prune the cache folder to at most this many bytes after the build while keeping the live entry and its blobs; default no cap.
 - `contents`: return `BuildResult.contents`; default `true`. Passing `false` omits the content manifest (the CLI does this without `--diagnose`).
+- `searchIndex`: build and persist `.mizzen/search-index.json` even when the cache is off; default `false`, and `mizzen build` sets it `true`.
 - `workers`: pages to render at once in worker threads; default `1`, which renders in this process. `2` or more starts that many workers, each loading the theme.
 
 Every output runs first, in memory, and its files are checked: a path outside `out` is an error, and so is a path two outputs both write (the first one wins). Then the site is written to a staging folder beside `out` and swapped in only when complete. A site's own file wins over an output's file at the same path, with no diagnostic. Problems in content and theme come back as diagnostics; a throw means a bug, such as an output or layout that threw, and leaves `out` as it was.
