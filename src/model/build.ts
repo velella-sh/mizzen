@@ -40,7 +40,7 @@ import { expandIncludes } from "../content/includes.ts";
 import { pageLang } from "../content/lang.ts";
 import { normalizeBase, permalink } from "../content/permalink.ts";
 import { resolveTitle } from "../content/title.ts";
-import type { Block, Diagnostic, FrontMatter, Heading, NavItem, NavTree, Page, Plugin, PreviewPolicy, Site, SiteConfig, SourcePos } from "../contracts/index.ts";
+import type { Block, DataStats, Diagnostic, FrontMatter, Heading, NavItem, NavTree, Page, Plugin, PreviewPolicy, Site, SiteConfig, SourcePos } from "../contracts/index.ts";
 import { stripHeadingFlags } from "../markdown/heading-attrs.ts";
 import { markdownToHtml } from "../markdown/to-html.ts";
 import { headingsOf } from "./headings.ts";
@@ -81,6 +81,10 @@ export interface ModelResult {
   readonly blocksLock: BlocksLock;
   /** Where the model's own stages spent wall time, so a diagnose build can split its data phase between them. */
   readonly timings: ModelTimings;
+  /** What reading the collections reported, so a caller such as `doctor` does not load the data files twice. */
+  readonly dataStats: DataStats;
+  /** The findings of {@link dataStats}'s collection load, in the order it reported them. */
+  readonly dataDiagnostics: readonly Diagnostic[];
 }
 
 /** The model's measured stage times, in milliseconds. `discoverMs` is discovery alone; the per-page times are summed
@@ -1065,5 +1069,7 @@ export async function buildModel(root: string, options: BuildModelOptions = {}):
     urls,
     blocksLock: blocksLockOf(pages, blocksLock.lock),
     timings: { discoverMs, frontMatterMs, markdownMs, htmlMs },
+    dataStats: collected.stats,
+    dataDiagnostics: collected.diagnostics,
   };
 }

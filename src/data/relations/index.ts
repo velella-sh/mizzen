@@ -9,12 +9,11 @@
  */
 import type {
   Collection,
-  DataRecord,
   RecordRelations,
   RelatedRecord,
   SiteConfig,
 } from "../../contracts/index.ts";
-import { localizeFields, prefixOfLang, referenceTargets, urlOfRecord } from "../record-context.ts";
+import { localizeFields, prefixOfLang, recordById, referenceTargets, urlOfRecord } from "../record-context.ts";
 import { publicFields } from "../public.ts";
 
 export type { RecordRelations, RelatedRecord };
@@ -35,11 +34,10 @@ function relatedRecordOf(
   config: SiteConfig,
   target: string,
   id: string,
-  byId: ReadonlyMap<string, DataRecord>,
   prefix: string,
   lang: string,
 ): RelatedRecord | undefined {
-  const record = byId.get(id);
+  const record = recordById(collections[target], id);
   if (record === undefined) return undefined;
   const url = urlOfRecord(collections, config.collections, config.base, prefix, target, id, lang, config.lang);
   if (url === undefined) return undefined;
@@ -68,11 +66,9 @@ export function relationsOf(
   const prefix = prefixOfLang(config, lang);
   const relations: Record<string, readonly RelatedRecord[]> = {};
   for (const [field, target] of Object.entries(targets)) {
-    const records = collections[target]?.records;
-    if (records === undefined) continue;
-    const byId = new Map(records.map((record) => [record.id, record]));
+    if (collections[target] === undefined) continue;
     const related = idsOf(fields[field]).flatMap((id): RelatedRecord[] => {
-      const record = relatedRecordOf(collections, config, target, id, byId, prefix, lang);
+      const record = relatedRecordOf(collections, config, target, id, prefix, lang);
       return record === undefined ? [] : [record];
     });
     if (related.length > 0) relations[field] = related;
