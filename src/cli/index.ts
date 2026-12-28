@@ -189,6 +189,7 @@ type DoctorOpts = {
   readonly format: Format;
   readonly theme?: string;
   readonly out?: string;
+  readonly workers?: number;
 };
 
 type DevOpts = {
@@ -1665,7 +1666,9 @@ export function parseArgs(args: readonly string[]): Parsed {
         if (command !== "dev") return { error: "--host is only valid for dev" };
         host = value();
       } else if (arg === "--workers") {
-        if (command !== "build" && command !== "check") return { error: "--workers is only valid for build and check" };
+        if (command !== "build" && command !== "check" && command !== "doctor") {
+          return { error: "--workers is only valid for build, check, and doctor" };
+        }
         const raw = value();
         if (raw === "auto") {
           workers = Math.max(1, availableParallelism() - 1);
@@ -1926,6 +1929,7 @@ export function parseArgs(args: readonly string[]): Parsed {
         format,
         ...(out === undefined ? {} : { out }),
         ...(theme === undefined ? {} : { theme }),
+        ...(workers === undefined ? {} : { workers }),
       },
     };
   }
@@ -2782,6 +2786,7 @@ export async function main(args: readonly string[], io: Io = {}): Promise<number
         today: new Date().toISOString().slice(0, 10),
         ...(options.out === undefined ? {} : { out: options.out }),
         ...(themeRoot === undefined ? {} : { themeRoot }),
+        ...(options.workers === undefined ? {} : { workers: options.workers }),
       });
       const diagnostics = [...report.diagnostics, ...(await staleDiagnostics(root))];
       if (options.format === "json") {

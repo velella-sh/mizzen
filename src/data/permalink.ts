@@ -239,7 +239,8 @@ export function recordUrlsOf(
     urls.set(record.id, result);
     if (result.url === undefined) continue;
     const seen = byUrl.get(result.url);
-    byUrl.set(result.url, seen === undefined ? [record] : [...seen, record]);
+    if (seen === undefined) byUrl.set(result.url, [record]);
+    else seen.push(record);
   }
 
   const suffixes = new Map<string, string>();
@@ -281,7 +282,8 @@ export function recordUrlsOf(
     const url = urls.get(record.id)?.url;
     if (url === undefined) continue;
     const seen = resolved.get(url);
-    resolved.set(url, seen === undefined ? [record] : [...seen, record]);
+    if (seen === undefined) resolved.set(url, [record]);
+    else seen.push(record);
   }
   const collisions = [...resolved.entries()]
     .filter(([, group]) => group.length > 1)

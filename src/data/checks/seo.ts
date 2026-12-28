@@ -131,7 +131,11 @@ export function checkSeo(pages: readonly Page[], collections: SiteConfig["collec
 
   // Duplicates, within one language, across the record pages of every collection.
   const byLang = new Map<string, Page[]>();
-  for (const page of records) byLang.set(page.lang, [...(byLang.get(page.lang) ?? []), page]);
+  for (const page of records) {
+    const members = byLang.get(page.lang);
+    if (members === undefined) byLang.set(page.lang, [page]);
+    else members.push(page);
+  }
   for (const [lang, members] of [...byLang].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))) {
     for (const [kind, id, read] of [
       ["title", "data.seo-duplicate-title", (page: Page) => textOf(page.frontMatter.title)],
@@ -140,7 +144,10 @@ export function checkSeo(pages: readonly Page[], collections: SiteConfig["collec
       const sharing = new Map<string, Page[]>();
       for (const page of members) {
         const text = read(page);
-        if (text !== "") sharing.set(text, [...(sharing.get(text) ?? []), page]);
+        if (text === "") continue;
+        const same = sharing.get(text);
+        if (same === undefined) sharing.set(text, [page]);
+        else same.push(page);
       }
       for (const [text, same] of sharing) {
         if (same.length < 2) continue;
