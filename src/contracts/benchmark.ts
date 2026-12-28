@@ -12,7 +12,7 @@
 /** One case the benchmark measures: a cold build, a warm whole-build cache hit, a build after one record changed, and the search index alone. */
 export type DataBenchmarkCase = "cold" | "warm" | "one-record" | "search";
 
-/** The render pool's setup and wait times, recorded when a benchmark build used workers above 1. */
+/** The render pool's setup and wait times, recorded when a benchmark build started a render pool. */
 export interface DataBenchmarkWorkers {
   /** The worker threads the pool was asked to start. */
   readonly count: number;

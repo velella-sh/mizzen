@@ -17,8 +17,8 @@
 //        [--profile dir]         instead of the gate: profile the cold build and the one-record build at the first --records
 //                                count in one process, write one V8 CPU profile each into dir, and print the time per output
 //                                (src/outputs/*.ts); cannot be combined with --workers above 1
-//        --workers n|auto        run the measured builds with worker threads (default: 1); the benchmark report then
-//                                carries the pool's spawn/transfer/init/render-wait timings under timings.workers.
+//        --workers n|auto        run the measured builds with worker threads (default: 1); a build that starts a render
+//                                pool carries its spawn/transfer/init/render-wait timings under timings.workers.
 import { spawnSync } from "node:child_process";
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { availableParallelism, cpus, tmpdir } from "node:os";

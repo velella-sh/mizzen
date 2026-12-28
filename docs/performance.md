@@ -210,7 +210,8 @@ nothing starts a thread. With more than one worker:
   social-image output does not start another full pool on top.
 - `mizzen build --diagnose` records the pool's `workers` timings in the profile when a render pool starts: `count`,
   `spawnMs`, `transferMs`, `initMs`, and `renderWaitMs` (a fully cached build starts no pool and omits the object).
-  `node scripts/bench-data.ts --workers <n|auto>` records the same object inside the benchmark's `timings.workers`.
+  `node scripts/bench-data.ts --workers <n|auto>` records the same object inside the benchmark's `timings.workers` when
+  a render pool starts (a whole-build cache hit has none).
   `--profile` collects a V8 CPU profile in the main process and therefore runs one worker; it refuses `--workers`
   above 1 instead of reporting an incomplete per-output table.
 

@@ -271,6 +271,56 @@ export const mark = {
   }
 });
 
+test("a site that cannot be serialized falls back to running parallel outputs in the main thread", async () => {
+  const dir = outputsFolder({
+    "where.ts": `import { threadId } from "node:worker_threads";
+
+export const where = {
+  name: "where",
+  parallel: true,
+  async run(site) {
+    return [{ path: "where.txt", contents: String(threadId) + ":" + String(site.data.blob.length) }];
+  },
+};
+`,
+  });
+  try {
+    const blob = "x".repeat(MIN_OUTPUT_WORKER_SITE_BYTES + 1024);
+    const site = { ...siteOf(blob.length), data: { blob, bad: () => 1 } } as unknown as Site;
+    const entries = await entriesOf(dir);
+    const runs = await runOutputs(options(dir, entries, site, 4));
+    assert.equal(String(runs[0]!.files[0]!.contents), `0:${blob.length}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("when every output worker dies, queued work is failed instead of hanging the build", async () => {
+  const dir = outputsFolder({
+    "a.ts": `export const a = { name: "a", parallel: true, async run() { process.exit(7); } };
+`,
+    "b.ts": `export const b = { name: "b", parallel: true, async run() { process.exit(7); } };
+`,
+    "c.ts": `export const c = { name: "c", parallel: true, async run() { return [{ path: "c.txt", contents: "c" }]; } };
+`,
+  });
+  try {
+    const entries = await entriesOf(dir);
+    const site = siteOf(MIN_OUTPUT_WORKER_SITE_BYTES + 1024);
+    const outcome = await Promise.race([
+      runOutputs(options(dir, entries, site, 2)).then(
+        () => undefined,
+        (error: unknown) => error,
+      ),
+      new Promise<"hung">((resolve) => setTimeout(() => resolve("hung"), 5000)),
+    ]);
+    assert.ok(outcome instanceof Error, "the build rejected instead of resolving or hanging");
+    assert.match(outcome.message, /exited with code 7/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("when a main output and an earlier parallel output both fail, the earlier output's error is thrown", async () => {
   const dir = outputsFolder({
     "a.ts": `export const a = {
