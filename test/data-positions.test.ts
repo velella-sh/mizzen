@@ -27,6 +27,22 @@ test("block YAML keeps the record and each field's exact span", () => {
   });
 });
 
+test("a long single line counts code-point columns across block boundaries", () => {
+  const text = `{"pad":"${"a".repeat(70)}😀x","value":"ok"}\n`;
+  const root = rootOf(text);
+  assert.ok(isMap(root));
+  const index = lineIndex(text);
+  const expected = [...text.slice(0, text.indexOf('"ok"'))].length + 1;
+  assert.deepEqual(nodePos(index, "long.json", root), {
+    file: "long.json",
+    startLine: 1,
+    startColumn: 1,
+    endLine: 1,
+    endColumn: [...text.slice(0, text.indexOf("}") + 1)].length,
+  });
+  assert.equal(fieldPositionsOf(index, "long.json", root).value?.startColumn, expected);
+});
+
 test("flow YAML keeps the value span inside braces and brackets", () => {
   const text = "{a: 1, b: [x, y]}\n";
   const root = rootOf(text);
