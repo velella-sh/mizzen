@@ -371,6 +371,19 @@ export function parseBuildProfileReport(value: unknown): BuildProfileParseResult
     } else {
       if (largestOutputs.length > 3) problems.push(problem("/largestOutputs", "build-profile.output", "Name at most three largest outputs."));
       largestOutputs.forEach((output, index) => problems.push(...largestOutputProblems(output, `/largestOutputs/${index}`)));
+      const sized = largestOutputs.map((output) =>
+        isRecord(output) && typeof output["name"] === "string" && isWhole(output["files"]) && isWhole(output["bytes"])
+          ? { name: output["name"], files: output["files"], bytes: output["bytes"] }
+          : undefined,
+      );
+      if (sized.every((output): output is { name: string; files: number; bytes: number } => output !== undefined)) {
+        const order = (a: { files: number; bytes: number; name: string }, b: { files: number; bytes: number; name: string }): number =>
+          a.bytes !== b.bytes ? b.bytes - a.bytes : a.files !== b.files ? b.files - a.files : byCodePoint(a.name, b.name);
+        const names = sized.map((output) => output.name);
+        if (new Set(names).size !== names.length || sized.some((output, index) => index > 0 && order(sized[index - 1]!, output) >= 0)) {
+          problems.push(problem("/largestOutputs", "build-profile.unsorted", "List largest outputs once each, by bytes and files descending, then name ascending."));
+        }
+      }
     }
   }
 

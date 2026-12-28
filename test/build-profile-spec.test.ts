@@ -366,6 +366,18 @@ test("the report reader accepts older version 1 reports without the additive fie
   const badLargest = copy("report-clean.json");
   badLargest["largestOutputs"][0]["bytes"] = 1.5;
   assert.ok(parseBuildProfileReport(badLargest).problems.some((problem) => problem.code === "build-profile.output" && problem.path === "/largestOutputs/0/bytes"));
+  const unsortedLargest = copy("report-clean.json");
+  unsortedLargest["largestOutputs"] = [
+    { name: "small", files: 1, bytes: 1 },
+    { name: "big", files: 1, bytes: 100 },
+  ];
+  assert.ok(parseBuildProfileReport(unsortedLargest).problems.some((problem) => problem.code === "build-profile.unsorted" && problem.path === "/largestOutputs"));
+  const duplicateLargest = copy("report-clean.json");
+  duplicateLargest["largestOutputs"] = [
+    { name: "same", files: 1, bytes: 100 },
+    { name: "same", files: 1, bytes: 50 },
+  ];
+  assert.ok(parseBuildProfileReport(duplicateLargest).problems.some((problem) => problem.code === "build-profile.unsorted" && problem.path === "/largestOutputs"));
   const tooMany = copy("report-clean.json");
   tooMany["largestOutputs"] = [...tooMany["largestOutputs"], { name: "a", files: 1, bytes: 1 }, { name: "b", files: 1, bytes: 1 }];
   assert.ok(parseBuildProfileReport(tooMany).problems.some((problem) => problem.code === "build-profile.output" && problem.path === "/largestOutputs"));

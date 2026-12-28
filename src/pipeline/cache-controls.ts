@@ -82,7 +82,7 @@ export function resolveCacheControls(flags: CacheFlags = {}, env: NodeJS.Process
   let cacheKinds: readonly CacheKind[] = [...CACHE_KINDS];
   if (flags.kinds !== undefined) {
     cacheKinds = [...new Set(flags.kinds)];
-  } else {
+  } else if (enabled) {
     const raw = env["MIZZEN_CACHE_KINDS"];
     if (raw !== undefined && raw.trim() !== "") {
       const parsed = parseCacheKinds(raw);
@@ -92,7 +92,7 @@ export function resolveCacheControls(flags: CacheFlags = {}, env: NodeJS.Process
   }
 
   let cacheMaxBytes: number | undefined = flags.maxBytes;
-  if (cacheMaxBytes === undefined) {
+  if (cacheMaxBytes === undefined && enabled) {
     const raw = env["MIZZEN_CACHE_MAX_BYTES"];
     if (raw !== undefined && raw.trim() !== "") {
       const read = parseMaxBytes(raw);

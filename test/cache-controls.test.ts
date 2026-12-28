@@ -10,9 +10,11 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import type { Diagnostic } from "../src/contracts/index.ts";
 import { build } from "../src/pipeline/build.ts";
 import { CACHE_KINDS, parseCacheKinds, resolveCacheControls } from "../src/pipeline/cache-controls.ts";
 import { pruneCacheToBytes } from "../src/pipeline/cache-size.ts";
+import { cacheEntryState, writeCache } from "../src/pipeline/cache.ts";
 
 const BIN = fileURLToPath(new URL("../bin/mizzen.ts", import.meta.url));
 
@@ -92,6 +94,12 @@ test("cache controls resolve flag over environment over default", () => {
   assert.deepEqual(resolveCacheControls({}, {}), { cache: true, cacheKinds: [...CACHE_KINDS] });
   assert.equal((resolveCacheControls({ noCache: true }, { MIZZEN_CACHE: "1" }) as { cache: boolean }).cache, false);
   assert.equal((resolveCacheControls({}, { MIZZEN_CACHE: "0" }) as { cache: boolean }).cache, false);
+  assert.equal(
+    (resolveCacheControls({ noCache: true }, { MIZZEN_CACHE_KINDS: "bogus", MIZZEN_CACHE_MAX_BYTES: "bad" }) as { cache: boolean }).cache,
+    false,
+    "cache-off skips the unused environment controls",
+  );
+  assert.equal((resolveCacheControls({}, { MIZZEN_CACHE: "0", MIZZEN_CACHE_KINDS: "bogus" }) as { cache: boolean }).cache, false);
   assert.deepEqual((resolveCacheControls({ kinds: ["render"] }, { MIZZEN_CACHE_KINDS: "social" }) as { cacheKinds: readonly string[] }).cacheKinds, ["render"]);
   assert.deepEqual((resolveCacheControls({}, { MIZZEN_CACHE_KINDS: "render,social" }) as { cacheKinds: readonly string[] }).cacheKinds, ["render", "social"]);
   assert.equal((resolveCacheControls({ maxBytes: 12 }, { MIZZEN_CACHE_MAX_BYTES: "99" }) as { cacheMaxBytes: number }).cacheMaxBytes, 12);
@@ -207,6 +215,42 @@ test("selective cache kinds keep only the named stores and leave output byte-ide
     assert.deepEqual(snapshot(join(parent, "build-2")), cleanFiles);
 
     await assert.rejects(build({ root, out: join(parent, "bad"), themeRoot, defaultLayout: "doc", cache: true, cacheKinds: ["nope" as never] }), /unknown cache kind/);
+  } finally {
+    for (const path of [root, themeRoot, parent]) rmSync(path, { recursive: true, force: true });
+  }
+});
+
+test("a cache entry without a matching search index is a miss and the rebuild restores it", async () => {
+  const root = site();
+  const themeRoot = theme();
+  const parent = mkdtempSync(join(tmpdir(), "cache-controls-index-"));
+  const cacheDir = join(parent, "cache");
+  const options = { root, themeRoot, defaultLayout: "doc", cache: true, cacheDir, cacheKinds: ["build" as const] };
+  try {
+    await build({ ...options, out: join(parent, "cold") });
+    const indexText = readFileSync(join(root, ".mizzen", "search-index.json"), "utf8");
+    const key = readdirSync(cacheDir).find((name) => /^[0-9a-f]{64}$/.test(name))!;
+    const manifest = JSON.parse(readFileSync(join(cacheDir, key, "manifest.json"), "utf8")) as {
+      files: { path: string }[];
+      diagnostics: Diagnostic[];
+    };
+
+    // An entry written without the index (an older engine or a direct writeCache call) must not answer a hit.
+    rmSync(join(cacheDir, key), { recursive: true, force: true });
+    rmSync(join(root, ".mizzen", "search-index.json"));
+    const seeded = await writeCache(cacheDir, key, join(parent, "cold"), manifest.files.map((file) => file.path), manifest.diagnostics);
+    assert.ok(seeded !== undefined, "the index-less entry was seeded");
+    const rebuilt = await build({ ...options, out: join(parent, "rebuilt") });
+    assert.ok(rebuilt.renderedPages > 0, "an entry without the search index is a miss");
+    assert.equal(readFileSync(join(root, ".mizzen", "search-index.json"), "utf8"), indexText, "the rebuild writes the index");
+
+    // A stored index whose bytes no longer match its manifest is corruption, not a hit.
+    writeFileSync(join(cacheDir, key, "search-index.json"), "tampered");
+    assert.equal(await cacheEntryState(cacheDir, key), "corrupt");
+    rmSync(join(root, ".mizzen", "search-index.json"));
+    const repaired = await build({ ...options, out: join(parent, "repaired") });
+    assert.ok(repaired.renderedPages > 0, "an entry with a tampered index is a miss");
+    assert.equal(readFileSync(join(root, ".mizzen", "search-index.json"), "utf8"), indexText, "the repair writes the index");
   } finally {
     for (const path of [root, themeRoot, parent]) rmSync(path, { recursive: true, force: true });
   }
