@@ -13,6 +13,7 @@
 import { createHash } from "node:crypto";
 import { link, lstat, mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import type { ContentManifestFile } from "../contracts/content-manifest.ts";
 import type { InvalidationPlan } from "../contracts/invalidation.ts";
 
 /** The manifest a build writes, relative to the output folder; its `build.files` names each file's SHA-256. */
@@ -65,51 +66,92 @@ export interface WriteCounts {
   readonly deleted: number;
 }
 
+/** Places a list of output files through the writer, at most 16 writes at a time. */
+export async function placeFiles(
+  writer: SelectiveWriter,
+  files: readonly { readonly path: string; readonly contents: string | Uint8Array }[],
+): Promise<void> {
+  await runLimited(files, 16, async (file) => {
+    await writer.put(file.path, file.contents);
+  });
+}
+
 /** Places one file in the staging folder, linking it from the previous output when its bytes are already there. */
 export interface SelectiveWriter {
   /** Places `contents` at `path`; a file the previous output holds with the same bytes is linked through it. */
   put(path: string, contents: string | Uint8Array): Promise<void>;
   /** The counts so far, with `deleted` the recorded files this build did not place. */
   counts(): WriteCounts;
+  /** Every placed file's path, SHA-256, and byte size, sorted by path, hashed while its bytes were in memory. */
+  entries(): readonly ContentManifestFile[];
+}
+
+/** Compares by code point, never by locale. */
+function byCodePoint(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/** Runs `run` for every item, at most `limit` at a time, so large staging writes stay inside the file-descriptor limit. */
+export async function runLimited<T>(items: readonly T[], limit: number, run: (item: T, index: number) => Promise<void>): Promise<void> {
+  let next = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    for (;;) {
+      const index = next++;
+      if (index >= items.length) return;
+      await run(items[index]!, index);
+    }
+  });
+  await Promise.all(workers);
 }
 
 /**
  * A writer over one staging folder. Given the previous output, it hard-links a file whose bytes are unchanged and writes
  * the rest; without one, every file is written, which is what a cold build does. Links are only ever taken from
  * `.mizzen/`-free paths, and a link that fails is followed by a write, so a filesystem that refuses links writes the file
- * rather than losing it.
+ * rather than losing it. Each file's hash and size are recorded while its bytes are in memory, so later manifest and
+ * cache work never has to reread the staging folder.
  */
 export function selectiveWriter(staging: string, previous: PreviousOutput | undefined): SelectiveWriter {
-  let written = 0;
-  let reused = 0;
-  const placed = new Set<string>();
+  const statuses = new Map<string, "written" | "reused">();
+  const records = new Map<string, ContentManifestFile>();
 
   return {
     async put(path, contents) {
       if (!isInside(path)) throw new TypeError(`writes: "${path}" is not a path inside the output folder.`);
       const abs = join(staging, path);
       await mkdir(dirname(abs), { recursive: true });
-      placed.add(path);
+      const sha256 = sha256Of(contents);
+      const bytes = typeof contents === "string" ? Buffer.byteLength(contents) : contents.byteLength;
+      records.set(path, { path, sha256, bytes });
       const previousHash = path.startsWith(".mizzen/") ? undefined : previous?.hashes.get(path);
-      if (previous !== undefined && previousHash !== undefined && previousHash === sha256Of(contents)) {
+      if (previous !== undefined && previousHash !== undefined && previousHash === sha256) {
         const source = join(previous.root, path);
         // A regular file only: a symbolic link left in the previous output is never followed or hard-linked.
         const info = await lstat(source).catch(() => undefined);
         if (info !== undefined && info.isFile()) {
           await unlink(abs).catch(() => undefined);
           if (await link(source, abs).then(() => true, () => false)) {
-            reused += 1;
+            statuses.set(path, "reused");
             return;
           }
         }
       }
       await writeFile(abs, contents);
-      written += 1;
+      statuses.set(path, "written");
     },
     counts() {
+      let written = 0;
+      let reused = 0;
+      for (const state of statuses.values()) {
+        if (state === "written") written += 1;
+        else reused += 1;
+      }
       let deleted = 0;
-      for (const path of previous?.hashes.keys() ?? []) if (!placed.has(path)) deleted += 1;
+      for (const path of previous?.hashes.keys() ?? []) if (!statuses.has(path)) deleted += 1;
       return { written, reused, deleted };
+    },
+    entries() {
+      return [...records.values()].sort((a, b) => byCodePoint(a.path, b.path));
     },
   };
 }

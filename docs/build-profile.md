@@ -21,8 +21,9 @@ for a given measurement.
 | --- | --- |
 | `mizzen build [dir] --diagnose` | Writes `.mizzen/build-profile.json` next to the site, where the other `.mizzen` records go. The file is not publishable and is left out of the build hash. |
 | `mizzen build [dir] --diagnose --profile-corpus <file>` | Writes the profile and compares it with the corpus at `file`. A stage, a recorded output, or the whole build over its ceiling is a `profile.regressed` finding at that value's line; a recorded output the build did not run and a different page count are findings too. Exits `1` on any finding, `2` on a corpus it cannot read. `--profile-corpus` without `--diagnose` is a usage error, because the profile is what `--diagnose` records. |
-| `node scripts/profile-corpus.ts --site <dir> --write <file>` | Builds a copy of the fixture cold three times with `--diagnose`, takes the median of every stage, output, and the whole build, and records the eight stage ceilings and the eight largest outputs with headroom (default `2×` plus 100 ms). The fixture is copied, so the repository's fixtures stay read-only. |
+| `node scripts/profile-corpus.ts --site <dir> --write <file>` | Builds a copy of the fixture cold three times with `--diagnose`, takes the median of every stage, output, and the whole build, and records the eight stage ceilings and the eight largest outputs with headroom (default `1.5×` plus 100 ms), plus `writeMs`, file and byte totals, and per-output file/byte ceilings. The fixture is copied, so the repository's fixtures stay read-only. |
 | `node scripts/profile-corpus.ts --site <dir> --corpus <file>` | Measures the same way and compares the median with the recorded corpus, printing each finding at the corpus line. Exits `1` on a regression. |
+| `node scripts/profile-large-site.ts --write profile/large-site.json` | Generates the synthetic `fixtures/data-large` site with 10,000+ records in a temporary folder, builds it cold with `--diagnose --no-cache` three times, and writes the committed large-site corpus with ceilings for model, render, outputs, write time, file and byte totals, and each recorded output. `--corpus profile/large-site.json` measures and compares the same scenario; `--records` can be lowered for a quick check. |
 
 ## Version boundary
 
@@ -36,7 +37,7 @@ for a given measurement.
 
 ## Shape
 
-The **report** is `{ version, cached, totalMs, writeMs, stages, outputs, bottlenecks, counts }`.
+The **report** is `{ version, cached, totalMs, writeMs, stages, substages, outputs, bottlenecks, files, bytes, largestOutputs, counts }`.
 
 | Field | Required | Meaning |
 | --- | --- | --- |
@@ -45,14 +46,27 @@ The **report** is `{ version, cached, totalMs, writeMs, stages, outputs, bottlen
 | `totalMs` | yes | The build's whole wall time, in whole milliseconds. |
 | `writeMs` | yes | Publishing the site, its manifest, and its cache entry. It happens after the outputs stage, so no stage owns it. |
 | `stages` | yes | The eight stages, one entry per id, in canonical order. A stage that did not run reports `0`. |
-| `outputs` | yes | Every output that ran, ascending by name, with its wall time. Empty on a cache hit. |
+| `substages` | additive | The seven `model` substages, in canonical order, whose times add up to the `model` stage. Absent from older version 1 reports. |
+| `outputs` | yes | Every output that ran, ascending by name, with its wall time and its file/byte counts. Empty on a cache hit. |
 | `bottlenecks` | yes | Up to three largest costs, highest first, then by kind and id, each `{ kind, id, ms, share }`. |
+| `files` | additive | Every file the build wrote, including assets and build records. Absent from older version 1 reports. |
+| `bytes` | additive | Total bytes of every file the build wrote. Absent from older version 1 reports. |
+| `largestOutputs` | additive | Up to three largest outputs by bytes, then files, then name, each `{ name, files, bytes }`. Absent from older version 1 reports. |
 | `counts` | yes | `{ pages, renderedPages, cachedPages }`, so a profile is read with the shape of the site it came from. |
 
 A **stage** is `{ id, ms }`; `id` is one of `config`, `discover`, `front-matter`, `markdown`, `html`, `model`, `render`,
 `outputs`. The model stage is the part of the data phase the per-page stages did not spend; the four phases
-`src/pipeline/build.ts` already reported remain in `BuildResult.timings`. An **output** is `{ name, ms }`, where `ms` excludes
-the page renders the output asked for, which the render stage measures.
+`src/pipeline/build.ts` already reported remain in `BuildResult.timings`. A **substage** is `{ id, ms }`; `id` is one of
+`model-build`, `drift`, `trust`, `tools`, `render-settings`, `social`, `other` — the model build beyond the page stages,
+the drift and trust precomputes, page-tool build, render-key/settings/render-cache/invalidation preparation, social
+planning, and the remaining data-phase work such as hooks, routing, examples, and stale/evidence setup. Their sum matches the model stage within
+rounding, and an ordinary build without `--diagnose` performs no substage timing. An **output** is `{ name, ms, files,
+bytes }`, where `ms` excludes the page renders the output asked for, which the render stage measures, and `files`/`bytes`
+count the files that output produced that remain in the final output (after site-file overrides and duplicate removal;
+older reports may omit those two fields). `files` and `bytes` on the report total every file in the final output, and
+`largestOutputs` names the biggest outputs by bytes. Use these metrics to see which optional outputs dominate the
+artifact: turning off `social-images`, `search`, page JSON, API, or sourcemap outputs in `outputs` reduces the file and
+byte totals directly, at the cost of those published files.
 
 The **corpus** is `{ version, format, site, pages, budgets }`, where `format` is `"mizzen-profile-corpus"`, `site` is the
 fixture the profile was recorded from, and `pages` is the doc page count the recorded build assembled.
@@ -62,6 +76,9 @@ fixture the profile was recorded from, and `pages` is the doc page count the rec
 | `budgets.totalMs` | The ceiling for the build's whole wall time. |
 | `budgets.stages` | One ceiling per stage. Every stage id is required, so a stage cannot hide. |
 | `budgets.outputs` | One ceiling per recorded output, by name. An output the build runs without a ceiling here is left alone; a ceiling whose output the build did not run is `profile-corpus.missing-output`. |
+| `budgets.writeMs` | The ceiling for publishing the output; optional in older corpora. |
+| `budgets.files`, `budgets.bytes` | The ceilings for the total written file count and byte count; optional in older corpora. |
+| `budgets.outputFiles`, `budgets.outputBytes` | One file-count/byte ceiling per recorded output, by name; optional in older corpora. An output the build did not run is `profile-corpus.missing-output`, and crossing a ceiling is `profile.regressed` at that value's line. |
 
 ## What a profile promises
 
@@ -72,12 +89,16 @@ fixture the profile was recorded from, and `pages` is the doc page count the rec
 - **A cache hit measured almost nothing.** On a whole-build cache hit only the config stage runs, every other stage is
   `0`, no output is listed, and the page counts are `0`. Comparing a cache hit is refused with `profile.cached` instead
   of reporting every output missing.
-- **The shape is deterministic; the milliseconds are a measurement.** Stages are in canonical order and outputs ascend by
-  name, so two builds of the same site write the same document shape and differ only in the measured numbers. The corpus
-  holds ceilings for that reason.
+- **The shape is deterministic; the milliseconds are a measurement.** Stages and substages are in canonical order and
+  outputs ascend by name, so two builds of the same site write the same document shape and differ only in the measured
+  numbers. The corpus holds ceilings for that reason.
 - **A budget is a real measurement with headroom.** `scripts/profile-corpus.ts` takes the median of three cold builds and
-  records `ceil(median × 2) + 100 ms` for every stage and the whole build, and the eight largest outputs. A ceiling equal
-  to the measurement passes.
+  records `ceil(median × headroom) + 100 ms` (default headroom `1.5`) for every stage and the whole build, and the eight
+  largest outputs, plus proportional file/byte ceilings. A ceiling equal to the measurement passes.
+- **File and byte ceilings catch ballooning artifacts.** A change that adds files or output bytes fails at the corpus
+  line for `budgets.files`, `budgets.bytes`, `budgets.outputFiles/<name>`, or `budgets.outputBytes/<name>` even when the
+  wall time still fits. The large-site corpus `profile/large-site.json` is recorded from the synthetic 10,000-record
+  scenario and includes the model, render, outputs, and write ceilings.
 
 ## Diagnostics
 
@@ -87,7 +108,8 @@ fixture the profile was recorded from, and `pages` is the doc page count the rec
 | `build-profile.version` | `version` is not 1. |
 | `build-profile.unknown-key` | A top-level, stage, output, bottleneck, or counts field version 1 does not name. |
 | `build-profile.stage` | A stage has an unknown id, is out of canonical order, is duplicated, or is missing. |
-| `build-profile.output` | An output has no name or a non-whole time. |
+| `build-profile.output` | An output has no name, a non-whole time, or malformed file/byte counts; a largest-output entry is malformed. |
+| `build-profile.substage` | A model substage has an unknown id, is out of canonical order, is duplicated, or is missing. |
 | `build-profile.unsorted` | Outputs do not ascend by name, or bottlenecks do not descend by time. |
 | `build-profile.bottleneck` | A bottleneck has an unknown kind, an empty id, a fractional or negative time, a share outside `0..1`, or there are more than three. |
 | `build-profile.counts` | A count is not a whole number of at least 0, or an unknown count key appears. |
@@ -98,9 +120,9 @@ fixture the profile was recorded from, and `pages` is the doc page count the rec
 | `profile-corpus.site` | `site` is missing or empty. |
 | `profile-corpus.pages` | `pages` is not a whole number of at least 0. |
 | `profile-corpus.unknown-key` | A top-level or budget field version 1 does not name. |
-| `profile-corpus.budget` | A budget is not a whole number of milliseconds of at least 0. |
+| `profile-corpus.budget` | A budget is not a whole number of milliseconds, files, or bytes of at least 0. |
 | `profile-corpus.stage` | The stage budgets name an unknown stage or omit one the report names. |
-| `profile.regressed` | A stage, a recorded output, or the whole build took longer than its ceiling. |
+| `profile.regressed` | A stage, recorded output, write time, file/byte count, or whole build is over its ceiling. |
 | `profile-corpus.missing-output` | The corpus names an output this build did not run. |
 | `profile.pages` | The build assembled a different number of pages from the recorded site. |
 | `profile.cached` | The comparison was asked of a whole-build cache hit, which measured no stage. |
@@ -119,8 +141,11 @@ the next. Both parsed Markdown more than once for one page:
   each reference is judged against. One parse now answers both (`src/drift/compare.ts`), halving that output's Markdown
   parse work.
 
-The committed corpus (`profile/docs-site.json`, `profile/rtl-site.json`) records the result. A future change that makes a
-recorded stage or output slower than its ceiling is reported at the ceiling's line instead of being argued about.
+The committed corpus (`profile/docs-site.json`, `profile/rtl-site.json`, and the synthetic large-site corpus
+`profile/large-site.json`) records the result. A future change that makes a recorded stage or output slower, or makes
+the output's file or byte count grow past its ceiling, is reported at the ceiling's line instead of being argued about.
+Run `node scripts/profile-large-site.ts --corpus profile/large-site.json` for the 10,000+ record scenario; it generates
+its fixture in a temporary folder so nothing large is committed.
 
 ## Fixtures and tests
 

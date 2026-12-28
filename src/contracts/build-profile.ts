@@ -23,10 +23,30 @@ export interface BuildProfileStage {
   readonly ms: number;
 }
 
+/** One substage of the model stage's unmeasured remainder, so the model total is never a black box. */
+export type BuildProfileSubstageId = "model-build" | "drift" | "trust" | "tools" | "render-settings" | "social" | "other";
+
+/** One model substage's measured wall time, in whole milliseconds. */
+export interface BuildProfileSubstage {
+  readonly id: BuildProfileSubstageId;
+  readonly ms: number;
+}
+
 /** One output's measured wall time, in whole milliseconds, not counting the page renders it asked for. */
 export interface BuildProfileOutput {
   readonly name: string;
   readonly ms: number;
+  /** Files this output produced that remain in the final output; absent from older version 1 reports. */
+  readonly files?: number;
+  /** Bytes this output produced that remain in the final output; absent from older version 1 reports. */
+  readonly bytes?: number;
+}
+
+/** One output's artifact size, as the report's largest-output summary names it. */
+export interface BuildProfileOutputSize {
+  readonly name: string;
+  readonly files: number;
+  readonly bytes: number;
 }
 
 /** One of the largest measured costs of a build, as the report names it. */
@@ -61,10 +81,18 @@ export interface BuildProfileReport {
   readonly writeMs: number;
   /** Every stage, one per {@link BuildStageId}, in canonical order. */
   readonly stages: readonly BuildProfileStage[];
+  /** Every model substage, in canonical order, whose times add up to the model stage; absent from older version 1 reports. */
+  readonly substages?: readonly BuildProfileSubstage[];
   /** Every output that ran, sorted by name; empty on a cache hit or when every output is turned off. */
   readonly outputs: readonly BuildProfileOutput[];
   /** Up to three largest costs, highest first, then by id; empty when the build measured no time. */
   readonly bottlenecks: readonly BuildProfileBottleneck[];
+  /** Every file the build wrote, including assets and build records; absent from older version 1 reports. */
+  readonly files?: number;
+  /** Total bytes of every file the build wrote; absent from older version 1 reports. */
+  readonly bytes?: number;
+  /** Up to three largest outputs by bytes, then files, then name; absent from older version 1 reports. */
+  readonly largestOutputs?: readonly BuildProfileOutputSize[];
   readonly counts: BuildProfileCounts;
 }
 
@@ -92,6 +120,16 @@ export interface ProfileCorpusBudgets {
   readonly stages: Readonly<Record<BuildStageId, number>>;
   /** One ceiling per recorded output, by name; an output the build runs without one here is left alone. */
   readonly outputs: Readonly<Record<string, number>>;
+  /** The ceiling for publishing the output; optional for older corpora. */
+  readonly writeMs?: number;
+  /** The ceiling for the total number of files the build writes; optional for older corpora. */
+  readonly files?: number;
+  /** The ceiling for the total bytes the build writes; optional for older corpora. */
+  readonly bytes?: number;
+  /** One file-count ceiling per recorded output, by name; optional for older corpora. */
+  readonly outputFiles?: Readonly<Record<string, number>>;
+  /** One byte-ceiling per recorded output, by name; optional for older corpora. */
+  readonly outputBytes?: Readonly<Record<string, number>>;
 }
 
 /** A committed reference profile: the site it measured, its page count, and the ceilings a build may spend. */

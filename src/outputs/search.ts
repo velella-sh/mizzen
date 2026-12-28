@@ -164,7 +164,7 @@ export const search: Output = {
     }
 
     const digest = documentsDigest(built.map((entry) => entry.document));
-    const cacheDir = ctx.build?.cacheDir;
+    const cacheDir = ctx.build?.cacheKinds === undefined || ctx.build.cacheKinds.includes("search") ? ctx.build?.cacheDir : undefined;
     const folder = site.network?.projects.find((project) => project.current)?.search ?? FOLDER;
     if (cacheDir !== undefined) {
       const cached = await readPagefindCache(cacheDir, digest);

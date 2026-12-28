@@ -51,6 +51,7 @@ import { NETWORK_LOCK_FILE } from "../network/lock.ts";
 import { resolveNpmSource } from "../data/package-source.ts";
 import { sourcesOf } from "../data/sources.ts";
 import { historyPath } from "../data/changes/format.ts";
+import { pruneCacheRetention } from "./cache-retention.ts";
 
 /** Bumped when the meaning of an entry changes, so an entry written by an older engine is never trusted. */
 export const CACHE_FORMAT = 3;
@@ -1174,21 +1175,42 @@ async function writeEntry(
   files: readonly string[],
   diagnostics: readonly Diagnostic[],
   owns: () => Promise<boolean>,
+  precomputed?: ReadonlyMap<string, CacheEntryFile>,
 ): Promise<CacheWrite | undefined> {
   const temp = await mkdtemp(join(cacheRoot, TEMP_PREFIX));
   try {
     await mkdir(artifactsDir(cacheRoot), { recursive: true });
     const entries: CacheEntryFile[] = new Array(files.length);
-    const seen = new Map<string, "stored" | "reused">();
+    const seen = new Map<string, Promise<"stored" | "reused">>();
     await inBatches(files, 32, async (file, index) => {
-      const bytes = await readFile(join(source, file));
-      const sha256 = hashOf(bytes);
-      entries[index] = { path: file, sha256, bytes: bytes.length };
-      const known = seen.get(sha256);
-      if (known === undefined) {
-        // The store keeps one copy of the bytes: a blob it already holds is never written again.
-        seen.set(sha256, (await storeBlob(cacheRoot, sha256, bytes)) ? "stored" : "reused");
+      const known = precomputed?.get(file);
+      let sha256: string;
+      let bytes: number;
+      let payloadBytes: Uint8Array | undefined;
+      if (known !== undefined) {
+        sha256 = known.sha256;
+        bytes = known.bytes;
+      } else {
+        const bytesRead = await readFile(join(source, file));
+        sha256 = hashOf(bytesRead);
+        bytes = bytesRead.length;
+        payloadBytes = bytesRead;
       }
+      entries[index] = { path: file, sha256, bytes };
+      let state = seen.get(sha256);
+      if (state === undefined) {
+        state = (async (): Promise<"stored" | "reused"> => {
+          const target = join(artifactsDir(cacheRoot), sha256);
+          const info = await stat(target).catch(() => undefined);
+          if (info !== undefined && info.isFile() && info.size === bytes) return "reused";
+          // The store keeps one copy of the bytes: a blob it already holds is never written again, and only a missing
+          // blob reads the staged file when its hash was already computed during staging.
+          const bytesToStore = payloadBytes ?? (await readFile(join(source, file)));
+          return (await storeBlob(cacheRoot, sha256, bytesToStore)) ? "stored" : "reused";
+        })();
+        seen.set(sha256, state);
+      }
+      await state;
     });
     const payload: CachePayload = { version: CACHE_FORMAT, key, engine: version, files: entries, diagnostics };
     const manifest: CacheManifest = { ...payload, checksum: checksumOf(payload) };
@@ -1215,7 +1237,7 @@ async function writeEntry(
 
     let stored = 0;
     let reused = 0;
-    for (const state of seen.values()) {
+    for (const state of await Promise.all(seen.values())) {
       if (state === "stored") stored += 1;
       else reused += 1;
     }
@@ -1223,68 +1245,6 @@ async function writeEntry(
     return { store, contents: [...entries].sort((a, b) => byCodePoint(a.path, b.path)) };
   } finally {
     await rm(temp, { recursive: true, force: true }).catch(() => undefined);
-  }
-}
-
-/**
- * Removes entries beyond the newest {@link CACHE_RETENTION}, keeping the entry just written, and then removes every
- * blob no retained entry names, so the store never keeps bytes a build can no longer restore. The caller holds the
- * cache lock, so every other entry is idle: pruning can remove neither an entry being read nor one being written.
- */
-async function prune(cacheRoot: string, keep: string): Promise<void> {
-  try {
-    const entries: { name: string; path: string; mtime: number }[] = [];
-    for (const entry of await readdir(cacheRoot, { withFileTypes: true })) {
-      if (!entry.isDirectory() || !KEY.test(entry.name)) continue;
-      const path = join(cacheRoot, entry.name);
-      const info = await stat(path).catch(() => undefined);
-      entries.push({ name: entry.name, path, mtime: info?.mtimeMs ?? 0 });
-    }
-    entries.sort((a, b) => b.mtime - a.mtime || byCodePoint(b.name, a.name));
-
-    const newest = entries.slice(0, CACHE_RETENTION);
-    const retained = new Set(newest.map((entry) => entry.name));
-    retained.add(keep);
-    if (retained.size > CACHE_RETENTION) {
-      const oldest = newest.at(-1);
-      if (oldest !== undefined) retained.delete(oldest.name);
-    }
-
-    const live = new Set<string>();
-    for (const entry of entries) {
-      if (retained.has(entry.name)) {
-        for (const blob of await entryBlobs(entry.path)) live.add(blob);
-      } else {
-        await rm(entry.path, { recursive: true, force: true }).catch(() => undefined);
-      }
-    }
-    await pruneBlobs(cacheRoot, live);
-  } catch {
-    // A cache that cannot be pruned is still correct; it costs only disk.
-  }
-}
-
-/** The blobs one entry's manifest names; an unreadable entry names none, so a prune collects its bytes. */
-async function entryBlobs(dir: string): Promise<string[]> {
-  try {
-    const parsed = JSON.parse(await readFile(join(dir, "manifest.json"), "utf8")) as Partial<CacheManifest>;
-    return Array.isArray(parsed.files) ? parsed.files.map((file) => String(file?.sha256)) : [];
-  } catch {
-    return [];
-  }
-}
-
-/** Removes every stored blob no retained entry names, plus any staged blob an interrupted write left behind. */
-async function pruneBlobs(cacheRoot: string, live: ReadonlySet<string>): Promise<void> {
-  let names: string[];
-  try {
-    names = await readdir(artifactsDir(cacheRoot));
-  } catch {
-    return;
-  }
-  for (const name of names) {
-    if (live.has(name)) continue;
-    await rm(join(artifactsDir(cacheRoot), name), { recursive: true, force: true }).catch(() => undefined);
   }
 }
 
@@ -1300,10 +1260,15 @@ export async function writeCache(
   source: string,
   files: readonly string[],
   diagnostics: readonly Diagnostic[],
+  entries?: readonly CacheEntryFile[],
 ): Promise<CacheWrite | undefined> {
   try {
     if (!KEY.test(key)) return undefined;
     const sorted = [...files].filter(isInside).sort(byCodePoint);
+    const precomputed =
+      entries === undefined
+        ? undefined
+        : new Map(entries.filter(isEntryFile).map((entry) => [entry.path, entry]));
     // A list that does not describe the finished output is stale: write nothing, and do not even take the lock.
     await inBatches(sorted, 32, async (file) => {
       await stat(join(source, file));
@@ -1316,8 +1281,8 @@ export async function writeCache(
       await cleanAbandoned(cacheRoot);
       const owns = () => ownsLock(cacheRoot, held.token);
       if (!(await owns())) return undefined;
-      const write = await writeEntry(cacheRoot, key, source, sorted, diagnostics, owns);
-      if (write !== undefined && (await owns())) await prune(cacheRoot, key);
+      const write = await writeEntry(cacheRoot, key, source, sorted, diagnostics, owns, precomputed);
+      if (write !== undefined && (await owns())) await pruneCacheRetention(cacheRoot, key, CACHE_RETENTION);
       return write;
     } finally {
       await unlockCache(cacheRoot, held.token);

@@ -27,6 +27,7 @@ mizzen build <site> --diagnose
 node scripts/bench-incremental.ts --pages 300
 node scripts/bench-diff.ts
 node scripts/profile-corpus.ts --corpus profile/docs-site.json
+node scripts/profile-large-site.ts --corpus profile/large-site.json
 ```
 
 3. Check the footprint and the gates.

@@ -13,10 +13,13 @@ import { BUILD_STAGE_ORDER } from "./stages.ts";
 import type {
   BuildProfileBottleneck,
   BuildProfileOutput,
+  BuildProfileOutputSize,
   BuildProfileParseResult,
   BuildProfileProblem,
   BuildProfileReport,
   BuildProfileStage,
+  BuildProfileSubstage,
+  BuildProfileSubstageId,
   BuildStageId,
   ProfileCorpus,
   ProfileCorpusBudgets,
@@ -30,6 +33,17 @@ import { JsonPositionError, parseJsonWithPositions, type JsonNode } from "../sur
 /** Where `mizzen build --diagnose` writes the profile, relative to the site root. */
 export const BUILD_PROFILE_PATH = ".mizzen/build-profile.json";
 
+/** The model substages in canonical order, so two profiles name the same breakdown. */
+export const BUILD_PROFILE_SUBSTAGE_ORDER: readonly BuildProfileSubstageId[] = [
+  "model-build",
+  "drift",
+  "trust",
+  "tools",
+  "render-settings",
+  "social",
+  "other",
+];
+
 /** The facts one build hands to {@link buildProfileReport}; every value is already measured by the build. */
 export interface BuildProfileFacts {
   readonly cached: boolean;
@@ -37,11 +51,16 @@ export interface BuildProfileFacts {
   readonly writeMs: number;
   /** One measured time per stage, in milliseconds; a stage that did not run is `0`. */
   readonly stageMs: Readonly<Record<BuildStageId, number>>;
+  /** One measured time per model substage; absent from callers that only measure the eight stages. */
+  readonly substageMs?: Readonly<Record<BuildProfileSubstageId, number>>;
   /** Every output that ran, with the wall time it spent, not counting the page renders it asked for. */
-  readonly outputMs: readonly { readonly name: string; readonly ms: number }[];
+  readonly outputMs: readonly { readonly name: string; readonly ms: number; readonly files?: number; readonly bytes?: number }[];
   readonly pages: number;
   readonly renderedPages: number;
   readonly cachedPages: number;
+  /** Total files written by the build, and their total bytes; absent from callers that do not measure sizes. */
+  readonly files?: number;
+  readonly bytes?: number;
 }
 
 /** Whole milliseconds, never negative, so a clock that moved backwards still serializes a readable value. */
@@ -73,18 +92,37 @@ function bottlenecksOf(stageMs: Readonly<Record<BuildStageId, number>>, outputs:
  */
 export function buildProfileReport(facts: BuildProfileFacts): BuildProfileReport {
   const stages: BuildProfileStage[] = BUILD_STAGE_ORDER.map((id) => ({ id, ms: roundMs(facts.stageMs[id]) }));
+  const substages: BuildProfileSubstage[] | undefined =
+    facts.substageMs === undefined
+      ? undefined
+      : BUILD_PROFILE_SUBSTAGE_ORDER.map((id) => ({ id, ms: roundMs(facts.substageMs![id]) }));
   const outputs: BuildProfileOutput[] = [...facts.outputMs]
-    .map((output) => ({ name: output.name, ms: roundMs(output.ms) }))
+    .map((output) => ({
+      name: output.name,
+      ms: roundMs(output.ms),
+      ...(output.files === undefined ? {} : { files: roundMs(output.files) }),
+      ...(output.bytes === undefined ? {} : { bytes: roundMs(output.bytes) }),
+    }))
     .sort((a, b) => byCodePoint(a.name, b.name));
+  const largestOutputs: BuildProfileOutputSize[] = outputs
+    .filter((output): output is typeof output & { readonly files: number; readonly bytes: number } => output.files !== undefined && output.bytes !== undefined)
+    .map((output) => ({ name: output.name, files: output.files, bytes: output.bytes }))
+    .sort((a, b) => b.bytes - a.bytes || b.files - a.files || byCodePoint(a.name, b.name))
+    .slice(0, 3);
   const totalMs = roundMs(facts.totalMs);
+  const sized = facts.files !== undefined || facts.bytes !== undefined || outputs.some((output) => output.files !== undefined || output.bytes !== undefined);
   return {
     version: 1,
     cached: facts.cached,
     totalMs,
     writeMs: roundMs(facts.writeMs),
     stages,
+    ...(substages === undefined ? {} : { substages }),
     outputs,
     bottlenecks: bottlenecksOf(facts.stageMs, outputs, totalMs),
+    ...(facts.files === undefined ? {} : { files: roundMs(facts.files) }),
+    ...(facts.bytes === undefined ? {} : { bytes: roundMs(facts.bytes) }),
+    ...(sized ? { largestOutputs } : {}),
     counts: {
       pages: roundMs(facts.pages),
       renderedPages: roundMs(facts.renderedPages),
@@ -101,6 +139,19 @@ export function buildProfileReport(facts: BuildProfileFacts): BuildProfileReport
 export function serializeBuildProfileReport(report: BuildProfileReport): string {
   const byStage = new Map(report.stages.map((stage) => [stage.id, stage]));
   const stages = BUILD_STAGE_ORDER.map((id) => byStage.get(id)).filter((stage): stage is BuildProfileStage => stage !== undefined);
+  const bySubstage = new Map((report.substages ?? []).map((substage) => [substage.id, substage]));
+  const substages = BUILD_PROFILE_SUBSTAGE_ORDER.map((id) => bySubstage.get(id)).filter(
+    (substage): substage is BuildProfileSubstage => substage !== undefined,
+  );
+  const outputs = [...report.outputs]
+    .sort((a, b) => byCodePoint(a.name, b.name))
+    .map((output) => ({
+      name: output.name,
+      ms: output.ms,
+      ...(output.files === undefined ? {} : { files: output.files }),
+      ...(output.bytes === undefined ? {} : { bytes: output.bytes }),
+    }));
+  const largestOutputs = report.largestOutputs?.map((output) => ({ name: output.name, files: output.files, bytes: output.bytes }));
   return `${JSON.stringify(
     {
       version: report.version,
@@ -108,8 +159,12 @@ export function serializeBuildProfileReport(report: BuildProfileReport): string 
       totalMs: report.totalMs,
       writeMs: report.writeMs,
       stages: stages.map((stage) => ({ id: stage.id, ms: stage.ms })),
-      outputs: [...report.outputs].sort((a, b) => byCodePoint(a.name, b.name)).map((output) => ({ name: output.name, ms: output.ms })),
+      ...(report.substages === undefined ? {} : { substages: substages.map((substage) => ({ id: substage.id, ms: substage.ms })) }),
+      outputs,
       bottlenecks: report.bottlenecks.map((entry) => ({ kind: entry.kind, id: entry.id, ms: entry.ms, share: entry.share })),
+      ...(report.files === undefined ? {} : { files: report.files }),
+      ...(report.bytes === undefined ? {} : { bytes: report.bytes }),
+      ...(largestOutputs === undefined ? {} : { largestOutputs }),
       counts: { pages: report.counts.pages, renderedPages: report.counts.renderedPages, cachedPages: report.counts.cachedPages },
     },
     null,
@@ -117,13 +172,16 @@ export function serializeBuildProfileReport(report: BuildProfileReport): string 
   )}\n`;
 }
 
-const REPORT_KEYS = ["version", "cached", "totalMs", "writeMs", "stages", "outputs", "bottlenecks", "counts"] as const;
+const REPORT_KEYS = ["version", "cached", "totalMs", "writeMs", "stages", "substages", "outputs", "bottlenecks", "files", "bytes", "largestOutputs", "counts"] as const;
 const STAGE_KEYS = ["id", "ms"] as const;
-const OUTPUT_KEYS = ["name", "ms"] as const;
+const SUBSTAGE_KEYS = ["id", "ms"] as const;
+const OUTPUT_KEYS = ["name", "ms", "files", "bytes"] as const;
+const LARGEST_OUTPUT_KEYS = ["name", "files", "bytes"] as const;
 const BOTTLENECK_KEYS = ["kind", "id", "ms", "share"] as const;
 const COUNT_KEYS = ["pages", "renderedPages", "cachedPages"] as const;
 const BOTTLENECK_KINDS: ReadonlySet<string> = new Set(["stage", "output"]);
 const STAGE_IDS: ReadonlySet<string> = new Set(BUILD_STAGE_ORDER);
+const SUBSTAGE_IDS: ReadonlySet<string> = new Set(BUILD_PROFILE_SUBSTAGE_ORDER);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -156,7 +214,18 @@ function stageProblems(value: unknown, path: string): BuildProfileProblem[] {
   return problems;
 }
 
-/** Validates one `{ name, ms }` output at `/outputs/<i>`. */
+/** Validates one `{ id, ms }` model substage at `/substages/<i>`. */
+function substageProblems(value: unknown, path: string): BuildProfileProblem[] {
+  if (!isRecord(value)) return [problem(path, "build-profile.substage", "Write every substage as { id, ms }.")];
+  const problems = unknownKeys(value, SUBSTAGE_KEYS, path, "A substage");
+  if (typeof value["id"] !== "string" || !SUBSTAGE_IDS.has(value["id"])) {
+    problems.push(problem(`${path}/id`, "build-profile.substage", `Write id as one of ${BUILD_PROFILE_SUBSTAGE_ORDER.join(", ")}.`));
+  }
+  if (!isWhole(value["ms"])) problems.push(problem(`${path}/ms`, "build-profile.substage", "Write ms as a whole number of at least 0."));
+  return problems;
+}
+
+/** Validates one `{ name, ms, files?, bytes? }` output at `/outputs/<i>`. */
 function outputProblems(value: unknown, path: string): BuildProfileProblem[] {
   if (!isRecord(value)) return [problem(path, "build-profile.output", "Write every output as { name, ms }.")];
   const problems = unknownKeys(value, OUTPUT_KEYS, path, "An output");
@@ -164,6 +233,24 @@ function outputProblems(value: unknown, path: string): BuildProfileProblem[] {
     problems.push(problem(`${path}/name`, "build-profile.output", "Give every output a non-empty name."));
   }
   if (!isWhole(value["ms"])) problems.push(problem(`${path}/ms`, "build-profile.output", "Write ms as a whole number of at least 0."));
+  if (value["files"] !== undefined && !isWhole(value["files"])) {
+    problems.push(problem(`${path}/files`, "build-profile.output", "Write files as a whole number of at least 0."));
+  }
+  if (value["bytes"] !== undefined && !isWhole(value["bytes"])) {
+    problems.push(problem(`${path}/bytes`, "build-profile.output", "Write bytes as a whole number of at least 0."));
+  }
+  return problems;
+}
+
+/** Validates one `{ name, files, bytes }` entry of `/largestOutputs/<i>`. */
+function largestOutputProblems(value: unknown, path: string): BuildProfileProblem[] {
+  if (!isRecord(value)) return [problem(path, "build-profile.output", "Write every largest output as { name, files, bytes }.")];
+  const problems = unknownKeys(value, LARGEST_OUTPUT_KEYS, path, "A largest output");
+  if (typeof value["name"] !== "string" || value["name"] === "") {
+    problems.push(problem(`${path}/name`, "build-profile.output", "Give every largest output a non-empty name."));
+  }
+  if (!isWhole(value["files"])) problems.push(problem(`${path}/files`, "build-profile.output", "Write files as a whole number of at least 0."));
+  if (!isWhole(value["bytes"])) problems.push(problem(`${path}/bytes`, "build-profile.output", "Write bytes as a whole number of at least 0."));
   return problems;
 }
 
@@ -241,6 +328,23 @@ export function parseBuildProfileReport(value: unknown): BuildProfileParseResult
     }
   }
 
+  const substages = value["substages"];
+  if (substages !== undefined) {
+    if (!Array.isArray(substages)) {
+      problems.push(problem("/substages", "build-profile.type", "Write substages as a list."));
+    } else {
+      substages.forEach((substage, index) => problems.push(...substageProblems(substage, `/substages/${index}`)));
+      if (substages.length === BUILD_PROFILE_SUBSTAGE_ORDER.length) {
+        const ids = substages.map((substage) => (isRecord(substage) ? substage["id"] : undefined));
+        if (ids.some((id, index) => id !== BUILD_PROFILE_SUBSTAGE_ORDER[index])) {
+          problems.push(problem("/substages", "build-profile.substage", `List the model substages in this order: ${BUILD_PROFILE_SUBSTAGE_ORDER.join(", ")}.`));
+        }
+      } else {
+        problems.push(problem("/substages", "build-profile.substage", `List exactly ${BUILD_PROFILE_SUBSTAGE_ORDER.length} model substages, one per id.`));
+      }
+    }
+  }
+
   const bottlenecks = value["bottlenecks"];
   if (!Array.isArray(bottlenecks)) {
     problems.push(problem("/bottlenecks", "build-profile.type", "Write bottlenecks as a list."));
@@ -254,6 +358,22 @@ export function parseBuildProfileReport(value: unknown): BuildProfileParseResult
     }
   }
 
+  if (value["files"] !== undefined && !isWhole(value["files"])) {
+    problems.push(problem("/files", "build-profile.type", "Write files as a whole number of at least 0."));
+  }
+  if (value["bytes"] !== undefined && !isWhole(value["bytes"])) {
+    problems.push(problem("/bytes", "build-profile.type", "Write bytes as a whole number of at least 0."));
+  }
+  const largestOutputs = value["largestOutputs"];
+  if (largestOutputs !== undefined) {
+    if (!Array.isArray(largestOutputs)) {
+      problems.push(problem("/largestOutputs", "build-profile.type", "Write largestOutputs as a list."));
+    } else {
+      if (largestOutputs.length > 3) problems.push(problem("/largestOutputs", "build-profile.output", "Name at most three largest outputs."));
+      largestOutputs.forEach((output, index) => problems.push(...largestOutputProblems(output, `/largestOutputs/${index}`)));
+    }
+  }
+
   problems.push(...countsProblems(value["counts"], "/counts"));
 
   if (problems.length > 0) return { problems: ordered(problems) };
@@ -261,7 +381,7 @@ export function parseBuildProfileReport(value: unknown): BuildProfileParseResult
 }
 
 const CORPUS_KEYS = ["version", "format", "site", "pages", "budgets"] as const;
-const BUDGET_KEYS = ["totalMs", "stages", "outputs"] as const;
+const BUDGET_KEYS = ["totalMs", "stages", "outputs", "writeMs", "files", "bytes", "outputFiles", "outputBytes"] as const;
 
 /** The node a JSON Pointer names, or undefined when the pointer does not resolve. */
 function nodeAt(root: JsonNode, pointer: string): JsonNode | undefined {
@@ -286,8 +406,42 @@ function corpusProblem(root: JsonNode | undefined, path: string, code: string, m
 function budgetValue(root: JsonNode | undefined, path: string, label: string, problems: ProfileCorpusProblem[]): number | undefined {
   const node = root === undefined ? undefined : nodeAt(root, path);
   if (node !== undefined && isWhole(node.value)) return node.value;
-  problems.push(corpusProblem(root, path, "profile-corpus.budget", `Write ${label} as a whole number of milliseconds, at least 0.`));
+  problems.push(corpusProblem(root, path, "profile-corpus.budget", `Write ${label} as a whole number of at least 0.`));
   return undefined;
+}
+
+/** Reads an optional budget value at `path`; an absent path contributes nothing. */
+function optionalBudgetValue(root: JsonNode | undefined, path: string, label: string, problems: ProfileCorpusProblem[]): number | undefined {
+  const node = root === undefined ? undefined : nodeAt(root, path);
+  if (node === undefined) return undefined;
+  if (isWhole(node.value)) return node.value;
+  problems.push(corpusProblem(root, path, "profile-corpus.budget", `Write ${label} as a whole number of at least 0.`));
+  return undefined;
+}
+
+/** Reads an optional map of per-output ceilings at `path`, refusing malformed or empty names. */
+function optionalOutputBudgets(
+  root: JsonNode,
+  path: string,
+  label: string,
+  problems: ProfileCorpusProblem[],
+): Readonly<Record<string, number>> | undefined {
+  const node = nodeAt(root, path);
+  if (node === undefined) return undefined;
+  if (!isRecord(node.value)) {
+    problems.push(corpusProblem(root, path, "profile-corpus.budget", `Write ${label} as an object from output name to ceiling.`));
+    return undefined;
+  }
+  const found: Record<string, number> = {};
+  for (const name of Object.keys(node.value)) {
+    if (name === "") {
+      problems.push(corpusProblem(root, path, "profile-corpus.budget", `${label} needs a non-empty output name.`));
+      continue;
+    }
+    const value = budgetValue(root, `${path}/${name}`, `the ${name} output's ceiling`, problems);
+    if (value !== undefined) found[name] = value;
+  }
+  return Object.keys(found).length === Object.keys(node.value).length ? found : undefined;
 }
 
 /** Reads the eight stage budgets, refusing an unknown or missing stage id. */
@@ -372,13 +526,29 @@ export function readProfileCorpus(text: string, file: string): ProfileCorpusPars
   } else {
     for (const key of Object.keys(budgetsNode.value)) {
       if (!(BUDGET_KEYS as readonly string[]).includes(key)) {
-        problems.push(corpusProblem(root, `/budgets/${key}`, "profile-corpus.unknown-key", `Remove \`${key}\`; a budget names only totalMs, stages, and outputs.`));
+        problems.push(corpusProblem(root, `/budgets/${key}`, "profile-corpus.unknown-key", `Remove \`${key}\`; a budget names only ${BUDGET_KEYS.join(", ")}.`));
       }
     }
     const totalMs = budgetValue(root, "/budgets/totalMs", "the whole build's ceiling", problems);
     const stages = stageBudgets(root, problems);
     const outputs = outputBudgets(root, problems);
-    if (totalMs !== undefined && stages !== undefined && outputs !== undefined) budgets = { totalMs, stages, outputs };
+    const writeMs = optionalBudgetValue(root, "/budgets/writeMs", "the write ceiling", problems);
+    const files = optionalBudgetValue(root, "/budgets/files", "the total file-count ceiling", problems);
+    const bytes = optionalBudgetValue(root, "/budgets/bytes", "the total byte ceiling", problems);
+    const outputFiles = optionalOutputBudgets(root, "/budgets/outputFiles", "the per-output file-count ceilings", problems);
+    const outputBytes = optionalOutputBudgets(root, "/budgets/outputBytes", "the per-output byte ceilings", problems);
+    if (totalMs !== undefined && stages !== undefined && outputs !== undefined) {
+      budgets = {
+        totalMs,
+        stages,
+        outputs,
+        ...(writeMs === undefined ? {} : { writeMs }),
+        ...(files === undefined ? {} : { files }),
+        ...(bytes === undefined ? {} : { bytes }),
+        ...(outputFiles === undefined ? {} : { outputFiles }),
+        ...(outputBytes === undefined ? {} : { outputBytes }),
+      };
+    }
   }
 
   if (problems.length > 0 || budgets === undefined) return { problems: ordered(problems), posOf };
@@ -427,15 +597,38 @@ export function compareProfileReport(
     if (budget !== undefined && output.ms > budget) {
       problems.push(find(`/budgets/outputs/${output.name}`, "profile.regressed", `The ${output.name} output took ${output.ms} ms; the corpus allows ${budget} ms.`));
     }
+    const filesBudget = corpus.budgets.outputFiles?.[output.name];
+    if (filesBudget !== undefined && output.files !== undefined && output.files > filesBudget) {
+      problems.push(find(`/budgets/outputFiles/${output.name}`, "profile.regressed", `The ${output.name} output wrote ${output.files} files; the corpus allows ${filesBudget}.`));
+    }
+    const bytesBudget = corpus.budgets.outputBytes?.[output.name];
+    if (bytesBudget !== undefined && output.bytes !== undefined && output.bytes > bytesBudget) {
+      problems.push(find(`/budgets/outputBytes/${output.name}`, "profile.regressed", `The ${output.name} output wrote ${output.bytes} bytes; the corpus allows ${bytesBudget}.`));
+    }
   }
   const measured = new Set(report.outputs.map((output) => output.name));
-  for (const name of Object.keys(corpus.budgets.outputs)) {
-    if (!measured.has(name)) {
-      problems.push(find(`/budgets/outputs/${name}`, "profile-corpus.missing-output", `The corpus names the ${name} output, which this build did not run.`));
+  for (const [path, budgets] of [
+    ["/budgets/outputs", corpus.budgets.outputs],
+    ["/budgets/outputFiles", corpus.budgets.outputFiles ?? {}],
+    ["/budgets/outputBytes", corpus.budgets.outputBytes ?? {}],
+  ] as const) {
+    for (const name of Object.keys(budgets)) {
+      if (!measured.has(name)) {
+        problems.push(find(`${path}/${name}`, "profile-corpus.missing-output", `The corpus names the ${name} output, which this build did not run.`));
+      }
     }
   }
   if (report.totalMs > corpus.budgets.totalMs) {
     problems.push(find("/budgets/totalMs", "profile.regressed", `The build took ${report.totalMs} ms; the corpus allows ${corpus.budgets.totalMs} ms.`));
+  }
+  if (corpus.budgets.writeMs !== undefined && report.writeMs > corpus.budgets.writeMs) {
+    problems.push(find("/budgets/writeMs", "profile.regressed", `Writing the output took ${report.writeMs} ms; the corpus allows ${corpus.budgets.writeMs} ms.`));
+  }
+  if (corpus.budgets.files !== undefined && report.files !== undefined && report.files > corpus.budgets.files) {
+    problems.push(find("/budgets/files", "profile.regressed", `The build wrote ${report.files} files; the corpus allows ${corpus.budgets.files}.`));
+  }
+  if (corpus.budgets.bytes !== undefined && report.bytes !== undefined && report.bytes > corpus.budgets.bytes) {
+    problems.push(find("/budgets/bytes", "profile.regressed", `The build wrote ${report.bytes} bytes; the corpus allows ${corpus.budgets.bytes}.`));
   }
   if (report.counts.pages !== corpus.pages) {
     problems.push(find("/pages", "profile.pages", `The build assembled ${report.counts.pages} pages; the corpus recorded ${corpus.pages}.`));

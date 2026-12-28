@@ -44,6 +44,22 @@ export function sha256Of(bytes: string | Uint8Array): string {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
+/** How many files {@link contentManifestOf} reads and hashes at once. */
+const HASH_CONCURRENCY = 16;
+
+/** Runs `run` over `items`, at most `limit` at a time, so hashing many files stays inside the file-descriptor limit. */
+async function inBatches<T>(items: readonly T[], limit: number, run: (item: T, index: number) => Promise<void>): Promise<void> {
+  let next = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    for (;;) {
+      const index = next++;
+      if (index >= items.length) return;
+      await run(items[index]!, index);
+    }
+  });
+  await Promise.all(workers);
+}
+
 /** What {@link contentManifestOf} needs: the files a build wrote, where they are, and what the store did. */
 export interface ContentManifestInput {
   /** Absolute folder the paths are relative to: the finished build's staging folder. */
@@ -62,16 +78,17 @@ export interface ContentManifestInput {
  */
 export async function contentManifestOf(input: ContentManifestInput): Promise<ContentManifest> {
   const paths = [...new Set(input.files)].filter(isContentPath).sort(byCodePoint);
-  const files: ContentManifestFile[] = [];
-  for (const path of paths) {
+  const found: (ContentManifestFile | undefined)[] = new Array(paths.length);
+  await inBatches(paths, HASH_CONCURRENCY, async (path, index) => {
     let bytes: Uint8Array;
     try {
       bytes = await readFile(join(input.root, path));
     } catch {
-      continue;
+      return;
     }
-    files.push({ path, sha256: sha256Of(bytes), bytes: bytes.length });
-  }
+    found[index] = { path, sha256: sha256Of(bytes), bytes: bytes.length };
+  });
+  const files = found.filter((file): file is ContentManifestFile => file !== undefined);
   const blobs = new Set(files.map((file) => file.sha256)).size;
   const store = input.store ?? { blobs, stored: 0, reused: 0, linked: 0, copied: 0 };
   return { version: CONTENT_MANIFEST_VERSION, files, store: { ...store, blobs } };

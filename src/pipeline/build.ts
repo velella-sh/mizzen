@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { access, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { access, mkdir, mkdtemp, readFile, readdir, rename, rm } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, posix, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadConfig, CONFIG_FILE } from "../config/load.ts";
@@ -15,7 +15,7 @@ import { writeUrlsLock } from "../data/urls-lock.ts";
 import { writeBlocksLock } from "../blocks/lock.ts";
 import { diffReadBuilds } from "../diff/index.ts";
 import { readBuild, type Build } from "../diff/builds.ts";
-import { MANIFEST_PATH, PREVIEW_DIFF_PATH, recordBuildHash } from "../outputs/build-hash.ts";
+import { MANIFEST_PATH, PREVIEW_DIFF_PATH } from "../outputs/build-hash.ts";
 import { atPublicBase, PREVIEW_REPORT_PATH, previewDiffReport, previewReport } from "./preview.ts";
 import { driftPagesOf, driftRoot } from "../outputs/drift-report.ts";
 import { trustAsOf, trustPagesOf, trustRoot } from "../outputs/trust.ts";
@@ -27,7 +27,9 @@ import { resolveThemeSocial } from "../render/theme-social.ts";
 import { copyAssets } from "./assets.ts";
 import { loadOutputs } from "./outputs-load.ts";
 import { buildIslandModules, islandUrl } from "../render/islands.ts";
-import { cacheKey, cacheRootOf, includedSnippets, renderSettingsKey, restoreCache, writeCache, type CacheEntryFile } from "./cache.ts";
+import { cacheKey, cacheRootOf, includedSnippets, renderSettingsKey, restoreCache, writeCache } from "./cache.ts";
+import { CACHE_KINDS, type CacheKind } from "./cache-controls.ts";
+import { pruneCacheToBytes } from "./cache-size.ts";
 import { createDiagnostics, sortDiagnostics, type Diagnostics } from "./diagnostics.ts";
 import { stalePageStates } from "../stale/diagnostics.ts";
 import { applyVersionRouting } from "../versions/apply.ts";
@@ -41,10 +43,11 @@ import { createRenderPool, renderOnePage, type RenderPool } from "./parallel.ts"
 import { buildPageTools, TOOL_ISLANDS_KEY } from "../tools/props.ts";
 import { placeholderDiagnostics } from "./placeholder-diagnostic.ts";
 import { buildStageReport, themeDigest, type BuildStageFacts } from "./stages.ts";
-import { buildProfileReport } from "./profile.ts";
+import { profileOfBuild, profileOfCacheHit } from "./build-metrics.ts";
 import type { BuildProfileReport } from "../contracts/build-profile.ts";
-import { contentManifestOf } from "./contents.ts";
-import { previousOutput, selectiveWriter, withDependencyCounts, withWriteCounts, type PreviousOutput, type WriteCounts } from "./writes.ts";
+import { isContentPath } from "./contents.ts";
+import { recordStagedBuildHash } from "./staging.ts";
+import { placeFiles, previousOutput, selectiveWriter, withDependencyCounts, withWriteCounts, type PreviousOutput } from "./writes.ts";
 import type { BuildTimings } from "./timings.ts";
 
 export type { BuildTimings } from "./timings.ts";
@@ -71,6 +74,12 @@ export interface BuildOptions {
   readonly cache?: boolean;
   /** Folder the cache lives in. Default: `<root>/.mizzen/cache`. Only used when `cache` is true. */
   readonly cacheDir?: string;
+  /** Which cache kinds to keep when cache is true; default every kind. */
+  readonly cacheKinds?: readonly CacheKind[];
+  /** Prune the cache folder to at most this many bytes after the build; omitted means no extra cap. */
+  readonly cacheMaxBytes?: number;
+  /** Whether to compute and return {@link BuildResult.contents}; default true, and false skips it for CLI builds without `--diagnose`. */
+  readonly contents?: boolean;
   /**
    * Pages to render at once in worker threads. `1`, the default, renders in this process, byte for byte as before;
    * `2` or more starts that many workers, each loading the theme, and pages are rendered in batches. A worker that
@@ -130,17 +139,11 @@ export interface BuildOptions {
 }
 
 /** What {@link build} wrote and found. */
-export interface BuildResult {
+interface BuildResultBase {
   /** Absolute path of the output folder. */
   readonly out: string;
   /** Every file written, relative to `out`, sorted by path. */
   readonly files: readonly string[];
-  /**
-   * The content manifest of the files this build wrote: each file's path, the SHA-256 of its bytes, and its size, plus
-   * what the run did with the content-addressed store. `files` is content only, so two builds of the same input agree on
-   * `contents.files`; `contents.store` counts what one run wrote, reused, linked, and copied.
-   */
-  readonly contents: ContentManifest;
   /** Every finding of the build, sorted. The site is written even when there are errors; the caller decides whether to fail. */
   readonly diagnostics: readonly Diagnostic[];
   /** Doc pages the build rendered, rather than read from the per-page render cache. */
@@ -170,7 +173,23 @@ export interface BuildResult {
    */
   readonly profile?: BuildProfileReport | undefined;
   /** The efficiency report, only with `--diagnose`; `mizzen build --diagnose` writes `.mizzen/search-efficiency.json`. */
-  readonly search?: SearchEfficiencyReport | undefined;}
+  readonly search?: SearchEfficiencyReport | undefined;
+}
+
+/** What {@link build} wrote and found, with the content manifest. */
+export interface BuildResult extends BuildResultBase {
+  /**
+   * The content manifest of the files this build wrote: each file's path, the SHA-256 of its bytes, and its size, plus
+   * what the run did with the content-addressed store. `files` is content only, so two builds of the same input agree on
+   * `contents.files`; `contents.store` counts what one run wrote, reused, linked, and copied.
+   */
+  readonly contents: ContentManifest;
+}
+
+/** What {@link build} returns when `contents: false` was requested. */
+export interface BuildResultWithoutContents extends BuildResultBase {
+  readonly contents?: ContentManifest | undefined;
+}
 
 /** The default folder of outputs: `src/outputs/` beside this file's folder. */
 const OUTPUTS_DIR = fileURLToPath(new URL("../outputs/", import.meta.url));
@@ -256,7 +275,9 @@ function assertOutOutsideSource(sourceDir: string, out: string): void {
  * that threw, and leaves `out` as it was. `out` must not be the source folder nor sit inside it, unless its name
  * starts with `_` or `.`, which discovery skips.
  */
-export async function build(options: BuildOptions): Promise<BuildResult> {
+export function build(options: BuildOptions & { readonly contents: false }): Promise<BuildResultWithoutContents>;
+export function build(options: BuildOptions): Promise<BuildResult>;
+export async function build(options: BuildOptions): Promise<BuildResultWithoutContents> {
   const startedAt = performance.now();
   const diagnostics = createDiagnostics();
   const root = resolve(options.root);
@@ -267,6 +288,25 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
   if (!Number.isInteger(workers) || workers < 1) {
     throw new TypeError(`build: workers must be a whole number of at least 1, not ${String(options.workers)}.`);
   }
+  const profiles = options.diagnose === true;
+  const wantContents = options.contents !== false;
+  const requestedKinds: ReadonlySet<CacheKind> = new Set(options.cacheKinds ?? CACHE_KINDS);
+  if (options.cacheKinds !== undefined) {
+    for (const kind of options.cacheKinds) {
+      if (!(CACHE_KINDS as readonly string[]).includes(kind)) {
+        throw new TypeError(`build: unknown cache kind "${String(kind)}"; use one of ${CACHE_KINDS.join(", ")}.`);
+      }
+    }
+  }
+  if (options.cacheMaxBytes !== undefined && (!Number.isSafeInteger(options.cacheMaxBytes) || options.cacheMaxBytes < 0)) {
+    throw new TypeError(`build: cacheMaxBytes must be a whole number of at least 0, not ${String(options.cacheMaxBytes)}.`);
+  }
+  let modelWallMs = 0;
+  let driftMs = 0;
+  let trustMs = 0;
+  let toolsMs = 0;
+  let renderSettingsMs = 0;
+  let socialMs = 0;
 
   // The config is read before the cache so the source folder is known without building the model.
   const basePath = options.basePath === undefined ? undefined : normalizeBase(options.basePath);
@@ -321,11 +361,13 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
   const pluginKey = codeFailed ? undefined : await pluginInputs(code.plugins, root).catch(() => undefined);
 
   const cacheRoot =
-    options.cache === true && options.updateUrls !== true && options.updateBlocks !== true && pluginKey !== undefined && !diagnostics.hasErrors
+    options.cache === true && requestedKinds.size > 0 && options.updateUrls !== true && options.updateBlocks !== true && pluginKey !== undefined && !diagnostics.hasErrors
       ? resolve(options.cacheDir ?? cacheRootOf(root))
       : undefined;
+  const activeKinds = cacheRoot === undefined ? [] : CACHE_KINDS.filter((kind) => requestedKinds.has(kind));
+  const hasKind = (kind: CacheKind): boolean => activeKinds.includes(kind);
   let key: string | undefined;
-  if (cacheRoot !== undefined) {
+  if (cacheRoot !== undefined && hasKind("build")) {
     key = await cacheKey({
       root,
       sourceDir,
@@ -352,18 +394,10 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
           // Nothing had to rebuild: the cache entry was the whole output. `--diagnose` records that as an empty plan
           // and a stage record in which only the config stage ran.
           const elapsedMs = performance.now() - startedAt;
+          const hitBytes = hit.contents.reduce((sum, file) => sum + file.bytes, 0);
           const empty = options.diagnose === true
             ? {
-                profile: buildProfileReport({
-                  cached: true,
-                  totalMs: elapsedMs,
-                  writeMs: 0,
-                  stageMs: { config: elapsedMs, discover: 0, "front-matter": 0, markdown: 0, html: 0, model: 0, render: 0, outputs: 0 },
-                  outputMs: [],
-                  pages: 0,
-                  renderedPages: 0,
-                  cachedPages: 0,
-                }),
+                profile: profileOfCacheHit({ diagnose: true, totalMs: elapsedMs, files: hit.contents.length, bytes: hitBytes }),
                 invalidation: { complete: false, reasons: [], changes: [], outputs: [], collections: [] } as InvalidationPlan,
                 stages: buildStageReport({
                   configPath: CONFIG_FILE,
@@ -395,7 +429,10 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
             files: hit.contents.map((file) => ({ path: file.path, sha256: file.sha256, bytes: file.bytes })).sort((a, b) => byCodePoint(a.path, b.path)),
             store: hit.store,
           };
-          return { out, files: hit.files, contents, diagnostics: [...hit.diagnostics], renderedPages: 0, cachedPages: 0, ...empty };
+          if (options.cacheMaxBytes !== undefined) {
+            await pruneCacheToBytes(cacheRoot, options.cacheMaxBytes, { keepKey: key }).catch(() => undefined);
+          }
+          return { out, files: hit.files, ...(wantContents ? { contents } : {}), diagnostics: [...hit.diagnostics], renderedPages: 0, cachedPages: 0, ...empty };
         } catch {
           // A cache entry that cannot be put in place is no better than no entry: build cold below.
         } finally {
@@ -408,15 +445,16 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
   // The per-page render cache answers a narrower question than the whole-build cache: with the settings unchanged,
   // which pages still render to the bytes they had? Its key covers the config, navigation, data, theme, outputs, and
   // every page's front matter but not a page's body, so a body-only edit retires that one page and nothing else.
-  const renderRoot = cacheRoot === undefined ? undefined : join(cacheRoot, "render");
+  const renderRoot = cacheRoot === undefined || !hasKind("render") ? undefined : join(cacheRoot, "render");
   for (const d of code.diagnostics) diagnostics.report(d);
 
   // The config stage is everything from the start until the model is asked to build: reading the config, the overrides,
   // the evidence and federation locks, and the cache key and restore decision. The model's own timers split the rest.
   const configMs = performance.now() - startedAt;
+  const modelStartedAt = profiles ? performance.now() : 0;
   const model = await buildModel(root, {
     loaded: loadedConfig.config,
-    ...(cacheRoot === undefined ? {} : { pageCacheDir: join(cacheRoot, "pages") }),
+    ...(cacheRoot === undefined || !hasKind("pages") ? {} : { pageCacheDir: join(cacheRoot, "pages") }),
     plugins: code.plugins,
     ...(options.updateUrls === true ? { updateUrls: true } : {}),
     ...(options.updateBlocks === true ? { updateBlocks: true } : {}),
@@ -425,6 +463,7 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
     ...(preview === undefined ? {} : { preview }),
     ...(options.audience === undefined ? {} : { audience: options.audience }),
   });
+  if (profiles) modelWallMs = performance.now() - modelStartedAt;
   for (const d of model.diagnostics) diagnostics.report(d);
 
   // The model hooks run once, on the assembled site and before anything is rendered from it.
@@ -447,7 +486,7 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
   // run with one error and attaches nothing. A pinned build never executes, so this runs only when asked.
   if (hookedSite.config.examples?.execute === true) {
     const { runSiteExamples } = await import("../examples/site.ts");
-    const cacheDir = options.cache === true ? join(options.cacheDir ?? cacheRootOf(root), "examples") : undefined;
+    const cacheDir = cacheRoot === undefined || !hasKind("examples") ? undefined : join(cacheRoot, "examples");
     const { exampleCache } = await import("../pipeline/examples/cache.ts");
     const ran = await runSiteExamples(hookedSite, {
       root,
@@ -490,14 +529,20 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
   if (site.pages.some((page) => page.kind === "doc")) {
     try {
       const evidence: Record<string, unknown> = {};
-      if (!Object.hasOwn(site.data, "drift")) evidence.drift = await driftPagesOf(site, { root: driftRoot() });
+      if (!Object.hasOwn(site.data, "drift")) {
+        const started = profiles ? performance.now() : 0;
+        evidence.drift = await driftPagesOf(site, { root: driftRoot() });
+        if (profiles) driftMs = performance.now() - started;
+      }
       if (!Object.hasOwn(site.data, "trust")) {
+        const started = profiles ? performance.now() : 0;
         const asOf = trustAsOf();
         const trust = await trustPagesOf(site, {
           root: trustRoot(),
           ...(asOf === undefined ? {} : { asOf }),
           ...(evidence.drift === undefined ? {} : { drift: evidence.drift }),
         });
+        if (profiles) trustMs = performance.now() - started;
         evidence.trust = trust.pages;
       }
       if (Object.keys(evidence).length > 0) {
@@ -517,7 +562,9 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
 
   // A page's tool module is compiled and checked before any page renders: the layout gets its URL as `props.tool`, handed
   // through `site.data` so the render workers see it too. A page's tool hash is part of its render key.
+  const toolsStartedAt = profiles ? performance.now() : 0;
   const toolBuild = await buildPageTools(site, root);
+  if (profiles) toolsMs = performance.now() - toolsStartedAt;
   for (const d of toolBuild.diagnostics) diagnostics.report(d);
   if (toolBuild.islands.size > 0 && !Object.hasOwn(site.data, TOOL_ISLANDS_KEY)) {
     renderSite = { ...renderSite, data: { ...renderSite.data, [TOOL_ISLANDS_KEY]: Object.fromEntries(toolBuild.islands) } };
@@ -525,27 +572,32 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
 
   // Its key stands in for the collection sources with the site's shape (see `recordShapeOf`), so it is computed once the
   // model exists: a record's fields are keyed by the page that shows them, not by the settings every page shares.
-  const settingsKey =
-    renderRoot === undefined
-      ? undefined
-      : await renderSettingsKey({
-          root,
-          sourceDir,
-          config: loaded.config,
-          examplesKey: recordedExamples?.digest,
-          themeRoot,
-          outputsDir,
-          ...(options.defaultLayout === undefined ? {} : { defaultLayout: options.defaultLayout }),
-          ...(options.themeFiles === undefined ? {} : { themeFiles: options.themeFiles }),
-          ...(pluginKey === undefined ? {} : { pluginKey }),
-          ...(preview === undefined ? {} : { preview }),
-          ...(options.audience === undefined ? {} : { audience: options.audience }),
-          ...(Object.keys(site.collections).length === 0 ? {} : { recordShape: recordShapeOf(site) }),
-        }).catch(() => undefined);
+  let settingsKey: string | undefined;
+  if (renderRoot !== undefined) {
+    const started = profiles ? performance.now() : 0;
+    settingsKey = await renderSettingsKey({
+      root,
+      sourceDir,
+      config: loaded.config,
+      examplesKey: recordedExamples?.digest,
+      themeRoot,
+      outputsDir,
+      ...(options.defaultLayout === undefined ? {} : { defaultLayout: options.defaultLayout }),
+      ...(options.themeFiles === undefined ? {} : { themeFiles: options.themeFiles }),
+      ...(pluginKey === undefined ? {} : { pluginKey }),
+      ...(preview === undefined ? {} : { preview }),
+      ...(options.audience === undefined ? {} : { audience: options.audience }),
+      ...(Object.keys(site.collections).length === 0 ? {} : { recordShape: recordShapeOf(site) }),
+    }).catch(() => undefined);
+    if (profiles) renderSettingsMs += performance.now() - started;
+  }
   /** The pages whose social image this build writes: their heads name it, so it is part of their render key. */
+  const registryStartedAt = profiles ? performance.now() : 0;
   const registry = await loadRegistry(themeRoot, { siteRoot: root, overrides: loaded.config.theme.overrides });
+  if (profiles) renderSettingsMs += performance.now() - registryStartedAt;
   for (const d of registry.diagnostics) diagnostics.report(d);
   // The theme's social hook runs once here, in the main thread, so the social output and every page's head read one answer.
+  const socialStartedAt = profiles ? performance.now() : 0;
   let themeSocial: OutputThemeSocial | undefined;
   if (registry.social !== undefined && loaded.config.social !== undefined) {
     const problems: Diagnostic[] = [];
@@ -553,6 +605,8 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
     for (const d of problems) diagnostics.report(d);
   }
   const socialPages = await plannedSocialImages(site, root, { themeRoot, ...(themeSocial === undefined ? {} : { themeSocial }) });
+  if (profiles) socialMs = performance.now() - socialStartedAt;
+  const keysStartedAt = profiles ? performance.now() : 0;
   const recordKey = recordKeyOf(site);
   /** Every page's render key, computed once: the lookup, the write, and the prune of unused entries all read it. */
   const pageKeys = new Map<string, string>();
@@ -580,6 +634,7 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
     renderRoot === undefined || settingsKey === undefined
       ? []
       : (await readdir(renderRoot).catch((): string[] => [])).filter((name) => name !== settingsKey);
+  if (profiles) renderSettingsMs += performance.now() - keysStartedAt;
 
 
   // Shared CSS, in cascade order: the theme's `styles/`, then every chrome part's `style.css`. A page adds its layout's
@@ -631,6 +686,7 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
     (file) => file.path !== CODE_CONFIG_FILE,
   );
 
+  const renderCacheStartedAt = profiles ? performance.now() : 0;
   // Read every reusable render once, before the pool starts: a page served from the cache must not be prefetched.
   const cachedRenders = new Map<string, RenderCacheEntry>();
   if (renderStore !== undefined && settingsKey !== undefined) {
@@ -665,7 +721,7 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
   // the config, data, theme, and the page's whole model, so an unchanged page's analysis is unchanged. Only a warm build
   // with a cache root has slices; a cold build analyzes every page, as before.
   const slices: { keyOf: (page: Page) => string; store: DependencySliceStoreWithPrune } | undefined =
-    cacheRoot === undefined || renderStore === undefined || settingsKey === undefined
+    cacheRoot === undefined || !hasKind("deps") || renderStore === undefined || settingsKey === undefined
       ? undefined
       : { keyOf: (page: Page): string => pageKeyOf(page), store: dependencySliceStore(join(cacheRoot, "deps")) };
   const narrowable = renderStore !== undefined && cachedRenders.size > 0 && retiredSettings.length === 0;
@@ -703,6 +759,8 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
       if (graph.slices !== undefined) invalidation = withDependencyCounts(invalidation, graph.slices, graph.graph.edges.length);
     }
   }
+
+  if (profiles) renderSettingsMs += performance.now() - renderCacheStartedAt;
 
   // Reading the site and preparing the build is over; what is left is rendering pages, running the outputs, and writing.
   const dataMs = performance.now() - startedAt;
@@ -797,7 +855,13 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
 
   const ctx: OutputContext = {
     renderPage: renderPaged,
-    build: { root, workers, themeRoot, ...(themeSocial === undefined ? {} : { themeSocial }), ...(cacheRoot === undefined ? {} : { cacheDir: cacheRoot }) },
+    build: {
+      root,
+      workers,
+      themeRoot,
+      ...(themeSocial === undefined ? {} : { themeSocial }),
+      ...(cacheRoot === undefined ? {} : { cacheDir: cacheRoot, cacheKinds: activeKinds }),
+    },
     report: (d) => diagnostics.report(d),
   };
 
@@ -839,7 +903,7 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
   cachedRenders.clear();
 
   const searchFinding = (diagnostic: Diagnostic): void => diagnostics.report(diagnostic);
-  const searchState = await searchBuildOf({ root, site, diagnose: options.diagnose === true, cache: cacheRoot !== undefined, report: searchFinding });
+  const searchState = await searchBuildOf({ root, site, diagnose: options.diagnose === true, cache: hasKind("search"), report: searchFinding });
 
   let hookedOutputs: Awaited<ReturnType<typeof runOutputsHooks>> | undefined = await runOutputsHooks(
     code.plugins,
@@ -895,33 +959,40 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
       place: writer.put,
     });
     const assetPaths = new Set(assets.files.map((f) => f.path));
-    const written = assets.files.map((f) => f.path);
 
     // Only the islands a page loaded are written, with the files they import.
     const clients = [...Object.values(registry.chrome), ...Object.values(registry.components)].flatMap((unit) =>
       unit.client !== undefined && usedIslands.has(islandUrl(site.config.base, unit.client)) ? [unit.client] : [],
     );
+    const generated: OutputFile[] = [];
     for (const [path, js] of await buildIslandModules(themeRoot, clients)) {
-      await writer.put(path, js);
       assetPaths.add(path);
-      written.push(path);
+      generated.push({ path, contents: js });
     }
-
     for (const bundle of bundles.values()) {
-      await writer.put(bundle.path, bundle.css);
       assetPaths.add(bundle.path);
-      written.push(bundle.path);
+      generated.push({ path: bundle.path, contents: bundle.css });
     }
 
+    const outputTotals = profiles ? new Map(outputTimes.map((output) => [output.name, { files: 0, bytes: 0 }])) : new Map<string, { files: number; bytes: number }>();
+    for (const file of pending) {
+      if (!profiles || assetPaths.has(file.path)) continue;
+      const total = outputTotals.get(claimed.get(file.path) ?? "");
+      if (total === undefined) continue;
+      total.files += 1;
+      total.bytes += typeof file.contents === "string" ? Buffer.byteLength(file.contents) : file.contents.byteLength;
+    }
+    const toPlace: OutputFile[] = [...generated];
     const waiting: (OutputFile | undefined)[] = pending;
     for (let i = 0; i < waiting.length; i++) {
       const file = waiting[i] as OutputFile;
       waiting[i] = undefined;
       // A site's own file wins over a generated one at the same path, silently: a site `llms.txt` replaces the output's.
       if (assetPaths.has(file.path)) continue;
-      await writer.put(file.path, file.contents);
-      written.push(file.path);
+      toPlace.push(file);
     }
+    await placeFiles(writer, toPlace);
+    toPlace.length = 0;
 
     // The build's one hash goes into the manifest last, so every other file is in place (#1252). The manifest that
     // records the hash is left out of it, and a site file that replaced the generated manifest is left alone.
@@ -933,44 +1004,36 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
     }
     const findings = sortDiagnostics(diagnostics.all);
     if (preview !== undefined) {
-      const abs = join(staging, PREVIEW_REPORT_PATH);
-      await mkdir(dirname(abs), { recursive: true });
-      await writeFile(abs, previewReport(site, preview, findings, recordsHash ? baseline?.hash : undefined));
-      written.push(PREVIEW_REPORT_PATH);
+      await writer.put(PREVIEW_REPORT_PATH, previewReport(site, preview, findings, recordsHash ? baseline?.hash : undefined));
     }
     const usesAsOf = site.pages.some((page) => page.dates === true);
     if (recordsHash) {
-      await recordBuildHash(staging, usesAsOf ? site.config.asOf : undefined);
+      await recordStagedBuildHash(staging, writer, usesAsOf ? site.config.asOf : undefined);
       // The report names the build it compared, so it is written after the hash and left out of it (#843): the
       // preview's diff then names the build its own manifest records.
       if (baseline !== undefined) {
         const head = await readBuild(staging, staging);
         const diff = await diffReadBuilds(baseline, atPublicBase(head, site.config.base));
-        const abs = join(staging, PREVIEW_DIFF_PATH);
-        await mkdir(dirname(abs), { recursive: true });
-        await writeFile(abs, previewDiffReport(baseline, diff));
-        written.push(PREVIEW_DIFF_PATH);
+        await writer.put(PREVIEW_DIFF_PATH, previewDiffReport(baseline, diff));
       }
     }
 
-    const fileList = [...written].sort(byCodePoint);
-    // The write to the store already read and hashed every file, so it hands back the entry's file records and the blob
-    // counts; a build with the cache off hashes the files once here, from the same staging folder.
+    const stagedEntries = writer.entries();
+    const fileList = stagedEntries.map((file) => file.path);
     const cached =
-      cacheRoot !== undefined && key !== undefined
-        ? await writeCache(cacheRoot, key, staging, fileList, findings)
+      cacheRoot !== undefined && key !== undefined && hasKind("build")
+        ? await writeCache(cacheRoot, key, staging, fileList, findings, stagedEntries)
         : undefined;
-    const contents: ContentManifest =
-      cached !== undefined
-        ? {
-            version: CONTENT_MANIFEST_VERSION,
-            files: cached.contents.map((file: CacheEntryFile) => ({ path: file.path, sha256: file.sha256, bytes: file.bytes })),
-            store: cached.store,
-          }
-        : await contentManifestOf({ root: staging, files: fileList });
+    const contentFiles = wantContents ? stagedEntries.filter((file) => isContentPath(file.path)) : [];
+    const blobCount = new Set(contentFiles.map((file) => file.sha256)).size;
+    const contents: ContentManifest = {
+      version: CONTENT_MANIFEST_VERSION,
+      files: contentFiles,
+      store: { ...(cached?.store ?? { blobs: blobCount, stored: 0, reused: 0, linked: 0, copied: 0 }), blobs: blobCount },
+    };
 
     await commit(staging, out);
-    if (cacheRoot !== undefined) await persistSearchIndex(root, searchState.index);
+    if (cacheRoot !== undefined && hasKind("search")) await persistSearchIndex(root, searchState.index);
     // The lock is a promise about what this build published, so only a clean build writes it.
     if (options.updateUrls === true && !findings.some((finding) => finding.severity === "error")) {
       await writeUrlsLock(root, model.urls.next);
@@ -993,6 +1056,13 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
         settingsDir,
         new Set(site.pages.filter((page) => page.kind === "doc").map((page) => pageKeyOf(page))),
       );
+    }
+    if (cacheRoot !== undefined && options.cacheMaxBytes !== undefined) {
+      const keepPath = settingsDir === undefined ? [] : [relative(cacheRoot, settingsDir).split(sep).join("/")];
+      await pruneCacheToBytes(cacheRoot, options.cacheMaxBytes, {
+        ...(key === undefined ? {} : { keepKey: key }),
+        ...(keepPath.length === 0 ? {} : { keepPaths: keepPath }),
+      }).catch(() => undefined);
     }
     const report =
       options.report === true && invalidation !== undefined ? formatActionableBuildReport(invalidation) : "";
@@ -1029,32 +1099,32 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
           } satisfies BuildStageFacts)
         : undefined;
     const writeMs = performance.now() - writeStartedAt;
-    const modelMs = Math.max(0, dataMs - configMs - (model.timings.discoverMs + model.timings.frontMatterMs + model.timings.markdownMs + model.timings.htmlMs));
-    const profile = options.diagnose === true
-      ? buildProfileReport({
-          cached: false,
-          totalMs: performance.now() - startedAt,
-          writeMs,
-          stageMs: {
-            config: configMs,
-            discover: model.timings.discoverMs,
-            "front-matter": model.timings.frontMatterMs,
-            markdown: model.timings.markdownMs,
-            html: model.timings.htmlMs,
-            model: modelMs,
-            render: renderMs,
-            outputs: outputsMs,
-          },
-          outputMs: outputTimes,
-          pages: site.pages.length,
-          renderedPages,
-          cachedPages,
-        })
-      : undefined;
+    const profile = profileOfBuild({
+      diagnose: options.diagnose === true,
+      totalMs: performance.now() - startedAt,
+      writeMs,
+      dataMs,
+      configMs,
+      modelWallMs,
+      modelTimings: model.timings,
+      driftMs,
+      trustMs,
+      toolsMs,
+      renderSettingsMs,
+      socialMs,
+      renderMs,
+      outputsMs,
+      outputTimes,
+      outputTotals,
+      stagedFiles: stagedEntries,
+      pages: site.pages.length,
+      renderedPages,
+      cachedPages,
+    });
     return {
       out,
       files: fileList,
-      contents,
+      ...(wantContents ? { contents } : {}),
       diagnostics: findings,
       renderedPages,
       cachedPages,

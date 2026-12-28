@@ -13,14 +13,29 @@
     { "id": "render", "ms": 250 },
     { "id": "outputs", "ms": 140 }
   ],
+  "substages": [
+    { "id": "model-build", "ms": 40 },
+    { "id": "drift", "ms": 15 },
+    { "id": "trust", "ms": 20 },
+    { "id": "tools", "ms": 10 },
+    { "id": "render-settings", "ms": 20 },
+    { "id": "social", "ms": 5 },
+    { "id": "other", "ms": 10 }
+  ],
   "outputs": [
-    { "name": "related", "ms": 80 },
-    { "name": "search", "ms": 60 }
+    { "name": "related", "ms": 80, "files": 12, "bytes": 12345 },
+    { "name": "search", "ms": 60, "files": 8, "bytes": 6789 }
   ],
   "bottlenecks": [
     { "kind": "stage", "id": "render", "ms": 250, "share": 0.278 },
     { "kind": "stage", "id": "markdown", "ms": 210, "share": 0.233 },
     { "kind": "output", "id": "related", "ms": 80, "share": 0.089 }
+  ],
+  "files": 40,
+  "bytes": 25000,
+  "largestOutputs": [
+    { "name": "related", "files": 12, "bytes": 12345 },
+    { "name": "search", "files": 8, "bytes": 6789 }
   ],
   "counts": { "pages": 10, "renderedPages": 10, "cachedPages": 0 }
 }

@@ -80,7 +80,7 @@ export const socialImages: Output = {
     }
     if (jobs.length === 0) return [];
 
-    const cache = build.cacheDir === undefined ? undefined : new ImageCache(build.cacheDir);
+    const cache = build.cacheDir === undefined || (build.cacheKinds !== undefined && !build.cacheKinds.includes("social")) ? undefined : new ImageCache(build.cacheDir);
     const prepared = jobs.map(({ page, file, template }) => {
       const values = valuesOf(site, page, template.slots.map((slot) => slot.field));
       return { page, file, template, values, key: imageKey(template.hash, fonts.key, values, template.tokens) };

@@ -10,6 +10,7 @@ import { build } from "../pipeline/build.ts";
 import { INVALIDATION_PLAN_PATH, serializeInvalidationPlan } from "../pipeline/invalidation.ts";
 import { BUILD_STAGES_PATH, serializeBuildStageReport } from "../pipeline/stages.ts";
 import { recordProfile } from "../pipeline/profile.ts";
+import { parseCacheKinds, resolveCacheControls, type CacheKind } from "../pipeline/cache-controls.ts";
 import { CONTENT_MANIFEST_PATH, serializeContentManifest } from "../pipeline/contents.ts";
 import type { Diagnostic } from "../contracts/index.ts";
 import { diagnosticsReport, formatJson, formatSarif, formatText } from "../pipeline/diagnostics.ts";
@@ -162,6 +163,9 @@ type BuildOpts = {
   readonly diagnose?: boolean;
   readonly profileCorpus?: string;
   readonly audience?: readonly string[];
+  readonly noCache?: boolean;
+  readonly cacheKinds?: readonly CacheKind[];
+  readonly cacheMaxBytes?: number;
 };
 
 type CheckOpts = {
@@ -1570,6 +1574,9 @@ export function parseArgs(args: readonly string[]): Parsed {
   let port: number = DEFAULT_DEV_PORT;
   let host: string = DEFAULT_DEV_HOST;
   let workers: number | undefined;
+  let noCache = false;
+  let cacheKinds: CacheKind[] | undefined;
+  let cacheMaxBytes: number | undefined;
   let topic: string | undefined;
   let budget: number | undefined;
   let request: string | undefined;
@@ -1669,6 +1676,22 @@ export function parseArgs(args: readonly string[]): Parsed {
           }
           workers = parsed;
         }
+      } else if (arg === "--no-cache") {
+        if (command !== "build") return { error: "--no-cache is only valid for build" };
+        noCache = true;
+      } else if (arg === "--cache-kinds") {
+        if (command !== "build") return { error: "--cache-kinds is only valid for build" };
+        const parsed = parseCacheKinds(value());
+        if (parsed.kinds === undefined) return { error: `--cache-kinds: ${parsed.error}` };
+        cacheKinds = [...parsed.kinds];
+      } else if (arg === "--cache-max-bytes") {
+        if (command !== "build") return { error: "--cache-max-bytes is only valid for build" };
+        const raw = value();
+        const parsed = Number(raw);
+        if (!/^\d+$/.test(raw) || !Number.isSafeInteger(parsed)) {
+          return { error: `--cache-max-bytes must be a whole number of at least 0, not ${raw}` };
+        }
+        cacheMaxBytes = parsed;
       } else if (arg === "--as-of") {
         if (command !== "build" && command !== "check" && command !== "watch" && command !== "export") {
           return { error: "--as-of is only valid for build, check, watch, and export" };
@@ -1821,6 +1844,9 @@ export function parseArgs(args: readonly string[]): Parsed {
         ...(baseline === undefined ? {} : { baseline }),
         ...(commit === undefined ? {} : { commit }),
         ...(audience === undefined ? {} : { audience }),
+        ...(noCache ? { noCache: true } : {}),
+        ...(cacheKinds === undefined ? {} : { cacheKinds }),
+        ...(cacheMaxBytes === undefined ? {} : { cacheMaxBytes }),
       },
     };
   }
@@ -2913,6 +2939,18 @@ export async function main(args: readonly string[], io: Io = {}): Promise<number
   if (options.command === "build") {
     // --out is resolved from the current working directory, not the site root.
     const out = resolve(options.out);
+    const cacheControls = resolveCacheControls(
+      {
+        ...(options.noCache === true ? { noCache: true } : {}),
+        ...(options.cacheKinds === undefined ? {} : { kinds: options.cacheKinds }),
+        ...(options.cacheMaxBytes === undefined ? {} : { maxBytes: options.cacheMaxBytes }),
+      },
+      process.env,
+    );
+    if (typeof cacheControls === "string") {
+      error(`${NAME}: ${cacheControls}`);
+      return 2;
+    }
     try {
       // CI sets GITHUB_SHA; the flag wins over it. A preview with neither records no commit.
       const envCommit = process.env.GITHUB_SHA?.trim();
@@ -2922,7 +2960,10 @@ export async function main(args: readonly string[], io: Io = {}): Promise<number
         out,
         themeRoot,
         defaultLayout: DEFAULT_LAYOUT,
-        cache: true,
+        cache: cacheControls.cache,
+        cacheKinds: cacheControls.cacheKinds,
+        ...(cacheControls.cacheMaxBytes === undefined ? {} : { cacheMaxBytes: cacheControls.cacheMaxBytes }),
+        contents: options.diagnose === true,
         ...(options.workers === undefined ? {} : { workers: options.workers }),
         ...(options.updateUrls === true ? { updateUrls: true } : {}),
         ...(options.report === true ? { report: true } : {}),

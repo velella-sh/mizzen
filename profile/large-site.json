@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "format": "mizzen-profile-corpus",
+  "site": "synthetic:10000-records",
+  "pages": 10101,
+  "budgets": {
+    "totalMs": 49951,
+    "stages": {
+      "config": 120,
+      "discover": 103,
+      "front-matter": 102,
+      "markdown": 132,
+      "html": 103,
+      "model": 30706,
+      "render": 1438,
+      "outputs": 14857
+    },
+    "outputs": {
+      "code-meta-check": 2118,
+      "drift-report": 2689,
+      "footnote-check": 709,
+      "link-check": 1083,
+      "related": 2205,
+      "search": 1900,
+      "sourcemap": 2260,
+      "trust": 1975
+    },
+    "writeMs": 4078,
+    "files": 75723,
+    "bytes": 123666539,
+    "outputFiles": {
+      "code-meta-check": 0,
+      "drift-report": 2,
+      "footnote-check": 0,
+      "link-check": 0,
+      "related": 2,
+      "search": 15219,
+      "sourcemap": 2,
+      "trust": 2
+    },
+    "outputBytes": {
+      "code-meta-check": 0,
+      "drift-report": 4192608,
+      "footnote-check": 0,
+      "link-check": 0,
+      "related": 12363369,
+      "search": 5629272,
+      "sourcemap": 9130259,
+      "trust": 24999420
+    }
+  }
+}

@@ -129,6 +129,9 @@ Options:
   --host <host>        Host for dev (default: 127.0.0.1)
   --as-of <date|today> The date the build pretends it is, YYYY-MM-DD (build, check, watch, data quality); today reads the system date once. Wins over the config's asOf
   --workers <n|auto>   Render pages in n worker threads; auto is the CPU count minus one (default: 1)
+  --no-cache           For build: skip all `.mizzen/cache` reads and writes, with the same output and diagnostics (same as MIZZEN_CACHE=0); the flag wins over the environment
+  --cache-kinds <kinds> For build: comma-separated cache kinds to keep: build, render, pages, search, social, deps, examples, or all (default: all); overrides MIZZEN_CACHE_KINDS
+  --cache-max-bytes <n> For build: prune the cache folder to at most n bytes after the build without removing live entries or blobs; overrides MIZZEN_CACHE_MAX_BYTES
   --check              For data fetch: compare with mizzen.lock.json without writing; for data transform-diff: exit 1 on a change, 2 on a failure; for reproduce: preflight only
   --cache-proof        For reproduce: build the site and prove its cache output under every hazard; writes .mizzen/cache-proof.json
   --recover            For reproduce: recover abandoned state only, with no report and no build; writes .mizzen/recovery.json

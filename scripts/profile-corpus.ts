@@ -18,7 +18,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { BuildProfileReport, BuildStageId } from "../src/contracts/index.ts";
 import { BUILD_STAGE_ORDER } from "../src/pipeline/stages.ts";
-import { buildProfileReport, compareProfileReport, readProfileCorpus } from "../src/pipeline/profile.ts";
+import { buildProfileReport, compareProfileReport, BUILD_PROFILE_SUBSTAGE_ORDER, readProfileCorpus } from "../src/pipeline/profile.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const BIN = join(ROOT, "bin", "mizzen.ts");
@@ -78,7 +78,7 @@ function optionsOf(argv: readonly string[]): Options | string {
 }
 
 /** The median of a list of numbers, or `0` for an empty one. */
-function median(values: readonly number[]): number {
+export function median(values: readonly number[]): number {
   if (values.length === 0) return 0;
   const sorted = [...values].sort((a, b) => a - b);
   const middle = Math.floor(sorted.length / 2);
@@ -109,43 +109,66 @@ function measure(site: string, theme: string): BuildProfileReport {
 }
 
 /** The median of every measured value over `runs`, as one report the writer or the comparator can read. */
-function aggregate(reports: readonly BuildProfileReport[]): BuildProfileReport {
+export function aggregate(reports: readonly BuildProfileReport[]): BuildProfileReport {
   const first = reports[0]!;
   const stageMs = Object.fromEntries(
     BUILD_STAGE_ORDER.map((id) => [id, median(reports.map((report) => report.stages.find((stage) => stage.id === id)?.ms ?? 0))]),
   ) as Record<BuildStageId, number>;
+  const substageMs = Object.fromEntries(
+    BUILD_PROFILE_SUBSTAGE_ORDER.map((id) => [
+      id,
+      median(reports.map((report) => report.substages?.find((substage) => substage.id === id)?.ms ?? 0)),
+    ]),
+  ) as Record<(typeof BUILD_PROFILE_SUBSTAGE_ORDER)[number], number>;
   const names = [...new Set(reports.flatMap((report) => report.outputs.map((output) => output.name)))].sort();
-  const outputMs = names.map((name) => ({
-    name,
-    ms: median(reports.map((report) => report.outputs.find((output) => output.name === name)?.ms ?? 0)),
-  }));
+  const outputMs = names.map((name) => {
+    const found = reports.map((report) => report.outputs.find((output) => output.name === name)).filter((output) => output !== undefined);
+    return {
+      name,
+      ms: median(found.map((output) => output.ms)),
+      files: median(found.flatMap((output) => (output.files === undefined ? [] : [output.files]))),
+      bytes: median(found.flatMap((output) => (output.bytes === undefined ? [] : [output.bytes]))),
+    };
+  });
   return buildProfileReport({
     cached: false,
     totalMs: median(reports.map((report) => report.totalMs)),
     writeMs: median(reports.map((report) => report.writeMs)),
     stageMs,
+    substageMs,
     outputMs,
     pages: first.counts.pages,
     renderedPages: median(reports.map((report) => report.counts.renderedPages)),
     cachedPages: median(reports.map((report) => report.counts.cachedPages)),
+    files: median(reports.flatMap((report) => (report.files === undefined ? [] : [report.files]))),
+    bytes: median(reports.flatMap((report) => (report.bytes === undefined ? [] : [report.bytes]))),
   });
 }
 
 /** A ceiling from a measured median: headroom over the measurement, plus a fixed slack. */
-function ceiling(measured: number, headroom: number): number {
+export function ceiling(measured: number, headroom: number): number {
   return Math.ceil(measured * headroom) + SLACK_MS;
 }
 
+/** A size ceiling with the same proportional headroom, without adding the millisecond slack to bytes. */
+function sizeCeiling(measured: number, headroom: number): number {
+  return Math.ceil(measured * headroom);
+}
+
 /** The corpus document for one aggregate report, with fixed key order and a trailing line feed. */
-function corpusOf(site: string, report: BuildProfileReport, headroom: number): string {
+export function corpusOf(site: string, report: BuildProfileReport, headroom: number): string {
   const stages = Object.fromEntries(BUILD_STAGE_ORDER.map((id) => [id, ceiling(report.stages.find((stage) => stage.id === id)?.ms ?? 0, headroom)]));
-  const outputs = Object.fromEntries(
-    [...report.outputs]
-      .filter((output) => output.ms > 0)
-      .sort((a, b) => b.ms - a.ms || (a.name < b.name ? -1 : 1))
-      .slice(0, RECORDED_OUTPUTS)
-      .sort((a, b) => (a.name < b.name ? -1 : 1))
-      .map((output) => [output.name, ceiling(output.ms, headroom)]),
+  const recorded = [...report.outputs]
+    .filter((output) => output.ms > 0)
+    .sort((a, b) => b.ms - a.ms || (a.name < b.name ? -1 : 1))
+    .slice(0, RECORDED_OUTPUTS)
+    .sort((a, b) => (a.name < b.name ? -1 : 1));
+  const outputs = Object.fromEntries(recorded.map((output) => [output.name, ceiling(output.ms, headroom)]));
+  const outputFiles = Object.fromEntries(
+    recorded.filter((output) => output.files !== undefined).map((output) => [output.name, sizeCeiling(output.files!, headroom)]),
+  );
+  const outputBytes = Object.fromEntries(
+    recorded.filter((output) => output.bytes !== undefined).map((output) => [output.name, sizeCeiling(output.bytes!, headroom)]),
   );
   return `${JSON.stringify(
     {
@@ -153,7 +176,16 @@ function corpusOf(site: string, report: BuildProfileReport, headroom: number): s
       format: "mizzen-profile-corpus",
       site,
       pages: report.counts.pages,
-      budgets: { totalMs: ceiling(report.totalMs, headroom), stages, outputs },
+      budgets: {
+        totalMs: ceiling(report.totalMs, headroom),
+        stages,
+        outputs,
+        writeMs: ceiling(report.writeMs, headroom),
+        files: sizeCeiling(report.files ?? 0, headroom),
+        bytes: sizeCeiling(report.bytes ?? 0, headroom),
+        outputFiles,
+        outputBytes,
+      },
     },
     null,
     2,
@@ -162,10 +194,22 @@ function corpusOf(site: string, report: BuildProfileReport, headroom: number): s
 
 /** A table of the measured times, for a person reading the run. */
 function table(report: BuildProfileReport): string {
-  const lines = ["| Cost | Measured ms |", "| --- | ---: |", `| whole build | ${report.totalMs} |`];
-  for (const stage of report.stages) lines.push(`| ${stage.id} | ${stage.ms} |`);
-  for (const output of report.outputs.filter((entry) => entry.ms > 0)) lines.push(`| output ${output.name} | ${output.ms} |`);
+  const lines = [
+    "| Cost | Measured ms | Files | Bytes |",
+    "| --- | ---: | ---: | ---: |",
+    `| whole build | ${report.totalMs} | ${report.files ?? 0} | ${report.bytes ?? 0} |`,
+  ];
+  for (const stage of report.stages) lines.push(`| ${stage.id} | ${stage.ms} | - | - |`);
+  for (const substage of report.substages ?? []) lines.push(`| ${stageLabel(substage.id)} | ${substage.ms} | - | - |`);
+  for (const output of report.outputs.filter((entry) => entry.ms > 0)) {
+    lines.push(`| output ${output.name} | ${output.ms} | ${output.files ?? 0} | ${output.bytes ?? 0} |`);
+  }
   return `${lines.join("\n")}\n`;
+}
+
+/** A substage id as the table prints it, indented under the model stage. */
+function stageLabel(id: string): string {
+  return `  ${id}`;
 }
 
 /** Runs the tool; returns the process exit code. */
