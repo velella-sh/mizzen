@@ -74,10 +74,11 @@ export interface BuildOptions {
   /** Folder the cache lives in. Default: `<root>/.mizzen/cache`. Only used when `cache` is true. */
   readonly cacheDir?: string;
   /**
-   * Pages to render at once in worker threads. `1`, the default, renders in this process, byte for byte as before;
-   * `2` or more starts that many workers, each loading the theme, and pages are rendered in batches. A worker that
-   * fails renders its pages in this process with a diagnostic. There is no config key for this: it is a machine
-   * setting, like a make job count, and `mizzen build --workers <n|auto>` is how a person sets it.
+   * Worker threads for rendering pages and the cap for the parallel-output pool. `1`, the default, renders in this
+   * process, byte for byte as before; `2` or more starts that many render workers, each loading the theme, and pages
+   * are rendered in batches. A worker that fails renders its pages in this process with a diagnostic. There is no
+   * config key for this: it is a machine setting, like a make job count, and `mizzen build --workers <n|auto>` is how
+   * a person sets it.
    */
   readonly workers?: number;
   /**

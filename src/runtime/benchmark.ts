@@ -78,7 +78,7 @@ function unknownKeys(
 
 /**
  * Reads one measurement. `records` and `case` are required and typed; every other named number is checked when it is
- * present, and `timings` is read as the four stage times.
+ * present, and `timings` is read as the four stage times plus the optional worker timings.
  */
 function measurementOf(
   value: unknown,
