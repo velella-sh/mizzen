@@ -36,6 +36,7 @@ import { applySnapshot } from "../markdown/plugins/snapshot.ts";
 import { selectRecords } from "../markdown/plugins/records.ts";
 import { applyRecordLinks } from "../markdown/plugins/links.ts";
 import { markdownToHtml } from "../markdown/to-html.ts";
+import { cloneTree } from "../markdown/clone.ts";
 import { parseSpan } from "../source/spans.ts";
 import { substituteFrontMatter } from "./frontmatter.ts";
 import { markdownFieldBlocks } from "./markdown-field.ts";
@@ -540,6 +541,16 @@ export async function buildRecordPages(options: RecordPagesOptions): Promise<Rec
   for (const [key, value] of Object.entries(config.collections)) {
     if (value.public !== undefined) publicPolicies[key] = value.public;
   }
+  /** Templates are parsed once per source and cloned for every record page. */
+  const parsedTemplates = new Map<Template, Promise<Root>>();
+  const parsedTemplateOf = (source: Template): Promise<Root> => {
+    let parsed = parsedTemplates.get(source);
+    if (parsed === undefined) {
+      parsed = parseMarkdown(source.body, source.bodyLine);
+      parsedTemplates.set(source, parsed);
+    }
+    return parsed;
+  };
 
   for (const [name, entry] of Object.entries(config.collections)) {
     if (entry.template === undefined || entry.permalink === undefined) continue;
@@ -563,7 +574,7 @@ export async function buildRecordPages(options: RecordPagesOptions): Promise<Rec
       fallbacks: readonly string[],
     ): Promise<Page> => {
       const source: Template = rendering.template.localized[language.code] ?? rendering.template;
-      const parsed = await parseMarkdown(source.body, source.bodyLine);
+      const parsed = await parsedTemplateOf(source);
       const pageFields = publicFields(
         fieldsWithDerived({ fields: withoutEvidence(fields, entry.evidence), derived: record.derived }),
         entry.public,
@@ -606,7 +617,7 @@ export async function buildRecordPages(options: RecordPagesOptions): Promise<Rec
       const pageLangCode = declaredLang === "" ? language.code : declaredLang;
       const pagePrefix = prefixOfLang(config, pageLangCode);
 
-      const tree = structuredClone(parsed) as Root;
+      const tree = cloneTree(parsed) as Root;
       const build: Build = {
         scope,
         depth: 0,

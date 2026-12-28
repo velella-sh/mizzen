@@ -167,3 +167,27 @@ test("the output reports nothing for a site whose fences are valid", async () =>
   await codeMetaCheck.run(site([page("a.md", "```ts {1} diff\none\n```\n")]), ctx);
   assert.deepEqual(reported, []);
 });
+
+test("pages with no fence marker are skipped, including indented code and annotation-like text", async () => {
+  const { ctx, reported } = collecting();
+  const markdown = "Intro with annotations={0: text}\n\n    indented code {0}\n";
+  await codeMetaCheck.run(site([page("a.md", markdown, 5)]), ctx);
+  assert.deepEqual(reported, []);
+  assert.deepEqual(invalidCodeMeta(markdown, "a.md", 5), []);
+});
+
+test("tilde fences are still diagnosed and a page reports invalid meta before annotations", async () => {
+  const found = invalidCodeMeta("~~~ts {0}\none\n~~~\n", "guide/install.md");
+  assert.deepEqual(found.map((d) => [d.id, d.pos?.line]), [["code.invalid-meta", 1]]);
+
+  const { ctx, reported } = collecting();
+  const markdown = "```ts {0}\na\n```\n\n```ts annotations={9: gone}\na\n```\n";
+  await codeMetaCheck.run(site([page("a.md", markdown)]), ctx);
+  assert.deepEqual(
+    reported.map((d) => [d.id, d.pos?.line]),
+    [
+      ["code.invalid-meta", 1],
+      ["code.annotation-range", 5],
+    ],
+  );
+});

@@ -252,3 +252,10 @@ test("the output reports each finding as a warning and writes no file", async ()
   assert.equal(reported[0]?.severity, "warning");
   assert.equal(reported[0]?.pos?.line, 1);
 });
+
+test("a page with no link or HTML link syntax needs no parse and reports nothing", () => {
+  const model = site([
+    page("guide/plain.md", "/guide/plain/", "Plain *text* with `code` and :::note.\n"),
+  ]);
+  assert.deepEqual(checkLinks(model), []);
+});

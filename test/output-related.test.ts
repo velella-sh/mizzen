@@ -348,3 +348,55 @@ test("the site base is kept in link targets, so an absolute link and a source-fi
   assert.deepEqual(await relatedOf(model, "/docs/a/"), [{ url: "/docs/b/", score: 2 }]);
   assert.deepEqual(await relatedOf(model, "/docs/b/"), [{ url: "/docs/a/", score: 2 }]);
 });
+
+test("shared parsing with the source map keeps related.json identical on parser-sensitive pages", async () => {
+  const markdowns = [
+    "$$\n[hidden](/hidden/)\n$$\n\n[shown](/shared/)",
+    ":::note[see [hidden](/hidden/)]\nBody [shown](/shared/).\n:::",
+    "See https://example.com/x and [shown](/shared/).",
+    "See [x][^note].\n\n[^note]: /hidden/\n\n[shown](/shared/).",
+    "| a | b |\n|---|---|\n| [shown](/shared/) | c |",
+    "| a | b |\n| --- | --- |\n| [x|y](/hidden/) | z |",
+    "| a | b |\n| - | - |\n| [x|y](/hidden/) | z |\n\n[shown](/shared/)",
+    "> | a | b |\n> | --- | --- |\n> | [x|y](/hidden/) | z |\n\n[shown](/shared/)",
+    "> - [x] [ref]\n\n[x]: /hidden/\n[ref]: /shared/",
+    "- outer\n  - inner\n\n    > a | b\n    > --- | ---\n    > [x|y](/hidden/) | z\n\n[shown](/shared/)",
+    "- [x] [ref]\n\n[x]: /hidden/\n[ref]: /r/",
+    ":note[hi](/hidden/) and [shown](/shared/)",
+    ":::figure[see [hidden](/hidden/)]\n![](/a.png)\n:::",
+  ];
+  const build = (overrides: Partial<SiteConfig>): Site =>
+    site(
+      [
+        page("/shared/", { markdown: "[hub](/hub/)" }),
+        page("/hub/", { markdown: "[shared](/shared/)" }),
+        ...markdowns.map((markdown, index) =>
+          page(`/edge-${index}/`, { source: `edge-${index}.md`, markdown }),
+        ),
+      ],
+      overrides,
+    );
+
+  const full = build({ outputs: {} });
+  const plain = build({ outputs: { sourcemap: false } });
+  assert.deepEqual(await relatedPages(full), await relatedPages(plain));
+  const fullFiles = await run(full);
+  const plainFiles = await run(plain);
+  assert.equal(String(fullFiles[0]!.contents), String(plainFiles[0]!.contents));
+});
+
+test("a new site model does not reuse another build's parsed facts", async () => {
+  const first = site([
+    page("/a/", { markdown: "[x](/shared/)" }),
+    page("/b/", { markdown: "[x](/shared/)" }),
+    page("/c/", { markdown: "[x](/other/)" }),
+  ]);
+  const second = site([
+    page("/a/", { markdown: "[x](/other/)" }),
+    page("/b/", { markdown: "[x](/shared/)" }),
+    page("/c/", { markdown: "[x](/other/)" }),
+  ]);
+
+  assert.deepEqual(await relatedOf(first, "/a/"), [{ url: "/b/", score: 2 }]);
+  assert.deepEqual(await relatedOf(second, "/a/"), [{ url: "/c/", score: 2 }]);
+});

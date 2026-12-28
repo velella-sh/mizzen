@@ -111,7 +111,8 @@ function inCode(code: readonly { readonly start: number; readonly end: number }[
  * are left out. Parsing with `remark-parse` plus `remark-gfm` keeps positions exact.
  */
 export function unresolvedFootnotes(markdown: string, file: string, bodyLine = 1): readonly UnresolvedFootnote[] {
-  if (markdown === "") return [];
+  // Only a `[^` can hold a footnote reference; pages without one skip the GFM parse.
+  if (!markdown.includes("[^")) return [];
   const tree = processor.parse(markdown) as Root;
   const { code, markers } = scanTree(tree);
   const starts = lineStarts(markdown);

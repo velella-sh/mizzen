@@ -5,6 +5,7 @@ import remarkRehype from "remark-rehype";
 import { unified } from "unified";
 import { sourceSpanOf, type IncludeSpan } from "../content/include-spans.ts";
 import { formatSpan, spanFromPosition } from "../source/spans.ts";
+import { cloneTree } from "./clone.ts";
 import { codeMetaOf } from "./plugins/code.ts";
 
 /**
@@ -159,7 +160,7 @@ function collectHeadings(tree: Root): PageHeading[] {
  */
 export async function markdownToHtml(tree: Root, sourcePath: string, spans: readonly IncludeSpan[] = []): Promise<PageHtml> {
   const headings = collectHeadings(tree);
-  const stamped = structuredClone(tree);
+  const stamped = cloneTree(tree);
   stampSources(stamped, sourcePath, spans);
   const hast = (await processor.run(stamped)) as HastRoot;
   moveCodeSource(hast);

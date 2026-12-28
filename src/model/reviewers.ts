@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { relative, resolve, sep } from "node:path";
+import { ambiguousMergePaths, type MergeCommit } from "./git-merge.ts";
 
 /**
  * The limits every git call in this module is held to. Review evidence is an input, not something a build may wait
@@ -38,6 +39,14 @@ export interface RepoState {
   readonly head: string;
 }
 
+/** What the one whole-root log found: the last review and committer date of every file under the root. */
+interface RepoHistory {
+  /** Reviews by root-relative path (forward slashes), only for commits with an author name. */
+  readonly reviews: Map<string, Review>;
+  /** Committer dates by root-relative path (forward slashes), even when a commit names no author. */
+  readonly dates: Map<string, Date>;
+}
+
 /** What a repository costs, for one state: one `git rev-parse`, at most one `git log` for the whole root, and one per window. */
 interface Cache {
   /** The resolved root every git call for this cache runs in. */
@@ -47,10 +56,10 @@ interface Cache {
   /** True when this cache's state is a work tree, so the history below may be read at all. */
   readonly available: boolean;
   /**
-   * Reviews by root-relative path (forward slashes) for this state, read by one `git log` on the first lookup:
-   * `undefined` until read, `null` when that read failed, so a failure costs one call per state rather than one per page.
+   * The whole-root history for this state, read by one `git log` on the first lookup: `undefined` until read,
+   * `null` when that read failed, so a failure costs one call per state rather than one per page.
    */
-  reviews: Map<string, Review> | null | undefined;
+  history: RepoHistory | null | undefined;
   /** Bounded window logs for this state, one per window; none of them survives a state change. */
   readonly windows: Map<string, WindowHistory>;
 }
@@ -133,7 +142,7 @@ function cacheAt(root: string, state?: RepoState): Cache {
     base: root,
     key,
     available: current.available,
-    reviews: undefined,
+    history: undefined,
     windows: new Map(),
   };
   CACHES.set(root, cache);
@@ -168,36 +177,73 @@ function canonicalInstant(date: string): string | undefined {
  * empty map: git did not answer, so a page must read {@link UNKNOWN} and coverage must be `unavailable`, not the
  * `untracked` an empty map would imply.
  */
-function readReviews(root: string): Map<string, Review> | undefined {
+function readHistory(root: string): RepoHistory | undefined {
   let text: string;
   try {
     // `--relative` with `-- .` limits the log to `root` and names files relative to it; `-z` keeps odd names unquoted.
-    text = execFileSync("git", ["log", "--relative", "--format=%x01%cI%x02%aN", "--name-only", "-z", "--", "."], {
-      cwd: root,
-      encoding: "utf8",
-      maxBuffer: GIT_MAX_OUTPUT_BYTES,
-      timeout: GIT_TIMEOUT_MS,
-      stdio: ["ignore", "pipe", "ignore"],
-    });
+    // `--full-history` keeps merge headers so ambiguous merge dates can be resolved; `--cc` lists conflict resolutions
+    // changed relative to all parents, matching `git log -1 -- <path>`, while ordinary merges stay out.
+    text = execFileSync(
+      "git",
+      ["log", "--full-history", "--relative", "--cc", "--format=%x01%H%x02%cI%x02%aN%x02%P", "--name-only", "-z", "--", "."],
+      {
+        cwd: root,
+        encoding: "utf8",
+        maxBuffer: GIT_MAX_OUTPUT_BYTES,
+        timeout: GIT_TIMEOUT_MS,
+        stdio: ["ignore", "pipe", "ignore"],
+      },
+    );
   } catch {
     return undefined;
   }
 
   const reviews = new Map<string, Review>();
+  const dates = new Map<string, Date>();
+  const merges: MergeCommit[] = [];
 
-  // Each record is `\x01 date \x02 author NUL \n file NUL file NUL ...`; the author never holds a NUL or \x01.
+  // Each record is `\x01 hash \x02 date \x02 author \x02 parents NUL \n file NUL file NUL ...`.
   for (const record of text.split("\x01")) {
     const [head = "", ...files] = record.split("\0");
-    const [date = "", author = ""] = head.split("\x02");
+    const [commit = "", date = "", author = "", parentText = ""] = head.split("\x02");
+    const parents = parentText.split(" ").filter((part) => part !== "");
+    if (parents.length > 1) merges.push({ commit, parents });
     const trimmedAuthor = author.trim();
     const instant = canonicalInstant(date);
-    if (instant === undefined || trimmedAuthor === "") continue;
+    if (instant === undefined) continue;
+    const moment = new Date(instant);
     for (const file of files) {
       const path = file.replace(/^\r?\n/, "");
-      if (path !== "" && !reviews.has(path)) reviews.set(path, { date: instant, author: trimmedAuthor });
+      if (path === "") continue;
+      if (!dates.has(path)) dates.set(path, moment);
+      if (trimmedAuthor !== "" && !reviews.has(path)) reviews.set(path, { date: instant, author: trimmedAuthor });
     }
   }
-  return reviews;
+
+  // Merge simplification can drop a side branch whose commit was newer for a path. Resolve only those paths alone.
+  for (const path of ambiguousMergePaths(root, merges)) {
+    let exact: string;
+    try {
+      exact = execFileSync("git", ["log", "-1", "--format=%cI%x02%aN", "--", path], {
+        cwd: root,
+        encoding: "utf8",
+        maxBuffer: GIT_MAX_OUTPUT_BYTES,
+        timeout: GIT_TIMEOUT_MS,
+        stdio: ["ignore", "pipe", "ignore"],
+      }).trim();
+    } catch {
+      continue;
+    }
+    if (exact === "") continue;
+    const [date = "", author = ""] = exact.split("\x02");
+    const instant = canonicalInstant(date);
+    if (instant === undefined) continue;
+    dates.set(path, new Date(instant));
+    const trimmedAuthor = author.trim();
+    if (trimmedAuthor !== "") reviews.set(path, { date: instant, author: trimmedAuthor });
+    else reviews.delete(path);
+  }
+  return { reviews, dates };
 }
 
 /**
@@ -221,10 +267,28 @@ function historyOf(
   return cache.available ? { cache, path } : undefined;
 }
 
-/** The whole-root reviews of a cache, read by one `git log` the first time this state is asked about; a failed read is cached as `null`. */
+/** The whole-root history of a cache, read by one `git log` the first time this state is asked about; a failed read is cached as `null`. */
+function historyDataOf(cache: Cache): RepoHistory | null {
+  if (cache.history === undefined) cache.history = readHistory(cache.base) ?? null;
+  return cache.history;
+}
+
+/** The whole-root reviews of a cache, or `null` when the log failed. */
 function reviewsOf(cache: Cache): Map<string, Review> | null {
-  if (cache.reviews === undefined) cache.reviews = readReviews(cache.base) ?? null;
-  return cache.reviews;
+  return historyDataOf(cache)?.reviews ?? null;
+}
+
+/**
+ * The committer date of the last commit that touched every file under `root`, by root-relative path, from the same
+ * bounded whole-root log and repository-state cache {@link reviewers} uses. `undefined` when git cannot answer or
+ * `root` is outside a work tree. Nothing here reads the clock, and a new commit replaces the cached history on the
+ * next call because the state key names HEAD.
+ */
+export function lastCommitDates(root: string, state?: RepoState): ReadonlyMap<string, Date> | undefined {
+  const base = resolve(root);
+  const cache = cacheAt(base, state);
+  if (!cache.available) return undefined;
+  return historyDataOf(cache)?.dates;
 }
 
 /**
@@ -323,6 +387,7 @@ function readWindow(root: string, since: number, until: number): Map<string, Rev
       [
         "log",
         "--relative",
+        "--cc",
         "--format=%x01%cI%x02%aN",
         "--name-only",
         "-z",

@@ -36,6 +36,8 @@ import { isExtractedSource, readLockedExtraction } from "./extract.ts";
 import { resolveNpmSource } from "./package-source.ts";
 import { skippedSummary } from "./policy.ts";
 import { fieldPositionsOf, keyPositionsOf, keyText, lineIndex, mappingPairs, nodePos, sourcePosOf } from "./positions.ts";
+import { scanJsonSpans } from "./json-spans.ts";
+import { idOf, plainOf, recordsOfJson } from "./json-records.ts";
 import { readRemoteSource } from "./remote-source.ts";
 import { sourcesOf } from "./sources.ts";
 import { compileSchemas, validateRecords } from "./schema.ts";
@@ -191,27 +193,6 @@ function lineColumnAt(
   let column = 1;
   for (const _ of index.text.slice(index.starts[line - 1]!, offset)) column += 1;
   return { line, column };
-}
-
-/** A plain own-key copy of a parsed mapping, so a key such as `__proto__` is a field and not the prototype. */
-function plainOf(value: unknown): Record<string, unknown> | undefined {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
-  const copy: Record<string, unknown> = {};
-  for (const key of Object.keys(value as Record<string, unknown>)) {
-    Object.defineProperty(copy, key, {
-      value: (value as Record<string, unknown>)[key],
-      writable: true,
-      enumerable: true,
-      configurable: true,
-    });
-  }
-  return copy;
-}
-
-/** The scalar id of a record, as the config names it or as `id`; `undefined` when it is missing or not a scalar. */
-function idOf(fields: Readonly<Record<string, unknown>>, idField: string): string | undefined {
-  const value = fields[idField];
-  return typeof value === "string" || typeof value === "number" ? String(value) : undefined;
 }
 
 /** The format a source's fix suggestions are written in; a source that loaded has one of the three kinds. */
@@ -487,9 +468,10 @@ export function readText(
     return records;
   }
 
+  let jsonValue: unknown;
   if (kind === "json") {
     try {
-      JSON.parse(text);
+      jsonValue = JSON.parse(text);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       diagnostics.push({
@@ -499,6 +481,10 @@ export function readText(
         pos: errorPos(text, display, jsonOffset(message)),
       });
       return undefined;
+    }
+    if (recordsPath === undefined) {
+      const spans = scanJsonSpans(text);
+      if (!spans.hasDuplicateKeys) return recordsOfJson(collection, display, text, jsonValue, idField, diagnostics, spans);
     }
   }
 

@@ -1,7 +1,7 @@
+import { createHash } from "node:crypto";
 import * as pagefind from "pagefind";
 import type { Page, Site } from "../contracts/index.ts";
 import type { Output, OutputContext, OutputFile } from "../contracts/output.ts";
-import { canonicalJson, sha256 } from "../data/lock.ts";
 import { readPagefindCache, writePagefindCache } from "../search-efficiency/pagefind-cache.ts";
 import {
   byCodePoint,
@@ -27,6 +27,12 @@ interface PagefindDocument {
   readonly content: string;
 }
 
+/** One document Pagefind parses and the page whose findings name it. */
+interface BuiltDocument {
+  readonly document: PagefindDocument;
+  readonly page: Page;
+}
+
 /** One `<meta>` tag with the given attributes and a `content` value, escaped for a double-quoted attribute. */
 function contentMeta(attributes: string, value: string): string {
   return `<meta ${attributes} content="${escapeAttribute(value)}">`;
@@ -46,7 +52,7 @@ function documentOf(
   section: string,
   record: SearchableRecord | undefined,
   skipped: readonly string[],
-  sorts: Readonly<Record<string, string>>,
+  sortFields: readonly string[],
 ): string {
   const head = [
     contentMeta('data-pagefind-meta="title[content]"', page.title),
@@ -59,16 +65,24 @@ function documentOf(
   if (record !== undefined) {
     head.push(contentMeta('data-pagefind-filter="collection[content]"', record.collection));
     for (const field of record.config.filters ?? []) {
-      if (skipped.includes(field)) continue;
-      for (const value of valuesOf(record.fields[field])) {
-        head.push(contentMeta(`data-pagefind-filter="${escapeAttribute(field)}[content]"`, value));
+      if (skipped.length > 0 && skipped.includes(field)) continue;
+      const attributes = `data-pagefind-filter="${escapeAttribute(field)}[content]"`;
+      const value = record.fields[field];
+      if (Array.isArray(value)) {
+        for (const item of value) {
+          const text = textOf(item);
+          if (text !== undefined) head.push(contentMeta(attributes, text));
+        }
+      } else {
+        const text = textOf(value);
+        if (text !== undefined) head.push(contentMeta(attributes, text));
       }
     }
     for (const field of record.config.meta ?? []) {
       const value = valuesOf(record.fields[field]).join(", ");
       if (value !== "") head.push(contentMeta(`data-pagefind-meta="${escapeAttribute(field)}[content]"`, value));
     }
-    for (const field of Object.keys(sorts)) {
+    for (const field of sortFields) {
       const value = sortValue(record, field);
       if (value !== undefined) head.push(`<meta data-pagefind-sort="${escapeAttribute(field)}:${escapeAttribute(value)}">`);
     }
@@ -86,9 +100,28 @@ function documentOf(
   ].join("");
 }
 
-/** The digest of every document Pagefind parses, so an unchanged set reuses the index it already wrote. */
-function documentsDigest(documents: readonly PagefindDocument[]): string {
-  return sha256(canonicalJson({ version: 1, documents }));
+/**
+ * The digest of every document Pagefind parses, so an unchanged set reuses the index it already wrote. It hashes the
+ * same canonical JSON bytes without building that whole string in memory: root keys sorted are `documents` then
+ * `version`, and a document's keys sorted are `content` then `url`.
+ */
+function documentsDigest(entries: readonly BuiltDocument[]): string {
+  const hash = createHash("sha256");
+  let buffer = '{"documents":[';
+  let first = true;
+  for (const entry of entries) {
+    if (!first) buffer += ",";
+    first = false;
+    const { content, url } = entry.document;
+    buffer += `{"content":${JSON.stringify(content)},"url":${JSON.stringify(url)}}`;
+    if (buffer.length >= 65_536) {
+      hash.update(buffer);
+      buffer = "";
+    }
+  }
+  buffer += '],"version":1}';
+  hash.update(buffer);
+  return hash.digest("hex");
 }
 
 /** Reports Pagefind's error strings as diagnostics, so a build never fails silently when indexing breaks. */
@@ -142,10 +175,13 @@ export const search: Output = {
       return [];
     }
 
-    const byUrl = new Map(records.map((record) => [record.page.url, record]));
+    const byUrl = new Map<string, SearchableRecord>();
+    for (const record of records) byUrl.set(record.page.url, record);
     const filters = filterPlan(site, records, (diagnostic) => ctx.report(diagnostic));
     const sorts = sortPlan(site, records, (diagnostic) => ctx.report(diagnostic));
-    const built: { document: PagefindDocument; page: Page }[] = [];
+    const sortFieldsByCollection = new Map<string, readonly string[]>();
+    for (const [collection, fields] of Object.entries(sorts)) sortFieldsByCollection.set(collection, Object.keys(fields));
+    const built: BuiltDocument[] = [];
     for (const page of pages) {
       const record = byUrl.get(page.url);
       built.push({
@@ -157,13 +193,13 @@ export const search: Output = {
             sectionOf(page.url, site.config.base),
             record,
             record === undefined ? [] : (filters.skipped[record.collection] ?? []),
-            record === undefined ? {} : (sorts[record.collection] ?? {}),
+            record === undefined ? [] : (sortFieldsByCollection.get(record.collection) ?? []),
           ),
         },
       });
     }
 
-    const digest = documentsDigest(built.map((entry) => entry.document));
+    const digest = documentsDigest(built);
     const cacheDir = ctx.build?.cacheDir;
     const folder = site.network?.projects.find((project) => project.current)?.search ?? FOLDER;
     if (cacheDir !== undefined) {
