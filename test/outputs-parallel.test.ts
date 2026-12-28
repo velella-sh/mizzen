@@ -124,8 +124,8 @@ test("parallel outputs actually run in worker threads for a large site, and stay
 export const where = {
   name: "where",
   parallel: true,
-  async run(site) {
-    return [{ path: "where.txt", contents: String(threadId) + ":" + String(site.data.blob.length) }];
+  async run(site, ctx) {
+    return [{ path: "where.txt", contents: [String(threadId), String(ctx.build.workers), String(site.data.blob.length)].join(":") }];
   },
 };
 `,
@@ -137,9 +137,10 @@ export const where = {
     const serial = await runOutputs(options(dir, entries, large, 1));
     assert.match(String(serial[0]!.files[0]!.contents), /^0:/, "one worker runs in the main thread");
     const parallel = await runOutputs(options(dir, entries, large, 4));
-    const parallelText = String(parallel[0]!.files[0]!.contents);
-    assert.notEqual(parallelText.split(":")[0], "0", "a large site runs the parallel output in a worker thread");
-    assert.equal(parallelText.split(":")[1], String((large.data.blob as string).length));
+    const parallelParts = String(parallel[0]!.files[0]!.contents).split(":");
+    assert.notEqual(parallelParts[0], "0", "a large site runs the parallel output in a worker thread");
+    assert.equal(parallelParts[1], "1", "an output worker sees a one-worker build budget, not the parent's full count");
+    assert.equal(parallelParts[2], String((large.data.blob as string).length));
     const belowThreshold = await runOutputs(options(dir, entries, small, 4));
     assert.match(String(belowThreshold[0]!.files[0]!.contents), /^0:/, "a small site stays in the main thread");
   } finally {

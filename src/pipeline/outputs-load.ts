@@ -79,8 +79,3 @@ export async function loadOutputEntries(dir: string, diagnostics: Diagnostics): 
   }
   return outputs;
 }
-
-/** Reads every `*.ts` file of the outputs folder in file-name order and returns the outputs they export. */
-export async function loadOutputs(dir: string, diagnostics: Diagnostics): Promise<Output[]> {
-  return (await loadOutputEntries(dir, diagnostics)).map((entry) => entry.output);
-}

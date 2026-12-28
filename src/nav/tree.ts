@@ -37,10 +37,8 @@ function firstLeaf(items: readonly NavItem[]): NavLink | undefined {
   return undefined;
 }
 
-/** Previous and next among `order` for the leaf at `url`. */
-function pagerFor(order: readonly NavLink[], url: string): Pager {
-  const index = order.findIndex((leaf) => leaf.url === url);
-  if (index < 0) return {};
+/** Previous and next among `order` for the leaf at `index`. */
+function pagerFor(order: readonly NavLink[], index: number): Pager {
   const prev = index > 0 ? order[index - 1] : undefined;
   const next = index < order.length - 1 ? order[index + 1] : undefined;
   return {
@@ -102,7 +100,7 @@ function navStateOf(prepared: PreparedNav, url: string): NavState {
     ...(current === undefined ? {} : { current }),
     ...(active === undefined ? {} : { active: active.leaf }),
     trail: trailIndex === undefined ? [] : (prepared.trails[trailIndex] ?? []),
-    pager: current === undefined ? {} : pagerFor(prepared.order, url),
+    pager: index === undefined ? {} : pagerFor(prepared.order, index),
   };
 }
 

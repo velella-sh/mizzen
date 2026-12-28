@@ -711,12 +711,13 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
 
   let pool: RenderPool | undefined;
   let renderRun: RenderPoolRun | undefined;
+  const docPages = site.pages.filter((page) => page.kind === "doc");
   // With one worker, pages render in this process exactly as before. With more, the pool starts rendering the doc
   // pages the html output will ask for while the outputs are still being loaded, then serves them from its results.
   // A pool that renders a page nobody asks for reports nothing: reporting happens when an output asks for the page.
   // The pool closes as soon as every doc page is rendered or cached; later requests use the memoized result or fall
   // back to rendering in this process.
-  if (workers > 1) {
+  if (workers > 1 && docPages.some((page) => !cachedRenders.has(page.url))) {
     pool = createRenderPool({
       themeRoot,
       siteRoot: root,
@@ -729,7 +730,7 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
     });
     renderRun = new RenderPoolRun({
       pool,
-      docPages: site.pages.filter((page) => page.kind === "doc"),
+      docPages,
       cachedPages: cachedRenders,
       prefetch: site.config.outputs.html !== false,
     });
@@ -878,7 +879,15 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
   }
   const poolTimings = pool?.timings();
   const workerTimings: BuildProfileWorkers | undefined =
-    poolTimings === undefined ? undefined : { ...poolTimings, renderWaitMs: workerRenderWaitMs };
+    poolTimings === undefined
+      ? undefined
+      : {
+          count: poolTimings.count,
+          spawnMs: Math.round(poolTimings.spawnMs),
+          transferMs: Math.round(poolTimings.transferMs),
+          initMs: Math.round(poolTimings.initMs),
+          renderWaitMs: Math.round(workerRenderWaitMs),
+        };
 
   // Every page's render is in the output files now; the per-page copies are not needed to write them.
   renderedHtml.clear();

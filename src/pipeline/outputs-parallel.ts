@@ -337,6 +337,7 @@ async function startWorker(): Promise<void> {
   if (port === null || workerData === null || typeof workerData !== "object") return;
   const init = workerData as WorkerInit;
   const site = deserialize(new Uint8Array(init.site)) as Site;
+  const workerBuild: OutputBuild = { ...init.build, workers: 1 };
   const modules = new Map<string, Promise<Record<string, unknown>>>();
   port.on("message", (message: TaskMessage) => {
     const id = message.id;
@@ -356,7 +357,7 @@ async function startWorker(): Promise<void> {
           site,
           ctxFor(
             () => Promise.reject(new Error(`output "${message.name}" is marked parallel and cannot call ctx.renderPage.`)),
-            init.build,
+            workerBuild,
             diagnostics,
           ),
         );

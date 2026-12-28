@@ -150,6 +150,7 @@ test("a parallel output worker returns Pagefind facts to the main build report",
       "mizzen.yml": "title: Efficiency\nurl: https://example.org\ndefaults:\n  - path: \"\"\n    values:\n      layout: doc\n",
       "index.md": `---\ntitle: Home\n---\n\n${"Long page body for the worker threshold. ".repeat(2500)}\n`,
       "guide/install.md": "---\ntitle: Install\n---\n\nInstall the package and build the site.\n",
+      "note.txt": "first version\n",
     });
     const out = join(parent, "out");
     const cacheDir = join(parent, "cache");
@@ -159,10 +160,11 @@ test("a parallel output worker returns Pagefind facts to the main build report",
     assert.equal(first.timings?.workers?.count, 2, "the site crossed the output worker threshold");
     assert.deepEqual(first.search?.pagefind, { mode: "records", records: 2, reused: false });
 
-    writeFileSync(join(root, "note.txt"), "a new asset file forces the whole-build cache to miss\n");
+    writeFileSync(join(root, "note.txt"), "changed asset bytes force the whole-build cache to miss\n");
     const second = await build(options);
     assert.deepEqual(second.diagnostics.filter((entry) => entry.severity === "error"), []);
     assert.notEqual(second.timings, undefined, "the second build ran, rather than restoring the whole-build cache");
+    assert.equal(second.timings?.workers, undefined, "an all-cached render needs no render pool");
     assert.deepEqual(second.search?.pagefind, { mode: "records", records: 2, reused: true }, "the reused Pagefind facts cross the worker boundary");
   } finally {
     rmSync(parent, { recursive: true, force: true });

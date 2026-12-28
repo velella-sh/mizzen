@@ -329,6 +329,12 @@ test("50 pages: both times are recorded, the sites are the same, and workers spe
     assert.deepEqual(many.files, one.files);
     assert.deepEqual(snapshot(parallel.out), snapshot(serial.out));
     assert.equal(many.files.filter((file) => file.endsWith("index.html")).length, 50);
+    const poolTimings = many.timings?.workers;
+    assert.ok(poolTimings, "a worker build reports its pool timings");
+    assert.equal(poolTimings.count, workers);
+    for (const ms of [poolTimings.spawnMs, poolTimings.transferMs, poolTimings.initMs, poolTimings.renderWaitMs]) {
+      assert.ok(Number.isInteger(ms) && ms >= 0, "worker timings are whole milliseconds");
+    }
     // Generous on purpose: a loaded machine can make workers look slow, and the suite must not fail for that. The
     // bound only catches a regression that serializes the render stage or worse.
     assert.ok(
