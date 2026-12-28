@@ -59,6 +59,9 @@ test("parseArgs: doctor defaults, flags, and usage errors", () => {
   assert.deepEqual(parseArgs(["doctor", "--out", "dist"]), {
     options: { command: "doctor", root: ".", format: "text", out: "dist" },
   });
+  assert.deepEqual(parseArgs(["doctor", "--workers", "4"]), {
+    options: { command: "doctor", root: ".", format: "text", workers: 4 },
+  });
   assert.equal("error" in parseArgs(["doctor", "--out"]), true);
   assert.equal("error" in parseArgs(["doctor", "--hash", "abc"]), true);
   assert.equal("error" in parseArgs(["doctor", "--format", "yaml"]), true);
