@@ -119,12 +119,14 @@ test("--no-cache and MIZZEN_CACHE=0 create no cache and give byte-identical outp
     const flag = cli(root, out("flag"), themeRoot, ["--no-cache"], cleanEnv({ MIZZEN_CACHE: "1" }));
     assert.equal(flag.status, 0, flag.stderr || flag.stdout);
     assert.equal(existsSync(join(root, ".mizzen", "cache")), false, "--no-cache wins over MIZZEN_CACHE=1");
+    assert.equal(existsSync(join(root, ".mizzen", "search-index.json")), true, "--no-cache still writes the documented search index");
     assert.deepEqual(snapshot(out("flag")), expected, "the flag build writes the same bytes");
 
     rmSync(join(root, ".mizzen"), { recursive: true, force: true });
     const env = cli(root, out("env"), themeRoot, [], cleanEnv({ MIZZEN_CACHE: "0" }));
     assert.equal(env.status, 0, env.stderr || env.stdout);
     assert.equal(existsSync(join(root, ".mizzen", "cache")), false, "MIZZEN_CACHE=0 creates no cache");
+    assert.equal(existsSync(join(root, ".mizzen", "search-index.json")), true, "MIZZEN_CACHE=0 still writes the search index");
     assert.deepEqual(snapshot(out("env")), expected, "the env build writes the same bytes");
     assert.equal(env.stdout, plain.stdout, "diagnostics are unchanged");
 

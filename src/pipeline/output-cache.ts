@@ -7,9 +7,24 @@ import type { CacheKind } from "./cache-controls.ts";
 
 const KINDS = new WeakMap<OutputBuild, ReadonlySet<CacheKind>>();
 
-/** Associates one build's output facts with the cache kinds it keeps. */
-export function registerOutputCacheKinds(build: OutputBuild, kinds: readonly CacheKind[]): void {
-  KINDS.set(build, new Set(kinds));
+/** Creates the output facts for one build and associates them with the cache kinds it keeps. */
+export function outputBuildOf(input: {
+  readonly root: string;
+  readonly workers: number;
+  readonly themeRoot: string;
+  readonly themeSocial?: OutputBuild["themeSocial"];
+  readonly cacheRoot?: string;
+  readonly kinds: readonly CacheKind[];
+}): OutputBuild {
+  const build: OutputBuild = {
+    root: input.root,
+    workers: input.workers,
+    themeRoot: input.themeRoot,
+    ...(input.themeSocial === undefined ? {} : { themeSocial: input.themeSocial }),
+    ...(input.cacheRoot === undefined ? {} : { cacheDir: input.cacheRoot }),
+  };
+  if (input.cacheRoot !== undefined) KINDS.set(build, new Set(input.kinds));
+  return build;
 }
 
 /** The cache folder for an output that uses `kind`, or `undefined` when that kind is not enabled. */

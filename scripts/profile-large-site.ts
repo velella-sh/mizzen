@@ -121,6 +121,10 @@ export function run(argv: readonly string[]): number {
     return 2;
   }
   const { records, runs, headroom, write, corpus } = parsed;
+  if (corpus !== undefined && !existsSync(corpus)) {
+    process.stderr.write(`mizzen profile large-site: ${corpus} does not exist; record it with --write\n`);
+    return 2;
+  }
   let reports: BuildProfileReport[];
   try {
     reports = Array.from({ length: runs }, () => measure(records));
@@ -143,10 +147,6 @@ export function run(argv: readonly string[]): number {
     return 0;
   }
   const file = corpus!;
-  if (!existsSync(file)) {
-    process.stderr.write(`mizzen profile large-site: ${file} does not exist; record it with --write\n`);
-    return 2;
-  }
   const read = readProfileCorpus(readFileSync(file, "utf8"), file);
   if (read.corpus === undefined) {
     for (const problem of read.problems) process.stderr.write(`${problem.path}  ${problem.code}  ${problem.message}\n`);

@@ -30,7 +30,7 @@ import { buildIslandModules, islandUrl } from "../render/islands.ts";
 import { cacheKey, cacheRootOf, includedSnippets, renderSettingsKey, restoreCache, writeCache } from "./cache.ts";
 import { CACHE_KINDS, type CacheKind } from "./cache-controls.ts";
 import { pruneCacheToBytes } from "./cache-size.ts";
-import { registerOutputCacheKinds } from "./output-cache.ts";
+import { outputBuildOf } from "./output-cache.ts";
 import { OutputOwners } from "./output-owners.ts";
 import { createDiagnostics, sortDiagnostics, type Diagnostics } from "./diagnostics.ts";
 import { stalePageStates } from "../stale/diagnostics.ts";
@@ -82,6 +82,8 @@ export interface BuildOptions {
   readonly cacheMaxBytes?: number;
   /** Whether to compute and return {@link BuildResult.contents}; default true, and false skips it for CLI builds without `--diagnose`. */
   readonly contents?: boolean;
+  /** Whether to build and persist `.mizzen/search-index.json` even when the cache is off; `mizzen build` turns it on. */
+  readonly searchIndex?: boolean;
   /**
    * Pages to render at once in worker threads. `1`, the default, renders in this process, byte for byte as before;
    * `2` or more starts that many workers, each loading the theme, and pages are rendered in batches. A worker that
@@ -857,15 +859,11 @@ export async function build(options: BuildOptions): Promise<BuildResultWithoutCo
     return pending;
   };
 
-  const outputBuild = {
-    root,
-    workers,
-    themeRoot,
-    ...(themeSocial === undefined ? {} : { themeSocial }),
-    ...(cacheRoot === undefined ? {} : { cacheDir: cacheRoot }),
+  const ctx: OutputContext = {
+    renderPage: renderPaged,
+    build: outputBuildOf({ root, workers, themeRoot, ...(themeSocial === undefined ? {} : { themeSocial }), ...(cacheRoot === undefined ? {} : { cacheRoot }), kinds: activeKinds }),
+    report: (d) => diagnostics.report(d),
   };
-  if (cacheRoot !== undefined) registerOutputCacheKinds(outputBuild, activeKinds);
-  const ctx: OutputContext = { renderPage: renderPaged, build: outputBuild, report: (d) => diagnostics.report(d) };
 
   // Outputs run in memory and the plugins' `outputs` hooks run on what they produced, so every path is checked before
   // anything is written.
@@ -904,8 +902,9 @@ export async function build(options: BuildOptions): Promise<BuildResultWithoutCo
   renderedHtml.clear();
   cachedRenders.clear();
 
+  const persistIndex = options.searchIndex === true || cacheRoot !== undefined;
   const searchFinding = (diagnostic: Diagnostic): void => diagnostics.report(diagnostic);
-  const searchState = await searchBuildOf({ root, site, diagnose: options.diagnose === true, cache: cacheRoot !== undefined, report: searchFinding });
+  const searchState = await searchBuildOf({ root, site, diagnose: options.diagnose === true, cache: persistIndex, report: searchFinding });
 
   let hookedOutputs: Awaited<ReturnType<typeof runOutputsHooks>> | undefined = await runOutputsHooks(
     code.plugins,
@@ -940,6 +939,7 @@ export async function build(options: BuildOptions): Promise<BuildResultWithoutCo
   // Only `pending` keeps the files from here on, and it lets go of each as it is written.
   hookedOutputs = undefined;
   owners.clear();
+  resolvedOwners.clear();
   produced.length = 0;
   const outputsMs = performance.now() - outputsStartedAt - (renderMs - rendersBeforeOutputs);
 
@@ -1038,7 +1038,7 @@ export async function build(options: BuildOptions): Promise<BuildResultWithoutCo
     };
 
     await commit(staging, out);
-    if (cacheRoot !== undefined) await persistSearchIndex(root, searchState.index);
+    if (persistIndex) await persistSearchIndex(root, searchState.index);
     // The lock is a promise about what this build published, so only a clean build writes it.
     if (options.updateUrls === true && !findings.some((finding) => finding.severity === "error")) {
       await writeUrlsLock(root, model.urls.next);

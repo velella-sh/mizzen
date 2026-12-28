@@ -2969,6 +2969,7 @@ export async function main(args: readonly string[], io: Io = {}): Promise<number
         cacheKinds: cacheControls.cacheKinds,
         ...(cacheControls.cacheMaxBytes === undefined ? {} : { cacheMaxBytes: cacheControls.cacheMaxBytes }),
         contents: options.diagnose === true,
+        searchIndex: true,
         ...(options.workers === undefined ? {} : { workers: options.workers }),
         ...(options.updateUrls === true ? { updateUrls: true } : {}),
         ...(options.report === true ? { report: true } : {}),
