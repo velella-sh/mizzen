@@ -895,6 +895,7 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
         };
 
   // Every page's render is in the output files now; the per-page copies are not needed to write them.
+  renderRun?.clear();
   renderedHtml.clear();
   cachedRenders.clear();
 

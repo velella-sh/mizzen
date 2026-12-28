@@ -119,6 +119,13 @@ test("parallel outputs return the same files, diagnostics, and output order as o
 
 test("parallel outputs actually run in worker threads for a large site, and stay in this thread for a small one", async () => {
   const dir = outputsFolder({
+    "main.ts": `export const main = {
+  name: "main",
+  async run(site, ctx) {
+    return [{ path: "main-workers.txt", contents: String(ctx.build.workers) }];
+  },
+};
+`,
     "where.ts": `import { threadId } from "node:worker_threads";
 
 export const where = {
@@ -134,15 +141,22 @@ export const where = {
     const entries = await entriesOf(dir);
     const large = siteOf(MIN_OUTPUT_WORKER_SITE_BYTES + 1024);
     const small = siteOf(16);
+    const whereOf = (runs: Awaited<ReturnType<typeof runOutputs>>) =>
+      String(runs.find((run) => run.name === "where")!.files[0]!.contents);
+    const mainWorkers = (runs: Awaited<ReturnType<typeof runOutputs>>) =>
+      String(runs.find((run) => run.name === "main")!.files[0]!.contents);
     const serial = await runOutputs(options(dir, entries, large, 1));
-    assert.match(String(serial[0]!.files[0]!.contents), /^0:/, "one worker runs in the main thread");
+    assert.match(whereOf(serial), /^0:1:/, "one worker runs in the main thread and sees one worker");
+    assert.equal(mainWorkers(serial), "1");
     const parallel = await runOutputs(options(dir, entries, large, 4));
-    const parallelParts = String(parallel[0]!.files[0]!.contents).split(":");
+    const parallelParts = whereOf(parallel).split(":");
     assert.notEqual(parallelParts[0], "0", "a large site runs the parallel output in a worker thread");
     assert.equal(parallelParts[1], "1", "an output worker sees a one-worker build budget, not the parent's full count");
     assert.equal(parallelParts[2], String((large.data.blob as string).length));
+    assert.equal(mainWorkers(parallel), "3", "main outputs get the worker budget left after the output pool's share");
     const belowThreshold = await runOutputs(options(dir, entries, small, 4));
-    assert.match(String(belowThreshold[0]!.files[0]!.contents), /^0:/, "a small site stays in the main thread");
+    assert.match(whereOf(belowThreshold), /^0:1:/, "a small site stays in the main thread and a parallel output still sees one worker");
+    assert.equal(mainWorkers(belowThreshold), "4", "a serial main output keeps the full worker budget");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

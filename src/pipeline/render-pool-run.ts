@@ -67,6 +67,11 @@ export class RenderPoolRun {
     this.#maybeClose();
   }
 
+  /** Releases the memoized prefetched results once every output has asked for its pages. */
+  clear(): void {
+    this.#prefetched.clear();
+  }
+
   /** Closes the pool once; safe to call more than once. */
   close(): Promise<void> {
     if (this.#closing === undefined) this.#closing = this.#pool.close();

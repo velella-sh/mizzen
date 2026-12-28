@@ -205,7 +205,9 @@ nothing starts a thread. With more than one worker:
   only files and report through `ctx.report`; they never call `ctx.renderPage`. The pool has at most `--workers`
   threads and is skipped for sites whose serialized model is under 64 KiB, where starting threads would cost more than
   the work. Results merge in output order, so files, duplicate-path ownership, diagnostics order, and exit codes are the
-  ones a one-worker build writes.
+  ones a one-worker build writes. Each output worker and each parallel output sees `ctx.build.workers` as `1`, and
+  main-thread outputs beside the pool receive the remaining budget (`max(1, workers - pool workers)`), so a
+  social-image output does not start another full pool on top.
 - `mizzen build --diagnose` records the pool's `workers` timings in the profile: `count`, `spawnMs`, `transferMs`,
   `initMs`, and `renderWaitMs`. `node scripts/bench-data.ts --workers <n|auto>` records the same object inside the
   benchmark's `timings.workers`. `--profile` collects a V8 CPU profile in the main process and therefore runs one

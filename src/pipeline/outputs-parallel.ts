@@ -124,9 +124,10 @@ async function runSerial(options: OutputScheduleOptions): Promise<ScheduledOutpu
     const startedAt = performance.now();
     const beforeRender = options.renderMs();
     const diagnostics: Diagnostic[] = [];
+    const build = entry.output.parallel === true ? { ...options.build, workers: 1 } : options.build;
     const files = await entry.output.run(
       options.site,
-      ctxFor(options.renderPage, options.build, diagnostics),
+      ctxFor(options.renderPage, build, diagnostics),
     );
     runs.push({
       name: entry.output.name,
@@ -287,6 +288,8 @@ export async function runOutputs(options: OutputScheduleOptions): Promise<Schedu
 
   const results: (ScheduledOutputRun | undefined)[] = new Array(options.entries.length);
   const errors = new Map<number, unknown>();
+  const poolWorkers = Math.min(options.workers, tasks.length);
+  const mainBuild: OutputBuild = { ...options.build, workers: Math.max(1, options.workers - poolWorkers) };
   const pool = runWorkerPool(options, shared, tasks, results, errors);
   for (const [index, entry] of options.entries.entries()) {
     if (entry.output.parallel === true) continue;
@@ -297,7 +300,7 @@ export async function runOutputs(options: OutputScheduleOptions): Promise<Schedu
     try {
       const files = await entry.output.run(
         options.site,
-        ctxFor(options.renderPage, options.build, diagnostics),
+        ctxFor(options.renderPage, mainBuild, diagnostics),
       );
       results[index] = {
         name: entry.output.name,
