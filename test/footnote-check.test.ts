@@ -163,3 +163,9 @@ test("HTML pages are not scanned for footnote references", async () => {
   const { reported } = await run(site([html]));
   assert.deepEqual(reported, []);
 });
+
+test("a page with no reference marker is skipped", async () => {
+  assert.deepEqual(unresolvedFootnotes("A [link](/x) and a carets ^ here.\n", FILE, 1), []);
+  const { reported } = await run(site([page("/plain/", "A [link](/x) and no footnotes.\n", "plain.md")]));
+  assert.deepEqual(reported, []);
+});
