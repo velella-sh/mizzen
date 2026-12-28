@@ -139,6 +139,15 @@ test("--workers parses numbers and auto, refuses bad values, and records the poo
   for (const ms of [workers.spawnMs, workers.transferMs, workers.initMs, workers.renderWaitMs]) {
     assert.ok(Number.isFinite(ms) && ms >= 0, "worker timings are non-negative milliseconds");
   }
+
+  const dir = mkdtempSync(join(tmpdir(), "bench-profile-workers-"));
+  try {
+    const refused = spawnSync(process.execPath, ["--no-warnings", script, "--records", "30", "--runs", "1", "--profile", dir, "--workers", "2"], { encoding: "utf8" });
+    assert.equal(refused.status, 2, "the per-output CPU profile refuses workers above one");
+    assert.match(refused.stderr, /--profile.*--workers above 1/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("--cases runs only the named cases, so the 50,000-record job can run a cold build alone", () => {

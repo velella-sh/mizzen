@@ -15,7 +15,8 @@
 //                                `--write-ratchet <file>` writes the tightened ratchet back when nothing loosened.
 //        [--report saved.json]   with --report, check that saved report instead of measuring again (the gate test does this)
 //        [--profile dir]         instead of the gate: profile the cold build and the one-record build at the first --records
-//                                count, write one V8 CPU profile each into dir, and print the time per output (src/outputs/*.ts)
+//                                count in one process, write one V8 CPU profile each into dir, and print the time per output
+//                                (src/outputs/*.ts); cannot be combined with --workers above 1
 //        --workers n|auto        run the measured builds with worker threads (default: 1); the benchmark report then
 //                                carries the pool's spawn/transfer/init/render-wait timings under timings.workers.
 import { spawnSync } from "node:child_process";
@@ -452,18 +453,12 @@ export interface ProfileSummary {
 }
 
 /** Profiles the cold build and the one-record build at one record count; the profiles are written into `dir`. */
-export function profile(options: { records: number; theme: string; dir: string; workers?: string }): ProfileSummary {
+export function profile(options: { records: number; theme: string; dir: string }): ProfileSummary {
   const parent = mkdtempSync(join(tmpdir(), "mizzen-bench-profile-"));
   try {
     const root = join(parent, "site");
     write(root, options.records);
-    const base = {
-      root,
-      out: join(parent, "out"),
-      cacheDir: join(parent, "cache"),
-      theme: options.theme,
-      ...(options.workers === undefined ? {} : { workers: options.workers }),
-    };
+    const base = { root, out: join(parent, "out"), cacheDir: join(parent, "cache"), theme: options.theme };
     mkdirSync(options.dir, { recursive: true });
     const cold = runChild({ ...base, cache: false, profile: { dir: options.dir, name: `cold-${options.records}` } });
     runChild({ ...base, cache: true }); // fills the cache; not profiled
@@ -623,8 +618,9 @@ if (process.argv[1] && fileURLToPath(new URL(`file://${process.argv[1]}`)) === S
       if (process.env.GITHUB_STEP_SUMMARY !== undefined) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Performance budget ratchet\n\n${table}`);
     }
     const workersArg = named.get("workers");
+    let workers: number | undefined;
     try {
-      parseWorkers(workersArg);
+      workers = parseWorkers(workersArg);
     } catch (error) {
       if (error instanceof ReportRefused) {
         console.error(error.message);
@@ -632,10 +628,14 @@ if (process.argv[1] && fileURLToPath(new URL(`file://${process.argv[1]}`)) === S
       }
       throw error;
     }
-    mkdirSync(tmpdir(), { recursive: true });
     const profileDir = named.get("profile");
+    if (profileDir !== undefined && workers !== undefined && workers !== 1) {
+      console.error("--profile runs the measured build in one process and cannot be combined with --workers above 1.");
+      process.exit(2);
+    }
+    mkdirSync(tmpdir(), { recursive: true });
     if (profileDir !== undefined) {
-      const summary = profile({ records: records[0] as number, theme, dir: profileDir, ...(workersArg === undefined ? {} : { workers: workersArg }) });
+      const summary = profile({ records: records[0] as number, theme, dir: profileDir });
       writeFileSync(join(profileDir, `profile-${summary.records}.json`), `${JSON.stringify(summary, null, 2)}\n`);
       console.log(JSON.stringify(summary, null, 2));
       process.exit(0);

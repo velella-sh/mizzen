@@ -38,7 +38,8 @@ import { planInvalidation, formatActionableBuildReport, type InvalidationPlan } 
 import { pruneRenderCache, pruneRenderEntries, readRenderInputs, recordKeyOf, recordShapeOf, renderCache, renderPageKey, writeRenderInputs, type RenderCache, type RenderCacheEntry } from "./render-cache.ts";
 import { EXAMPLES_LOCK_FILE, pinnedExamplesOf, readExamplesLock } from "../examples/pinned.ts";
 import { plannedSocialImages } from "../social/plan.ts";
-import { createRenderPool, renderOnePage, type RenderPool, type RenderedPage } from "./parallel.ts";
+import { createRenderPool, isRenderClosedError, renderOnePage, type RenderPool, type RenderedPage } from "./parallel.ts";
+import { RenderPoolRun } from "./render-pool-run.ts";
 import { buildPageTools, TOOL_ISLANDS_KEY } from "../tools/props.ts";
 import { placeholderDiagnostics } from "./placeholder-diagnostic.ts";
 import { buildStageReport, themeDigest, type BuildStageFacts } from "./stages.ts";
@@ -708,23 +709,8 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
   // Reading the site and preparing the build is over; what is left is rendering pages, running the outputs, and writing.
   const dataMs = performance.now() - startedAt;
 
-  const docPages = site.pages.filter((page) => page.kind === "doc");
-  const docPageUrls = new Set(docPages.map((page) => page.url));
-  const settledDocPages = new Set<string>();
-  const prefetchedRenders = new Map<string, Promise<RenderedPage>>();
-  let poolClosing: Promise<void> | undefined;
   let pool: RenderPool | undefined;
-  const closePool = (): Promise<void> => {
-    if (pool === undefined) return Promise.resolve();
-    if (poolClosing === undefined) poolClosing = pool.close();
-    return poolClosing;
-  };
-  const markDocSettled = (page: Page): void => {
-    if (!docPageUrls.has(page.url)) return;
-    settledDocPages.add(page.url);
-    if (settledDocPages.size === docPageUrls.size) void closePool();
-  };
-
+  let renderRun: RenderPoolRun | undefined;
   // With one worker, pages render in this process exactly as before. With more, the pool starts rendering the doc
   // pages the html output will ask for while the outputs are still being loaded, then serves them from its results.
   // A pool that renders a page nobody asks for reports nothing: reporting happens when an output asks for the page.
@@ -741,18 +727,12 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
       ...(options.defaultLayout === undefined ? {} : { defaultLayout: options.defaultLayout }),
       workers,
     });
-    for (const page of docPages) {
-      if (cachedRenders.has(page.url)) settledDocPages.add(page.url);
-    }
-    if (site.config.outputs.html !== false) {
-      for (const page of docPages) {
-        if (cachedRenders.has(page.url)) continue;
-        const rendered = pool.render(page);
-        prefetchedRenders.set(page.url, rendered);
-        void rendered.then(() => markDocSettled(page), () => markDocSettled(page));
-      }
-    }
-    if (settledDocPages.size === docPageUrls.size) void closePool();
+    renderRun = new RenderPoolRun({
+      pool,
+      docPages: site.pages.filter((page) => page.kind === "doc"),
+      cachedPages: cachedRenders,
+      prefetch: site.config.outputs.html !== false,
+    });
   }
 
   // Outputs may ask for the same page: render it once and report its diagnostics once.
@@ -794,7 +774,7 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
         cachedRenders.delete(page.url);
         cachedPages += 1;
         reportRendered(cached, page);
-        markDocSettled(page);
+        renderRun?.markSettled(page);
         return withCss({
           html: cached.html,
           css: cached.css,
@@ -805,7 +785,7 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
       const renderStartedAt = performance.now();
       try {
         let rendered: RenderedPage;
-        const prefetched = prefetchedRenders.get(page.url);
+        const prefetched = renderRun?.prefetched(page.url);
         if (prefetched !== undefined) {
           const waitStarted = performance.now();
           try {
@@ -813,15 +793,17 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
           } finally {
             workerRenderWaitMs += performance.now() - waitStarted;
           }
-        } else if (pool === undefined || poolClosing !== undefined) {
+        } else if (renderRun === undefined || renderRun.closing) {
           rendered = renderOnePage(registry, renderSite, page, options.defaultLayout, socialPages);
         } else {
           const waitStarted = performance.now();
           try {
-            rendered = await pool.render(page);
-          } catch (error) {
-            if (poolClosing === undefined) throw error;
-            rendered = renderOnePage(registry, renderSite, page, options.defaultLayout, socialPages);
+            try {
+              rendered = await renderRun.render(page);
+            } catch (error) {
+              if (!isRenderClosedError(error)) throw error;
+              rendered = renderOnePage(registry, renderSite, page, options.defaultLayout, socialPages);
+            }
           } finally {
             workerRenderWaitMs += performance.now() - waitStarted;
           }
@@ -840,7 +822,7 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
         return await withCss(rendered);
       } finally {
         renderMs += performance.now() - renderStartedAt;
-        markDocSettled(page);
+        renderRun?.markSettled(page);
       }
     })();
     renderedHtml.set(page.url, pending);
@@ -892,14 +874,13 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
       for (const diagnostic of run.diagnostics) diagnostics.report(diagnostic);
     }
   } finally {
-    await closePool();
+    await renderRun?.close();
   }
   const poolTimings = pool?.timings();
   const workerTimings: BuildProfileWorkers | undefined =
     poolTimings === undefined ? undefined : { ...poolTimings, renderWaitMs: workerRenderWaitMs };
 
   // Every page's render is in the output files now; the per-page copies are not needed to write them.
-  prefetchedRenders.clear();
   renderedHtml.clear();
   cachedRenders.clear();
 

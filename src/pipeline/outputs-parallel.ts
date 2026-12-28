@@ -19,6 +19,7 @@ import type { Page, Site } from "../contracts/content.ts";
 import type { Diagnostic } from "../contracts/diagnostic.ts";
 import type { Output, OutputBuild, OutputContext, OutputFile } from "../contracts/output.ts";
 import { OWN_EXTENSION } from "../runtime/modules.ts";
+import { pagefindFactsOf, recordPagefindFacts, type PagefindFacts } from "../outputs/search-index.ts";
 import type { LoadedOutput } from "./outputs-load.ts";
 
 /** Below this serialized site size the output work is too small to pay for cloning and starting output workers. */
@@ -66,7 +67,15 @@ interface SerializedError {
 }
 
 type ResultMessage =
-  | { readonly type: "result"; readonly id: number; readonly files: readonly OutputFile[]; readonly diagnostics: readonly Diagnostic[]; readonly ms: number }
+  | {
+      readonly type: "result";
+      readonly id: number;
+      readonly files: readonly OutputFile[];
+      readonly diagnostics: readonly Diagnostic[];
+      readonly ms: number;
+      /** Pagefind's facts, when the output recorded them in the worker that ran it. */
+      readonly pagefind?: PagefindFacts;
+    }
   | { readonly type: "error"; readonly id: number; readonly error: SerializedError };
 
 interface PoolSlot {
@@ -219,6 +228,7 @@ async function runWorkerPool(
     slot.current = undefined;
     active -= 1;
     if (message.type === "result") {
+      if (message.pagefind !== undefined) recordPagefindFacts(options.site, message.pagefind);
       results[current.taskIndex] = {
         name: current.entry.output.name,
         files: message.files,
@@ -362,7 +372,15 @@ async function startWorker(): Promise<void> {
             throw new Error("it returned a file without a string path and string or byte contents.");
           }
         }
-        port.postMessage({ type: "result", id, files, diagnostics, ms } satisfies ResultMessage);
+        const pagefind = pagefindFactsOf(site);
+        port.postMessage({
+          type: "result",
+          id,
+          files,
+          diagnostics,
+          ms,
+          ...(pagefind === undefined ? {} : { pagefind }),
+        } satisfies ResultMessage);
       } catch (error) {
         port.postMessage({ type: "error", id, error: serializeError(error) } satisfies ResultMessage);
       }

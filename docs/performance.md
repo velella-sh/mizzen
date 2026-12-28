@@ -208,7 +208,8 @@ nothing starts a thread. With more than one worker:
   ones a one-worker build writes.
 - `mizzen build --diagnose` records the pool's `workers` timings in the profile: `count`, `spawnMs`, `transferMs`,
   `initMs`, and `renderWaitMs`. `node scripts/bench-data.ts --workers <n|auto>` records the same object inside the
-  benchmark's `timings.workers`, and `--profile` prints it with the rest of the build timings.
+  benchmark's `timings.workers`. `--profile` collects a V8 CPU profile in the main process and therefore runs one
+  worker; it refuses `--workers` above 1 instead of reporting an incomplete per-output table.
 
 Measured on the generated 1,000-record data fixture (`scripts/bench-data.ts --records 1000 --runs 1 --cases cold
 --workers N` on a 10-core Apple M5, Node 22.23.1; one cold build per row, so wall times are one sample):

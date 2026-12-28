@@ -294,9 +294,16 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+class RenderPoolClosedError extends Error {}
+
 /** What a `render` waiting on a pool that closed or cancelled its work is rejected with. */
 function closedError(page: Page): Error {
-  return new Error(`render: the pool closed before ${page.url} was rendered.`);
+  return new RenderPoolClosedError(`render: the pool closed before ${page.url} was rendered.`);
+}
+
+/** True for a render rejected because the pool closed before its page was rendered, not for a worker timeout. */
+export function isRenderClosedError(error: unknown): error is Error {
+  return error instanceof RenderPoolClosedError;
 }
 
 /** The diagnostic id a page that missed the render deadline is rejected with. */

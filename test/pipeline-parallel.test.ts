@@ -8,7 +8,7 @@ import { parseArgs } from "../src/cli/index.ts";
 import type { Diagnostic, Page } from "../src/contracts/index.ts";
 import { buildModel } from "../src/model/build.ts";
 import { build } from "../src/pipeline/build.ts";
-import { createRenderPool, type RenderPool, type RenderPoolOptions, type RenderedPage } from "../src/pipeline/parallel.ts";
+import { createRenderPool, isRenderClosedError, type RenderPool, type RenderPoolOptions, type RenderedPage } from "../src/pipeline/parallel.ts";
 import { loadRegistry } from "../src/render/registry.ts";
 
 /** The theme that ships in this repository. */
@@ -415,7 +415,10 @@ test("closing the pool cancels queued and in-flight work and settles every waite
       const pending = assert.rejects(pool.render(pages[pages.length - 1]!), /the pool closed before/);
       await pool.close();
       await pending;
-      await assert.rejects(pool.render(pages[0]!), /the pool closed before/);
+      await assert.rejects(
+        pool.render(pages[0]!),
+        (error: unknown) => isRenderClosedError(error) && /the pool closed before/.test(error.message),
+      );
       const after = spansIn(dir).length;
       assert.ok(after < pages.length, "close stopped the prefetch queue instead of draining it");
       await sleep(150);

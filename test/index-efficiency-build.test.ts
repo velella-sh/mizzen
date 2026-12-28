@@ -140,6 +140,35 @@ test("Pagefind reuses the files it wrote for the same documents, with the same b
   }
 });
 
+test("a parallel output worker returns Pagefind facts to the main build report", async () => {
+  const parent = mkdtempSync(join(tmpdir(), "index-efficiency-parallel-"));
+  try {
+    const theme = join(parent, "theme");
+    tree(theme, THEME);
+    const root = join(parent, "site");
+    tree(root, {
+      "mizzen.yml": "title: Efficiency\nurl: https://example.org\ndefaults:\n  - path: \"\"\n    values:\n      layout: doc\n",
+      "index.md": `---\ntitle: Home\n---\n\n${"Long page body for the worker threshold. ".repeat(2500)}\n`,
+      "guide/install.md": "---\ntitle: Install\n---\n\nInstall the package and build the site.\n",
+    });
+    const out = join(parent, "out");
+    const cacheDir = join(parent, "cache");
+    const options = { root, out, themeRoot: theme, defaultLayout: "doc", cache: true, cacheDir, diagnose: true, workers: 2 };
+    const first = await build(options);
+    assert.deepEqual(first.diagnostics.filter((entry) => entry.severity === "error"), []);
+    assert.equal(first.timings?.workers?.count, 2, "the site crossed the output worker threshold");
+    assert.deepEqual(first.search?.pagefind, { mode: "records", records: 2, reused: false });
+
+    writeFileSync(join(root, "note.txt"), "a new asset file forces the whole-build cache to miss\n");
+    const second = await build(options);
+    assert.deepEqual(second.diagnostics.filter((entry) => entry.severity === "error"), []);
+    assert.notEqual(second.timings, undefined, "the second build ran, rather than restoring the whole-build cache");
+    assert.deepEqual(second.search?.pagefind, { mode: "records", records: 2, reused: true }, "the reused Pagefind facts cross the worker boundary");
+  } finally {
+    rmSync(parent, { recursive: true, force: true });
+  }
+});
+
 test("the Pagefind cache misses on an absent, malformed, or escaping entry and round-trips a real one", async () => {
   const parent = mkdtempSync(join(tmpdir(), "index-efficiency-cache-"));
   try {
