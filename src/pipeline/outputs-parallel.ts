@@ -303,6 +303,9 @@ export async function runOutputs(options: OutputScheduleOptions): Promise<Schedu
   const poolWorkers = Math.min(options.workers, tasks.length);
   const mainBuild: OutputBuild = { ...options.build, workers: Math.max(1, options.workers - poolWorkers) };
   const pool = runWorkerPool(options, shared, tasks, results, errors);
+  // Attach a handler now: if worker creation fails while a main output is awaited, the pool promise must not become an
+  // unhandled rejection before the `await pool` below rethrows it.
+  void pool.catch(() => undefined);
   for (const [index, entry] of options.entries.entries()) {
     if (entry.output.parallel === true) continue;
     if ([...errors.keys()].some((failed) => failed < index)) break;
