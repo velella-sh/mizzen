@@ -144,7 +144,7 @@
     {
       "id": "pipeline-cache-stale-guard",
       "path": "src/pipeline/cache.ts",
-      "line": 431,
+      "line": 416,
       "column": 10,
       "status": "scheduled",
       "owner": "mizzen-maintainers",
