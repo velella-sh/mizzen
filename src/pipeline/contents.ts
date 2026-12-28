@@ -23,7 +23,8 @@ import type {
 } from "../contracts/content-manifest.ts";
 import type { SourcePos } from "../contracts/source.ts";
 import { CONTENT_MANIFEST_VERSION } from "../contracts/version.ts";
-import { runLimited } from "./writes.ts";
+import { isOutputPath, runLimited } from "./writes.ts";
+export { isOutputPath as isContentPath } from "./writes.ts";
 
 /** Where `mizzen build --diagnose` writes the manifest, relative to the site root. */
 export const CONTENT_MANIFEST_PATH = ".mizzen/contents.json";
@@ -31,13 +32,6 @@ export const CONTENT_MANIFEST_PATH = ".mizzen/contents.json";
 /** Compares by code point, never by locale. */
 function byCodePoint(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
-}
-
-/** True for a path the manifest may name: relative, `/`-separated, and with no empty, `.`, or `..` segment. */
-export function isContentPath(path: string): boolean {
-  if (path === "" || path.startsWith("/") || path.includes("\\") || /^[A-Za-z]:/.test(path)) return false;
-  if (/[\u0000-\u001f\u007f]/.test(path)) return false;
-  return path.split("/").every((segment) => segment !== "" && segment !== "." && segment !== "..");
 }
 
 /** SHA-256 of the bytes, as 64 lowercase hex characters. */
@@ -65,7 +59,7 @@ export interface ContentManifestInput {
  * cache is off and no blob was stored or reused.
  */
 export async function contentManifestOf(input: ContentManifestInput): Promise<ContentManifest> {
-  const paths = [...new Set(input.files)].filter(isContentPath).sort(byCodePoint);
+  const paths = [...new Set(input.files)].filter(isOutputPath).sort(byCodePoint);
   const found: (ContentManifestFile | undefined)[] = new Array(paths.length);
   await runLimited(paths, HASH_CONCURRENCY, async (path, index) => {
     let bytes: Uint8Array;
@@ -136,7 +130,7 @@ function fileProblems(value: unknown, path: string, positions: ContentPositions 
   if (Object.keys(value).some((key) => !(FILE_KEYS as readonly string[]).includes(key))) {
     problems.push(problem(path, "content.unknown-key", "A file names only path, sha256, and bytes.", at(path)));
   }
-  if (typeof value["path"] !== "string" || !isContentPath(value["path"])) {
+  if (typeof value["path"] !== "string" || !isOutputPath(value["path"])) {
     problems.push(
       problem(
         `${path}/path`,

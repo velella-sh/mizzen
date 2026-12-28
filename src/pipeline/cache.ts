@@ -278,42 +278,22 @@ function isEntryFile(value: unknown): value is CacheEntryFile {
  * moves aside.
  */
 export async function cacheEntryState(cacheRoot: string, key: string): Promise<CacheEntryState> {
+  if (!KEY.test(key)) return "missing";
   const entry = join(cacheRoot, key);
   const text = await readFile(join(entry, "manifest.json"), "utf8").catch(() => undefined);
   if (text === undefined) return (await stat(entry).catch(() => undefined)) === undefined ? "missing" : "corrupt";
-  let manifest: unknown;
-  try {
-    manifest = JSON.parse(text);
-  } catch {
-    return "corrupt";
-  }
-  if (!isCacheRecord(manifest)) return "corrupt";
-  if (typeof manifest["version"] !== "number" || !Number.isInteger(manifest["version"])) return "corrupt";
-  if (manifest["version"] !== CACHE_FORMAT) return "incompatible";
-  if (manifest["key"] !== key || typeof manifest["engine"] !== "string" || !Array.isArray(manifest["files"]) || !Array.isArray(manifest["diagnostics"])) {
-    return "corrupt";
-  }
-  if (!manifest["files"].every(isEntryFile)) return "corrupt";
-  if (manifest["searchIndex"] !== undefined && !isCacheHash(manifest["searchIndex"])) return "corrupt";
-  const files = manifest["files"] as CacheEntryFile[];
-  const payload: CachePayload = {
-    version: manifest["version"] as number,
-    key: manifest["key"] as string,
-    engine: manifest["engine"] as string,
-    files,
-    diagnostics: manifest["diagnostics"] as readonly Diagnostic[],
-    ...(manifest["searchIndex"] === undefined ? {} : { searchIndex: manifest["searchIndex"] as string }),
-  };
-  if (manifest["checksum"] !== checksumOf(payload)) return "corrupt";
+  const read = readManifest(text, key);
+  if ("reason" in read) return read.reason;
+  const manifest = read.manifest;
   const sizes = new Map<string, number>();
-  for (const file of files) sizes.set(file.sha256, file.bytes);
+  for (const file of manifest.files) sizes.set(file.sha256, file.bytes);
   for (const [blob, bytes] of sizes) {
     const info = await stat(join(artifactsDir(cacheRoot), blob)).catch(() => undefined);
     if (info === undefined || info.size !== bytes) return "corrupt";
   }
-  if (payload.searchIndex !== undefined) {
+  if (manifest.searchIndex !== undefined) {
     const index = await readFile(join(entry, "search-index.json"), "utf8").catch(() => undefined);
-    if (index === undefined || hashOf(index) !== payload.searchIndex) return "corrupt";
+    if (index === undefined || hashOf(index) !== manifest.searchIndex) return "corrupt";
   }
   return "valid";
 }
@@ -969,20 +949,8 @@ function isManifest(value: unknown): value is CacheManifest {
   if (typeof manifest.version !== "number" || typeof manifest.key !== "string" || !KEY.test(manifest.key)) return false;
   if (typeof manifest.engine !== "string") return false;
   if (typeof manifest.checksum !== "string" || !KEY.test(manifest.checksum)) return false;
-  if (!Array.isArray(manifest.files)) return false;
-  const filesOk = manifest.files.every(
-    (file): boolean =>
-      typeof file === "object" &&
-      file !== null &&
-      typeof (file as CacheEntryFile).path === "string" &&
-      typeof (file as CacheEntryFile).sha256 === "string" &&
-      KEY.test((file as CacheEntryFile).sha256) &&
-      typeof (file as CacheEntryFile).bytes === "number" &&
-      Number.isInteger((file as CacheEntryFile).bytes) &&
-      (file as CacheEntryFile).bytes >= 0,
-  );
-  if (!filesOk) return false;
-  if (manifest.searchIndex !== undefined && (typeof manifest.searchIndex !== "string" || !KEY.test(manifest.searchIndex))) return false;
+  if (!Array.isArray(manifest.files) || !manifest.files.every(isEntryFile)) return false;
+  if (manifest.searchIndex !== undefined && !isCacheHash(manifest.searchIndex)) return false;
   if (!Array.isArray(manifest.diagnostics)) return false;
   return manifest.diagnostics.every(
     (d): boolean =>
@@ -994,6 +962,27 @@ function isManifest(value: unknown): value is CacheManifest {
         (d as Diagnostic).severity === "warning" ||
         (d as Diagnostic).severity === "info"),
   );
+}
+
+/** The manifest parsed from `text`, or why it cannot name an entry `restoreCache` would accept. */
+function readManifest(text: string, key: string): { readonly manifest: CacheManifest } | { readonly reason: "incompatible" | "corrupt" } {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return { reason: "corrupt" };
+  }
+  if (!isCacheRecord(parsed)) return { reason: "corrupt" };
+  const candidate = parsed as Partial<CacheManifest>;
+  if (candidate.version !== CACHE_FORMAT || candidate.engine !== version) return { reason: "incompatible" };
+  if (!isManifest(parsed) || parsed.key !== key) return { reason: "corrupt" };
+  if (parsed.checksum !== checksumOf(parsed)) return { reason: "corrupt" };
+  const seen = new Set<string>();
+  for (const file of parsed.files) {
+    if (seen.has(file.path)) return { reason: "corrupt" };
+    seen.add(file.path);
+  }
+  return { manifest: parsed };
 }
 
 /** An entry that can be restored, or why there is none. */
@@ -1011,25 +1000,9 @@ async function readEntryAt(dir: string, key: string): Promise<EntryRead> {
     return { reason: code === "ENOENT" || code === "ENOTDIR" ? "missing" : "corrupt" };
   }
 
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(text);
-  } catch {
-    return { reason: "corrupt" };
-  }
-  if (typeof parsed !== "object" || parsed === null) return { reason: "corrupt" };
-  const manifest = parsed as Partial<CacheManifest>;
-  if (manifest.version !== CACHE_FORMAT || manifest.engine !== version) return { reason: "incompatible" };
-  if (!isManifest(parsed) || parsed.key !== key) return { reason: "corrupt" };
-  if (parsed.checksum !== checksumOf(parsed)) return { reason: "corrupt" };
-
-  const seen = new Set<string>();
-  for (const file of parsed.files) {
-    if (!isOutputPath(file.path)) return { reason: "corrupt" };
-    if (seen.has(file.path)) return { reason: "corrupt" };
-    seen.add(file.path);
-  }
-  return { entry: { dir, manifest: parsed } };
+  const read = readManifest(text, key);
+  if ("reason" in read) return read;
+  return { entry: { dir, manifest: read.manifest } };
 }
 
 /** Reads and checks the entry for `key`. A key that is not a key can name nothing. */

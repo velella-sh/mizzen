@@ -110,7 +110,7 @@ fixture the profile was recorded from, and `pages` is the doc page count the rec
 | `build-profile.stage` | A stage has an unknown id, is out of canonical order, is duplicated, or is missing. |
 | `build-profile.output` | An output has no name, a non-whole time, or malformed file/byte counts; a largest-output entry is malformed. |
 | `build-profile.substage` | A model substage has an unknown id, is out of canonical order, is duplicated, or is missing. |
-| `build-profile.unsorted` | Outputs do not ascend by name, or bottlenecks do not descend by time. |
+| `build-profile.unsorted` | Outputs do not ascend by name, bottlenecks do not descend by time, or largest outputs are duplicated or out of order. |
 | `build-profile.bottleneck` | A bottleneck has an unknown kind, an empty id, a fractional or negative time, a share outside `0..1`, or there are more than three. |
 | `build-profile.counts` | A count is not a whole number of at least 0, or an unknown count key appears. |
 | `profile-corpus.json` | The file is not well-formed JSON, or a key appears twice. The position is where it stopped. |
