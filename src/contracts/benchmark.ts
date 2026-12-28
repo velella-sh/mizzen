@@ -36,7 +36,7 @@ export interface DataBenchmarkStages {
   readonly outputsMs: number;
   /** Writing the site, the manifest, and the cache entry. */
   readonly writeMs: number;
-  /** Render pool setup and wait times, present when the measured build used workers above 1. */
+  /** Render pool setup and wait times, present when the measured build started a render pool. */
   readonly workers?: DataBenchmarkWorkers;
 }
 

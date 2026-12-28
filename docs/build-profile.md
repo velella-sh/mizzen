@@ -48,7 +48,7 @@ The **report** is `{ version, cached, totalMs, writeMs, stages, outputs, bottlen
 | `outputs` | yes | Every output that ran, ascending by name, with its wall time. Empty on a cache hit. |
 | `bottlenecks` | yes | Up to three largest costs, highest first, then by kind and id, each `{ kind, id, ms, share }`. |
 | `counts` | yes | `{ pages, renderedPages, cachedPages }`, so a profile is read with the shape of the site it came from. |
-| `workers` | no | The render pool's timings, present when the build used worker threads (`--workers` above 1): `{ count, spawnMs, transferMs, initMs, renderWaitMs }`. |
+| `workers` | no | The render pool's timings, present when the build started a render pool (`--workers` above 1 and at least one uncached doc page): `{ count, spawnMs, transferMs, initMs, renderWaitMs }`. |
 
 A **stage** is `{ id, ms }`; `id` is one of `config`, `discover`, `front-matter`, `markdown`, `html`, `model`, `render`,
 `outputs`. The model stage is the part of the data phase the per-page stages did not spend; the four phases

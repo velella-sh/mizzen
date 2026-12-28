@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -208,12 +208,64 @@ test("a parallel output's failure is reported with its own error, and renderPage
       /marked parallel and cannot call ctx\.renderPage/,
       "a parallel output cannot ask the main thread to render a page",
     );
+    await assert.rejects(
+      runOutputs(options(dir, renderOnly, site, 1)),
+      /marked parallel and cannot call ctx\.renderPage/,
+      "the serial fallback enforces the same parallel contract as a worker",
+    );
     const dieOnly = entries.filter((entry) => entry.output.name === "die");
     await assert.rejects(
       runOutputs(options(dir, dieOnly, site, 2)),
       /output "die" failed in a worker thread: the worker thread exited with code 7/,
       "a worker that dies names the output it failed",
     );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("when one output worker dies, the surviving worker finishes the remaining parallel outputs", async () => {
+  const dir = outputsFolder({
+    "a.ts": `export const a = {
+  name: "a",
+  parallel: true,
+  async run() {
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    return [{ path: "a.txt", contents: "a" }];
+  },
+};
+`,
+    "die.ts": `export const die = {
+  name: "die",
+  parallel: true,
+  async run() {
+    process.exit(7);
+  },
+};
+`,
+    "mark.ts": `import { writeFileSync } from "node:fs";
+
+export const mark = {
+  name: "mark",
+  parallel: true,
+  async run(site) {
+    writeFileSync(site.data.marker, "mark ran");
+    return [{ path: "mark.txt", contents: "mark" }];
+  },
+};
+`,
+  });
+  try {
+    const marker = join(dir, "marker.txt");
+    const blob = "x".repeat(MIN_OUTPUT_WORKER_SITE_BYTES + 1024);
+    const site = { ...siteOf(blob.length), data: { blob, marker } } as Site;
+    const entries = await entriesOf(dir);
+    await assert.rejects(
+      runOutputs(options(dir, entries, site, 2)),
+      /worker thread exited with code 7/,
+      "the dead worker's output still fails the build with its own error",
+    );
+    assert.equal(readFileSync(marker, "utf8"), "mark ran", "the remaining parallel output ran on the surviving worker");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

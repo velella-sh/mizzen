@@ -108,6 +108,10 @@ function errorOf(data: SerializedError): Error {
   return error;
 }
 
+function blockedRenderPage(name: string): (page: Page) => Promise<string> {
+  return () => Promise.reject(new Error(`output "${name}" is marked parallel and cannot call ctx.renderPage.`));
+}
+
 function ctxFor(renderPage: (page: Page) => Promise<string>, build: OutputBuild, diagnostics: Diagnostic[]): OutputContext {
   return {
     renderPage,
@@ -124,10 +128,12 @@ async function runSerial(options: OutputScheduleOptions): Promise<ScheduledOutpu
     const startedAt = performance.now();
     const beforeRender = options.renderMs();
     const diagnostics: Diagnostic[] = [];
-    const build = entry.output.parallel === true ? { ...options.build, workers: 1 } : options.build;
+    const parallel = entry.output.parallel === true;
+    const build = parallel ? { ...options.build, workers: 1 } : options.build;
+    const renderPage = parallel ? blockedRenderPage(entry.output.name) : options.renderPage;
     const files = await entry.output.run(
       options.site,
-      ctxFor(options.renderPage, build, diagnostics),
+      ctxFor(renderPage, build, diagnostics),
     );
     runs.push({
       name: entry.output.name,
@@ -358,11 +364,7 @@ async function startWorker(): Promise<void> {
         const startedAt = performance.now();
         const files = await output.run(
           site,
-          ctxFor(
-            () => Promise.reject(new Error(`output "${message.name}" is marked parallel and cannot call ctx.renderPage.`)),
-            workerBuild,
-            diagnostics,
-          ),
+          ctxFor(blockedRenderPage(message.name), workerBuild, diagnostics),
         );
         const ms = performance.now() - startedAt;
         if (!Array.isArray(files)) throw new Error("it returned no list of files.");

@@ -49,7 +49,7 @@ before the next. Nothing about the output changes; only what is alive at once do
 - **Report** — `node`, `platform`, `arch`, optional `cpu` and `theme`, `runs`, and `measurements`. Each measurement has
   `records`, `case` (one of `cold`, `warm`, `one-record`, `search`), `ms`, `peakMb`, and the optional
   `renderedPages`/`cachedPages`/`indexKb`, `cpuMs`/`userMs`/`systemMs`, and `timings` (including an optional `workers`
-  object with the render pool's spawn, transfer, init, and render-wait timings when the measured build used workers).
+  object with the render pool's spawn, transfer, init, and render-wait timings when the measured build started a render pool).
 - **Budget** — optional `note`, `method`, and `margin`, and a `budgets` map from a record count to its cases, each a row
   of `ms`, optional `cpuMs`, `peakMb`, and optional `indexKb`.
 

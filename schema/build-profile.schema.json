@@ -96,7 +96,7 @@
     },
     "workers": {
       "type": "object",
-      "description": "The render pool's setup and wait times, present when the build used worker threads (`workers` above 1).",
+      "description": "The render pool's setup and wait times, present when the build started a render pool (`workers` above 1 with at least one uncached doc page).",
       "required": ["count", "spawnMs", "transferMs", "initMs", "renderWaitMs"],
       "additionalProperties": false,
       "properties": {

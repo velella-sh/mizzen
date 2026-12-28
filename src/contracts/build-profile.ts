@@ -80,7 +80,7 @@ export interface BuildProfileReport {
   /** Up to three largest costs, highest first, then by id; empty when the build measured no time. */
   readonly bottlenecks: readonly BuildProfileBottleneck[];
   readonly counts: BuildProfileCounts;
-  /** Worker setup and render wait, present when the build used a render pool (`workers` above 1). */
+  /** Worker setup and render wait, present when the build started a render pool (`workers` above 1 with an uncached doc page). */
   readonly workers?: BuildProfileWorkers;
 }
 
