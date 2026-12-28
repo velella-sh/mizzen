@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -286,6 +286,50 @@ test(
       assert.equal(entryDate(xml, "https://x.io/guide/install/"), "2026-10-05T08:30:00.000Z");
       const status = statuses(await translationsFile(model, siteRoot));
       assert.equal(status.get("/guide/install/\u0000fa"), "stale");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  },
+);
+
+test(
+  "a merge conflict resolution keeps the merge date and files created in the merge",
+  { skip: hasGit ? false : "git is not installed" },
+  async () => {
+    const root = repository();
+    try {
+      writeCommit(root, "guide/a.md", "2026-01-01T00:00:00Z", "base\n");
+      const main = execFileSync("git", ["rev-parse", "--abbrev-ref", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+      execFileSync("git", ["checkout", "-q", "-b", "topic"], { cwd: root });
+      writeCommit(root, "guide/a.md", "2026-01-03T00:00:00Z", "topic\n");
+      execFileSync("git", ["checkout", "-q", main], { cwd: root });
+      writeCommit(root, "guide/a.md", "2026-01-02T00:00:00Z", "main\n");
+      const merge = spawnSync("git", ["merge", "topic"], { cwd: root, encoding: "utf8" });
+      assert.notEqual(merge.status, 0, "the two sides conflict");
+      write(root, "guide/a.md", "resolved\n");
+      write(root, "guide/created.md", "created in the merge\n");
+      execFileSync("git", ["add", "-A"], { cwd: root });
+      const mergeEnv = {
+        ...process.env,
+        GIT_AUTHOR_NAME: "Git Dates Test",
+        GIT_AUTHOR_EMAIL: "git-dates@example.com",
+        GIT_COMMITTER_NAME: "Git Dates Test",
+        GIT_COMMITTER_EMAIL: "git-dates@example.com",
+        GIT_AUTHOR_DATE: "2026-01-06T00:00:00Z",
+        GIT_COMMITTER_DATE: "2026-01-06T00:00:00Z",
+      };
+      execFileSync("git", ["commit", "-q", "-m", "merge topic"], { cwd: root, env: mergeEnv });
+
+      const model = site(
+        [
+          page("/guide/a/", { source: { ...POS, file: "guide/a.md" } }),
+          page("/guide/created/", { source: { ...POS, file: "guide/created.md" } }),
+        ],
+        { url: "https://x.io" },
+      );
+      const xml = String((await changesFeed(model, root))[0]?.contents);
+      assert.equal(entryDate(xml, "https://x.io/guide/a/"), "2026-01-06T00:00:00.000Z");
+      assert.equal(entryDate(xml, "https://x.io/guide/created/"), "2026-01-06T00:00:00.000Z");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

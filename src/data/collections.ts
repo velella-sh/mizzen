@@ -36,6 +36,7 @@ import { isExtractedSource, readLockedExtraction } from "./extract.ts";
 import { resolveNpmSource } from "./package-source.ts";
 import { skippedSummary } from "./policy.ts";
 import { fieldPositionsOf, keyPositionsOf, keyText, lineIndex, mappingPairs, nodePos, sourcePosOf } from "./positions.ts";
+import { scanJsonSpans } from "./json-spans.ts";
 import { idOf, plainOf, recordsOfJson } from "./json-records.ts";
 import { readRemoteSource } from "./remote-source.ts";
 import { sourcesOf } from "./sources.ts";
@@ -482,7 +483,8 @@ export function readText(
       return undefined;
     }
     if (recordsPath === undefined) {
-      return recordsOfJson(collection, display, text, jsonValue, idField, diagnostics);
+      const spans = scanJsonSpans(text);
+      if (!spans.hasDuplicateKeys) return recordsOfJson(collection, display, text, jsonValue, idField, diagnostics, spans);
     }
   }
 

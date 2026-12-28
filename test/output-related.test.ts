@@ -356,6 +356,8 @@ test("shared parsing with the source map keeps related.json identical on parser-
     "See https://example.com/x and [shown](/shared/).",
     "See [x][^note].\n\n[^note]: /hidden/\n\n[shown](/shared/).",
     "| a | b |\n|---|---|\n| [shown](/shared/) | c |",
+    "| a | b |\n| --- | --- |\n| [x|y](/hidden/) | z |",
+    "- [x] [ref]\n\n[x]: /hidden/\n[ref]: /r/",
     ":note[hi](/hidden/) and [shown](/shared/)",
     ":::figure[see [hidden](/hidden/)]\n![](/a.png)\n:::",
   ];

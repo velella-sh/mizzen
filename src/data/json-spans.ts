@@ -31,6 +31,8 @@ export interface JsonRootSpans {
   readonly items: readonly JsonItemSpan[];
   /** Object entries, empty for an array or scalar root. */
   readonly entries: readonly JsonFieldSpan[];
+  /** True when any object in the document repeats a key. */
+  readonly hasDuplicateKeys: boolean;
 }
 
 /** True for the four characters JSON allows as insignificant whitespace. */
@@ -47,6 +49,7 @@ function decodeString(raw: string): string {
 export function scanJsonSpans(text: string): JsonRootSpans {
   let at = 0;
   const length = text.length;
+  let duplicateKeys = false;
 
   const skipWhitespace = (): void => {
     while (at < length && isWhitespace(text.charCodeAt(at))) at += 1;
@@ -78,6 +81,7 @@ export function scanJsonSpans(text: string): JsonRootSpans {
     }
     if (code === 0x7b || code === 0x5b) {
       const close = code === 0x7b ? 0x7d : 0x5d;
+      const seen = new Set<string>();
       at += 1;
       skipWhitespace();
       if (text.charCodeAt(at) === close) {
@@ -87,7 +91,9 @@ export function scanJsonSpans(text: string): JsonRootSpans {
       for (;;) {
         skipWhitespace();
         if (code === 0x7b) {
-          scanString();
+          const name = scanString();
+          if (seen.has(name)) duplicateKeys = true;
+          seen.add(name);
           skipWhitespace();
           at += 1; // colon
         }
@@ -115,6 +121,7 @@ export function scanJsonSpans(text: string): JsonRootSpans {
   const scanRecord = (): { readonly end: number; readonly fields: readonly JsonFieldSpan[] } => {
     at += 1; // opening brace
     const fields: JsonFieldSpan[] = [];
+    const seen = new Set<string>();
     skipWhitespace();
     if (text.charCodeAt(at) === 0x7d) {
       at += 1;
@@ -124,6 +131,8 @@ export function scanJsonSpans(text: string): JsonRootSpans {
       skipWhitespace();
       const keyStart = at;
       const name = scanString();
+      if (seen.has(name)) duplicateKeys = true;
+      seen.add(name);
       const keyEnd = at;
       skipWhitespace();
       at += 1; // colon
@@ -151,7 +160,7 @@ export function scanJsonSpans(text: string): JsonRootSpans {
     skipWhitespace();
     if (text.charCodeAt(at) === 0x5d) {
       at += 1;
-      return { kind: "array", start, end: at, items, entries: [] };
+      return { kind: "array", start, end: at, items, entries: [], hasDuplicateKeys: duplicateKeys };
     }
     for (;;) {
       skipWhitespace();
@@ -169,21 +178,24 @@ export function scanJsonSpans(text: string): JsonRootSpans {
         continue;
       }
       at += 1; // closing bracket
-      return { kind: "array", start, end: at, items, entries: [] };
+      return { kind: "array", start, end: at, items, entries: [], hasDuplicateKeys: duplicateKeys };
     }
   }
   if (first === 0x7b) {
     at += 1;
     const entries: JsonFieldSpan[] = [];
+    const seen = new Set<string>();
     skipWhitespace();
     if (text.charCodeAt(at) === 0x7d) {
       at += 1;
-      return { kind: "object", start, end: at, items: [], entries };
+      return { kind: "object", start, end: at, items: [], entries, hasDuplicateKeys: duplicateKeys };
     }
     for (;;) {
       skipWhitespace();
       const keyStart = at;
       const name = scanString();
+      if (seen.has(name)) duplicateKeys = true;
+      seen.add(name);
       const keyEnd = at;
       skipWhitespace();
       at += 1; // colon
@@ -202,9 +214,9 @@ export function scanJsonSpans(text: string): JsonRootSpans {
         continue;
       }
       at += 1; // closing brace
-      return { kind: "object", start, end: at, items: [], entries };
+      return { kind: "object", start, end: at, items: [], entries, hasDuplicateKeys: duplicateKeys };
     }
   }
   const end = skipValue();
-  return { kind: "scalar", start, end, items: [], entries: [] };
+  return { kind: "scalar", start, end, items: [], entries: [], hasDuplicateKeys: duplicateKeys };
 }

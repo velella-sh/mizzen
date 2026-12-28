@@ -53,7 +53,7 @@ const WORDS = new Intl.Segmenter("en", { granularity: "word" });
 const PARSER = unified().use(remarkParse).use(remarkGfm).use(remarkDirective);
 
 /** Constructs the fast prose scanner cannot prove identical to the parser: it leaves them to {@link proseOf}. */
-const FAST_FALLBACK = /[\\<]|!\[|&(?:[a-zA-Z][a-zA-Z0-9]*|#\d+|#x[0-9a-fA-F]+);/u;
+const FAST_FALLBACK = /[\\<]|!\[|&(?:[a-zA-Z][a-zA-Z0-9]*|#\d+|#[xX][0-9a-fA-F]+);/u;
 
 /** A text directive's name, matching the parser's rule that punctuation and whitespace cannot start or end it. */
 const DIRECTIVE_NAME = /^:(?![\s\p{P}\p{S}])(?:[^\s\p{P}\p{S}]|[-_])+/u;
@@ -121,6 +121,8 @@ function containerDirectiveLine(line: string): { readonly kind: "open" | "close"
  * fast path to the subset it can match exactly saves parsing every page twice without changing a word count.
  */
 function fastProse(markdown: string): string | undefined {
+  // CRLF bodies keep their `\r`; let the parser normalize them instead of guessing fence line endings.
+  if (markdown.includes("\r")) return undefined;
   const parts: string[] = [];
   let pending = "";
   const flush = (): void => {
@@ -278,6 +280,8 @@ function fastProse(markdown: string): string | undefined {
       break;
     }
     let content = rawLine.slice(prefixEnd);
+    // Thematic breaks count no prose; let the parser decide every spaced variant.
+    if (/^(?:\*(?:[ \t]*\*){2,}|-(?:[ \t]*-){2,}|_(?:[ \t]*_){2,})[ \t]*$/.test(content)) return undefined;
     const openFence = /^(`{3,}|~{3,})/.exec(content);
     if (openFence !== null) {
       const marker = openFence[1]!;
@@ -341,6 +345,7 @@ function fastProse(markdown: string): string | undefined {
       if (task !== null) content = content.slice(task[0].length);
       if (content.startsWith(":::") || /^::[a-zA-Z]/.test(content)) return undefined;
       if (/^(?:[-+*]|\d{1,9}[.)])[ \t]+/.test(content)) return undefined;
+      if (/^(`{3,}|~{3,})/.test(content) || /^\s*\[[^\]]+\]:/.test(content)) return undefined;
     }
     if (!addInline(content, true)) return undefined;
     pending += " ";

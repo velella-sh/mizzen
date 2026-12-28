@@ -1,5 +1,5 @@
 import type { DataRecord, Diagnostic, RecordPos } from "../contracts/index.ts";
-import { scanJsonSpans, type JsonFieldSpan } from "./json-spans.ts";
+import type { JsonFieldSpan, JsonRootSpans } from "./json-spans.ts";
 import { lineIndex, sourcePosOf, spanOf } from "./positions.ts";
 
 /** A plain own-key copy of a parsed mapping, so a key such as `__proto__` is a field and not the prototype. */
@@ -35,9 +35,9 @@ export function recordsOfJson(
   value: unknown,
   idField: string,
   diagnostics: Diagnostic[],
-): DataRecord[] {
+  spans: JsonRootSpans,
+): DataRecord[] | undefined {
   const index = lineIndex(text);
-  const spans = scanJsonSpans(text);
   const posOf = (start: number, end: number) => spanOf(index, file, start, end);
   if (spans.kind === "scalar") {
     diagnostics.push({
@@ -47,7 +47,7 @@ export function recordsOfJson(
       pos: sourcePosOf(posOf(spans.start, spans.end)),
       help: "Start the file with `- id: …` for a list, or `id:` followed by fields for a mapping.",
     });
-    return [];
+    return undefined;
   }
   const fieldMaps = (fields: readonly JsonFieldSpan[]): { readonly fieldPositions: Record<string, RecordPos>; readonly keyPositions: Record<string, RecordPos> } => {
     const fieldPositions: Record<string, RecordPos> = {};

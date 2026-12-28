@@ -241,7 +241,20 @@ function sharedLinksSafe(markdown: string): boolean {
   if (/(?:^|\n)[^\S\n]*\$\$[^\S\n]*(?=\n|$)/.test(markdown)) return false;
   if (markdown.includes("[^")) return false;
   if (/:\/\/|www\.|@/i.test(markdown)) return false;
+  // GFM task lists and tables can consume or split link syntax differently from the plain parser.
+  if (/(?:^|\n)[^\S\n]*(?:[-+*]|\d{1,9}[.)])[ \t]+\[[ xX]\](?:[ \t]|$)/.test(markdown)) return false;
+  if (markdown.includes("|") && hasTableDelimiter(markdown)) return false;
   return true;
+}
+
+/** True when a line is a GFM table delimiter row; its cells are only dashes and optional colons. */
+function hasTableDelimiter(markdown: string): boolean {
+  for (const line of markdown.split("\n")) {
+    if (!line.includes("|")) continue;
+    const cells = line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|");
+    if (cells.length > 0 && cells.every((cell) => /^[ \t]*:?-{3,}:?[ \t]*$/.test(cell))) return true;
+  }
+  return false;
 }
 
 /** True when a page can contribute a source-map link or claim and so needs a full parse. */

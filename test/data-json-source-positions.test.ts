@@ -95,7 +95,7 @@ test("JSON record diagnostics keep their exact source spans", () => {
 
   const scalarText = '"just a scalar"\n';
   const scalarDiagnostics: Parameters<typeof readText>[5] = [];
-  assert.deepEqual(readText("items", "_data/items.json", "_data/items.json", scalarText, "id", scalarDiagnostics), []);
+  assert.equal(readText("items", "_data/items.json", "_data/items.json", scalarText, "id", scalarDiagnostics), undefined);
   assert.equal(scalarDiagnostics[0]?.id, "data.collection-shape");
   const scalarDoc = parseDocument(scalarText);
   const scalarIndex = lineIndex(scalarText);
@@ -112,4 +112,12 @@ test("JSON record diagnostics keep their exact source spans", () => {
       };
     })(),
   );
+});
+
+test("duplicate JSON object keys keep the invalid-json error instead of loading silently", () => {
+  for (const text of ['[{"id":"a","x":1,"x":2}]', '{"a":{"x":1},"a":{"x":2}}']) {
+    const diagnostics: Parameters<typeof readText>[5] = [];
+    assert.equal(readText("items", "_data/items.json", "_data/items.json", text, "id", diagnostics), undefined, text);
+    assert.equal(diagnostics[0]?.id, "data.invalid-json", text);
+  }
 });

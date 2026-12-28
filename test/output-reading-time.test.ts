@@ -144,6 +144,11 @@ test("simple Markdown prose follows the parser's word rules", () => {
     ["pkg:npm/request and 12:30", 4],
     ["[Reading\nmore](PREDICTED.md)", 2],
     ["<!-- comment -->\nkept", 1],
+    ["foo\r\n```\r\ncode\r\n```\r\nbar\r\n", 2],
+    ["- [foo]: bar", 0],
+    ["___\ntext", 1],
+    ["&#X1F600;", 0],
+    ["- ~~~js\nconst x = 1;\n~~~", 3],
   ];
   for (const [markdown, expected] of cases) assert.equal(countWords(markdown), expected, markdown);
 });

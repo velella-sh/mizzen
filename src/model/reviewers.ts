@@ -180,7 +180,8 @@ function readHistory(root: string): RepoHistory | undefined {
   let text: string;
   try {
     // `--relative` with `-- .` limits the log to `root` and names files relative to it; `-z` keeps odd names unquoted.
-    text = execFileSync("git", ["log", "--relative", "--format=%x01%cI%x02%aN", "--name-only", "-z", "--", "."], {
+    // `--cc` lists the files a merge resolution changed, matching `git log -1 -- <path>`, while ordinary merges stay out.
+    text = execFileSync("git", ["log", "--relative", "--cc", "--format=%x01%cI%x02%aN", "--name-only", "-z", "--", "."], {
       cwd: root,
       encoding: "utf8",
       maxBuffer: GIT_MAX_OUTPUT_BYTES,
