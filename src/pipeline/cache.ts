@@ -52,7 +52,7 @@ import { resolveNpmSource } from "../data/package-source.ts";
 import { sourcesOf } from "../data/sources.ts";
 import { historyPath } from "../data/changes/format.ts";
 import { pruneCacheRetention } from "./cache-retention.ts";
-import { runLimited } from "./writes.ts";
+import { isOutputPath, runLimited } from "./writes.ts";
 
 /** Bumped when the meaning of an entry changes, so an entry written by an older engine is never trusted. */
 export const CACHE_FORMAT = 3;
@@ -252,12 +252,6 @@ function checksumOf(payload: CachePayload): string {
   );
 }
 
-/** True for a path an entry may name: relative, `/`-separated, and with no empty, `.`, or `..` segment. */
-function isInside(path: string): boolean {
-  if (path === "" || path.startsWith("/") || path.includes("\\") || /^[A-Za-z]:/.test(path)) return false;
-  return path.split("/").every((segment) => segment !== "" && segment !== "." && segment !== "..");
-}
-
 /** What an entry folder holds: a usable entry, no entry, unreadable state, or an entry this engine must not read. */
 export type CacheEntryState = "valid" | "missing" | "corrupt" | "incompatible";
 
@@ -273,7 +267,7 @@ function isCacheHash(value: unknown): value is string {
 /** One recorded file: a safe path, its blob key, and the size that makes a truncated store detectable. */
 function isEntryFile(value: unknown): value is CacheEntryFile {
   if (!isCacheRecord(value)) return false;
-  return typeof value["path"] === "string" && isInside(value["path"]) && isCacheHash(value["sha256"]) &&
+  return typeof value["path"] === "string" && isOutputPath(value["path"]) && isCacheHash(value["sha256"]) &&
     typeof value["bytes"] === "number" && Number.isInteger(value["bytes"]) && value["bytes"] >= 0;
 }
 
@@ -1031,7 +1025,7 @@ async function readEntryAt(dir: string, key: string): Promise<EntryRead> {
 
   const seen = new Set<string>();
   for (const file of parsed.files) {
-    if (!isInside(file.path)) return { reason: "corrupt" };
+    if (!isOutputPath(file.path)) return { reason: "corrupt" };
     if (seen.has(file.path)) return { reason: "corrupt" };
     seen.add(file.path);
   }
@@ -1283,7 +1277,7 @@ export async function writeCache(
 ): Promise<CacheWrite | undefined> {
   try {
     if (!KEY.test(key)) return undefined;
-    const sorted = [...files].filter(isInside).sort(byCodePoint);
+    const sorted = [...files].filter(isOutputPath).sort(byCodePoint);
     const precomputed =
       entries === undefined
         ? undefined

@@ -6,18 +6,13 @@
 import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { OutputFile } from "../contracts/output.ts";
+import { isOutputPath } from "../pipeline/writes.ts";
 
 /** The folder under the build cache that holds Pagefind entries. */
 export const PAGEFIND_CACHE_DIR = "search";
 
 /** A digest names one entry and has 64 lower-case hexadecimal characters. */
 const KEY = /^[0-9a-f]{64}$/;
-
-/** True for a path a cache entry may hold: relative, `/`-separated, and with no empty, `.`, or `..` segment. */
-function isInside(path: string): boolean {
-  if (path === "" || path.startsWith("/") || path.includes("\\") || /^[A-Za-z]:/.test(path)) return false;
-  return path.split("/").every((segment) => segment !== "" && segment !== "." && segment !== "..");
-}
 
 /** Compares by code point, never by locale. */
 function byCodePoint(a: string, b: string): number {
@@ -45,7 +40,7 @@ export async function readPagefindCache(
   try {
     const files: OutputFile[] = [];
     for (const path of (await filesUnder(root)).sort(byCodePoint)) {
-      if (!isInside(path)) return undefined;
+      if (!isOutputPath(path)) return undefined;
       files.push({ path, contents: await readFile(join(root, path)) });
     }
     return files.length === 0 ? undefined : files;
@@ -67,7 +62,7 @@ export async function writePagefindCache(
   try {
     await mkdir(staging, { recursive: true });
     for (const file of files) {
-      if (!isInside(file.path)) {
+      if (!isOutputPath(file.path)) {
         await rm(staging, { recursive: true, force: true });
         return;
       }

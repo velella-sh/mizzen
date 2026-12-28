@@ -494,6 +494,14 @@ test("restoreCache reports missing, corrupt, and incompatible entries and never 
     writeFileSync(join(cacheDir, "artifacts", html.sha256), "tampered\n");
     await expectMiss("corrupt");
 
+    // A manifest that names a path with a control character is corrupt even when its checksum matches.
+    const badFiles = blob.files.map((file) => (file.path === "index.html" ? { ...file, path: "docs/a\tb.html" } : file));
+    const badPayload = { version: CACHE_FORMAT, key, engine: version, files: badFiles, diagnostics };
+    const badChecksum = createHash("sha256").update(JSON.stringify(badPayload)).digest("hex");
+    writeFileSync(join(dir, "manifest.json"), JSON.stringify({ ...badPayload, checksum: badChecksum }));
+    await expectMiss("corrupt");
+    writeFileSync(join(dir, "manifest.json"), manifest);
+
     // A key that is not a key can name nothing.
     reasons.length = 0;
     assert.equal(await restoreCache(cacheDir, "../escape", out, { onMiss }), undefined);
