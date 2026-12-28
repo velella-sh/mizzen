@@ -127,7 +127,8 @@ export function searchableRecords(site: Site): readonly SearchableRecord[] {
  * record page whose record the collection search settings keep.
  */
 export function indexablePages(site: Site, records: readonly SearchableRecord[]): readonly Page[] {
-  const kept = new Set(records.map((record) => record.page.url));
+  const kept = new Set<string>();
+  for (const record of records) kept.add(record.page.url);
   return site.pages.filter(
     (page) => page.kind === "doc" && page.frontMatter.search !== false && (page.record === undefined || kept.has(page.url)),
   );
@@ -177,12 +178,37 @@ function countsMap(): Record<string, number> {
   return Object.create(null) as Record<string, number>;
 }
 
+/** The records grouped by collection, keeping the input order inside each group. */
+function groupByCollection(records: readonly SearchableRecord[]): Map<string, SearchableRecord[]> {
+  const grouped = new Map<string, SearchableRecord[]>();
+  for (const record of records) {
+    const list = grouped.get(record.collection);
+    if (list === undefined) grouped.set(record.collection, [record]);
+    else list.push(record);
+  }
+  return grouped;
+}
+
 /** Adds one value once per record, so a list with a repeated value counts that record once. */
 function countValues(records: readonly SearchableRecord[], field: string): Record<string, number> {
   const counts = countsMap();
+  if (field === "collection") {
+    for (const record of records) counts[record.collection] = (counts[record.collection] ?? 0) + 1;
+    return counts;
+  }
   for (const record of records) {
-    const values = field === "collection" ? [record.collection] : valuesOf(record.fields[field]);
-    for (const value of new Set(values)) counts[value] = (counts[value] ?? 0) + 1;
+    const value = record.fields[field];
+    if (Array.isArray(value)) {
+      const seen = new Set<string>();
+      for (const item of value) {
+        const text = textOf(item);
+        if (text !== undefined) seen.add(text);
+      }
+      for (const text of seen) counts[text] = (counts[text] ?? 0) + 1;
+    } else {
+      const text = textOf(value);
+      if (text !== undefined) counts[text] = (counts[text] ?? 0) + 1;
+    }
   }
   return counts;
 }
@@ -205,21 +231,23 @@ export function filterPlan(
 ): FilterPlan {
   const skipped: Record<string, readonly string[]> = {};
   const byField = new Map<string, Record<string, number>>();
+  const grouped = groupByCollection(records);
   for (const name of Object.keys(site.collections)) {
-    const ofCollection = records.filter((record) => record.collection === name);
-    if (ofCollection.length === 0) continue;
+    const ofCollection = grouped.get(name);
+    if (ofCollection === undefined || ofCollection.length === 0) continue;
     const declared = [...(site.config.collections[name]?.search?.filters ?? [])]
       .filter((field) => isPublicReference(site.config.collections[name]?.public, field))
       .sort(byCodePoint);
     const leftOut: string[] = [];
     for (const field of declared) {
       const values = countValues(ofCollection, field);
-      if (Object.keys(values).length > MAX_FILTER_VALUES) {
+      const distinct = Object.keys(values).length;
+      if (distinct > MAX_FILTER_VALUES) {
         leftOut.push(field);
         report({
           id: "search.filter-too-many",
           severity: "warning",
-          message: `Collection "${name}" has ${Object.keys(values).length} distinct values in "${field}", so it is not written as a filter.`,
+          message: `Collection "${name}" has ${distinct} distinct values in "${field}", so it is not written as a filter.`,
           help: `Filter a short or list field instead, or leave "${field}" out of collections.${name}.search.filters.`,
         });
         continue;
@@ -258,16 +286,29 @@ export function sortPlan(
   report: (diagnostic: Diagnostic) => void,
 ): SortPlan {
   const plan: Record<string, Record<string, SortKind>> = {};
+  const grouped = groupByCollection(records);
   for (const name of Object.keys(site.collections)) {
-    const ofCollection = records.filter((record) => record.collection === name);
-    if (ofCollection.length === 0) continue;
+    const ofCollection = grouped.get(name);
+    if (ofCollection === undefined || ofCollection.length === 0) continue;
     const entry: CollectionConfig | undefined = site.config.collections[name];
     const declared = [...(entry?.search?.sort ?? [])]
       .filter((field) => isPublicReference(entry?.public, field))
       .sort(byCodePoint);
     const kinds: Record<string, SortKind> = {};
     for (const field of declared) {
-      const values = ofCollection.flatMap((record) => valuesOf(record.fields[field]));
+      const values: string[] = [];
+      for (const record of ofCollection) {
+        const value = record.fields[field];
+        if (Array.isArray(value)) {
+          for (const item of value) {
+            const text = textOf(item);
+            if (text !== undefined) values.push(text);
+          }
+        } else {
+          const text = textOf(value);
+          if (text !== undefined) values.push(text);
+        }
+      }
       const kind: SortKind | undefined = (entry?.dates ?? []).includes(field)
         ? "date"
         : allNumbers(values)
@@ -333,10 +374,6 @@ export function indexRecords(site: Site, name: string): readonly IndexRecord[] {
 
 /** The `data-` attribute value of one Pagefind tag, escaped for a double-quoted attribute. */
 export function escapeAttribute(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/"/g, "&quot;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
+  return value.replace(/[&"<>]/g, (char) => (char === "&" ? "&amp;" : char === '"' ? "&quot;" : char === "<" ? "&lt;" : "&gt;"));
 }
 

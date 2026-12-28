@@ -1,10 +1,9 @@
 import type { Nodes, Root } from "mdast";
-import remarkParse from "remark-parse";
-import { unified } from "unified";
 import type { Site } from "../contracts/content.ts";
 import type { Diagnostic } from "../contracts/diagnostic.ts";
 import type { Output, OutputContext, OutputFile } from "../contracts/output.ts";
 import type { SourcePos } from "../contracts/source.ts";
+import { parseMarkdownLinks } from "../markdown/parse.ts";
 import { annotationDiagnostics } from "../markdown/plugins/code-annotations.ts";
 import { invalidMetaParts, type InvalidCodeMeta } from "../markdown/plugins/code.ts";
 import { spanFromPosition } from "../source/spans.ts";
@@ -27,12 +26,14 @@ const LIST_NAME: Record<InvalidCodeMeta["where"], string> = {
 
 const HELP = "Use comma-separated lines and ascending ranges, such as 1,3-5.";
 
-/** A parser with positions and no plugins: fences are fences even inside directives and code groups. */
-type MarkdownParser = {
-  parse(file: string): Root;
-};
-
-const parser = unified().use(remarkParse) as unknown as MarkdownParser;
+/**
+ * Cheap syntax check: a fence needs three backticks or tildes somewhere. Both diagnostics read only fence meta, and
+ * indented code blocks have no meta, so pages without either marker can skip parsing; indented or quoted markers are
+ * false positives, never false negatives.
+ */
+function hasFenceSyntax(markdown: string): boolean {
+  return markdown.includes("```") || markdown.includes("~~~");
+}
 
 /** Walks the tree in document (pre-order) order. */
 function visit(node: Nodes, visitFn: (node: Nodes) => void): void {
@@ -73,14 +74,10 @@ function messageOf({ where, value, reason }: InvalidCodeMeta, lines: number): st
   }
 }
 
-/**
- * Every invalid fence-meta line in `markdown`, in document order, each with the fence's source span.
- * `file` is the source path and `bodyLine` is the 1-based line its body starts on, as `Page.source`
- * gives them. A fence without meta, or with only valid lines, reports nothing.
- */
-export function invalidCodeMeta(markdown: string, file: string, bodyLine = 1): readonly Diagnostic[] {
+/** Every invalid fence-meta line in `tree`, in document order, each with the fence's source span. */
+function invalidCodeMetaInTree(tree: Root, file: string, bodyLine: number): readonly Diagnostic[] {
   const diagnostics: Diagnostic[] = [];
-  visit(parser.parse(markdown), (node) => {
+  visit(tree, (node) => {
     if (node.type !== "code" || node.meta === null || node.meta === undefined) return;
     const lines = lineCount(node.value);
     const invalid = invalidMetaParts(node.meta, lines);
@@ -94,19 +91,31 @@ export function invalidCodeMeta(markdown: string, file: string, bodyLine = 1): r
 }
 
 /**
- * Re-parses every page's Markdown and reports each fence-meta line that is not a line of that fence.
- * No file is written; findings go through `ctx.report` in page order, then document order, so the
- * same site always reports the same findings in the same order.
+ * Every invalid fence-meta line in `markdown`, in document order, each with the fence's source span.
+ * `file` is the source path and `bodyLine` is the 1-based line its body starts on, as `Page.source`
+ * gives them. A fence without meta, or with only valid lines, reports nothing.
+ */
+export function invalidCodeMeta(markdown: string, file: string, bodyLine = 1): readonly Diagnostic[] {
+  if (!hasFenceSyntax(markdown)) return [];
+  return invalidCodeMetaInTree(parseMarkdownLinks(markdown), file, bodyLine);
+}
+
+/**
+ * Parses each page once and reports each fence-meta line that is not a line of that fence, plus its
+ * annotation findings. No file is written; findings go through `ctx.report` in page order, then
+ * document order, so the same site always reports the same findings in the same order.
  */
 export const codeMetaCheck: Output = {
   name: "code-meta-check",
   parallel: true,
   async run(site: Site, ctx: OutputContext): Promise<readonly OutputFile[]> {
     for (const page of site.pages) {
-      for (const diagnostic of invalidCodeMeta(page.markdown, page.source.file, page.source.line)) {
+      if (!hasFenceSyntax(page.markdown)) continue;
+      const tree = parseMarkdownLinks(page.markdown);
+      for (const diagnostic of invalidCodeMetaInTree(tree, page.source.file, page.source.line)) {
         ctx.report(diagnostic);
       }
-      for (const diagnostic of annotationDiagnostics(parser.parse(page.markdown), page.source.file, page.source.line)) {
+      for (const diagnostic of annotationDiagnostics(tree, page.source.file, page.source.line)) {
         ctx.report(diagnostic);
       }
     }

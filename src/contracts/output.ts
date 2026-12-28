@@ -25,6 +25,12 @@ export interface OutputBuild {
   readonly themeRoot?: string;
   /** What the theme's `social.resolve` returned for this build; absent when the theme has no `social` hook. */
   readonly themeSocial?: OutputThemeSocial;
+  /**
+   * SHA-256 of each doc page's final rendered HTML, keyed by page URL, when the build already has it. An output that
+   * records the rendered HTML hash can use it instead of rendering and hashing every document again; absent where the
+   * hashes are not known, as in a unit test.
+   */
+  readonly renderedHtmlHashes?: Readonly<Record<string, string>>;
 }
 
 /** A theme's social hook after the engine validated it and called `resolve` once for the build. */

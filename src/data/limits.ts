@@ -90,7 +90,10 @@ export function checkFieldSizes(
 ): Diagnostic[] {
   const found: Diagnostic[] = [];
   for (const record of records) {
-    for (const [field, value] of Object.entries(record.fields)) {
+    for (const field of Object.keys(record.fields)) {
+      const value = record.fields[field];
+      // A string no longer than the limit cannot exceed it in code points either; skip spreading the common case.
+      if (typeof value === "string" && value.length <= limits.field) continue;
       const size = valueSize(value);
       if (size <= limits.field) continue;
       const pos = record.fieldPositions[field] ?? record.position;

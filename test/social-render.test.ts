@@ -101,3 +101,16 @@ test("the renderer never reads a system font", async () => {
   const { png } = renderTemplate(template, CASES.english!.values, bare);
   assert.ok(png.length > 0);
 });
+
+test("combining marks and right-to-left long text keep their truncation outcomes", async () => {
+  const { template, renderer } = await setup();
+  const values = { site: "Evergreen", title: "e\u0301".repeat(200), description: "نصب".repeat(200) };
+  const first = renderTemplate(template, values, renderer);
+  const second = renderTemplate(template, values, await SocialRenderer.create((await loadFonts(SITE, FONTS)).fonts));
+  assert.equal(sha(first.png), sha(second.png));
+  assert.deepEqual(first.outcomes, [
+    { field: "site", truncated: false },
+    { field: "title", truncated: true },
+    { field: "description", truncated: true },
+  ]);
+});

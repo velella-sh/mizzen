@@ -1,10 +1,9 @@
-import type { Nodes, Root } from "mdast";
 import { posix } from "node:path";
 import type { Heading, Page, Site } from "../contracts/index.ts";
 import type { Output, OutputFile } from "../contracts/output.ts";
 import { htmlLinks } from "../content/html-text.ts";
 import { permalink } from "../content/permalink.ts";
-import { parseMarkdownLinks } from "../markdown/parse.ts";
+import { relatedLinksOf } from "./markdown-facts.ts";
 
 /*
  * `related.json`: for every doc page, the few other pages it is most related to, read from the links its body makes
@@ -17,8 +16,10 @@ import { parseMarkdownLinks } from "../markdown/parse.ts";
  * when the text is empty. A page with a score of zero is not related. Ties break by URL in code-point order, and the
  * five highest scores are kept.
  *
- * Links are read from a link-only parse of the Markdown body, which reads the same `link`, `linkReference`, and
- * `definition` nodes the full pipeline leaves in place, so reference-style links resolve too. A page whose source is HTML has no Markdown nodes, so its body's `<a href>` values are read instead.
+ * Links are read from the shared per-page facts cache: the full parse when its link set matches the link-only parse,
+ * otherwise the link-only parse; both expose the same `link`, `linkReference`, and `definition` nodes, so
+ * reference-style links resolve too. A page whose source is HTML has no Markdown nodes, so its body's `<a href>`
+ * values are read instead.
  * Relative link targets resolve against the page's URL, except a link to a source file (`.md` or `.markdown`), which
  * resolves against the page's source folder and goes through the same pretty-URL rules the build uses. External
  * links (a scheme or `//`) are ignored, since a page cannot relate to another page through a site that is not this
@@ -83,31 +84,6 @@ interface Profile {
 /** Compares by code point, never by locale. */
 function byCodePoint(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
-}
-
-/** Walks the mdast tree in document (pre-order) order. */
-function visit(node: Nodes, visitFn: (n: Nodes) => void): void {
-  visitFn(node);
-  if ("children" in node) {
-    for (const child of node.children) visit(child, visitFn);
-  }
-}
-
-/** Every link target in the Markdown body, in document order: inline links and the definitions references read. */
-function markdownLinks(tree: Root): string[] {
-  const definitions = new Map<string, string>();
-  const direct: string[] = [];
-  const references: string[] = [];
-  visit(tree, (node) => {
-    if (node.type === "definition") definitions.set(node.identifier, node.url);
-    else if (node.type === "link") direct.push(node.url);
-    else if (node.type === "linkReference") references.push(node.identifier);
-  });
-  for (const identifier of references) {
-    const target = definitions.get(identifier);
-    if (target !== undefined) direct.push(target);
-  }
-  return direct;
 }
 
 /** The page's source file with forward slashes, as link resolution needs it. */
@@ -188,9 +164,9 @@ function headingKey(heading: Heading): string | undefined {
 }
 
 /** The page's cached link and heading sets. */
-function profileOf(page: Page, base: string): Profile {
+async function profileOf(site: Site, page: Page, base: string): Promise<Profile> {
   const raw = /\.(?:md|markdown)$/i.test(page.source.file)
-    ? markdownLinks(parseMarkdownLinks(page.markdown, page.source.line))
+    ? await relatedLinksOf(site, page)
     : htmlLinks(page.html);
   const links = new Set<string>();
   for (const href of raw) {
@@ -258,8 +234,10 @@ export async function relatedPages(site: Site): Promise<readonly RelatedPage[]> 
   // never alive together: the chunk bounds the parse scratch, and the retained entries bound the result.
   const profiles: Profile[] = new Array<Profile>(pages.length);
   for (let start = 0; start < pages.length; start += PAGE_CHUNK) {
-    const chunk = pages.slice(start, start + PAGE_CHUNK).map((page) => profileOf(page, base));
-    for (const [offset, profile] of chunk.entries()) profiles[start + offset] = profile;
+    const end = Math.min(start + PAGE_CHUNK, pages.length);
+    for (let index = start; index < end; index += 1) {
+      profiles[index] = await profileOf(site, pages[index]!, base);
+    }
   }
 
   const found = pages.map(() => [] as RelatedEntry[]);

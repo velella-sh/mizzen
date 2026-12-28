@@ -1,13 +1,9 @@
-import type { Nodes, Root } from "mdast";
 import type { Page, Site } from "../contracts/content.ts";
-import type { Diagnostic } from "../contracts/diagnostic.ts";
 import type { Output, OutputContext, OutputFile } from "../contracts/output.ts";
-import type { SourcePos } from "../contracts/source.ts";
-import { codeRefsIn, type CodeRef } from "../drift/code-refs.ts";
-import { parseMarkdown } from "../markdown/parse.ts";
-import { examplesIn } from "../markdown/plugins/example-fence.ts";
-import { spanFromPosition, spanProblem } from "../source/spans.ts";
 import { isAppPage } from "./app-pages.ts";
+import { sourcemapFactsOf, type ClaimEntry, type LinkEntry } from "./markdown-facts.ts";
+
+export { claimsOf, linksOf } from "./markdown-facts.ts";
 
 /** Where the map lands, relative to the output folder. */
 const FILE = "sourcemap.json";
@@ -30,52 +26,6 @@ interface Section {
   readonly endColumn: number;
   /** The heading's plain text, as the built page shows it. */
   readonly text: string;
-}
-
-/** One link of a page: the target as written in the source, and the span it occupies. */
-interface LinkEntry {
-  /** The link target as written in the source. */
-  readonly href: string;
-  /** 1-based line in the source file, front matter included. */
-  readonly line: number;
-  /** 1-based column where the link starts. */
-  readonly column: number;
-  /** 1-based line where the link ends (the same as `line` for a one-line link). */
-  readonly endLine: number;
-  /** Column of the link's last character (inclusive). */
-  readonly endColumn: number;
-}
-
-/** The file and line range a drift claim cites, exactly as the page writes it. */
-interface TargetEntry {
-  /** The cited file, relative to the repository root, with forward slashes. */
-  readonly file: string;
-  /** The first cited line. */
-  readonly line: number;
-  /** The last cited line of a range; absent when the page names one line. */
-  readonly endLine?: number;
-  /** The cited column; absent when the page names only lines. */
-  readonly column?: number;
-}
-
-/** One piece of evidence a trust or drift signal rests on, with its span in the page's source. */
-interface ClaimEntry {
-  /** `trust` for a runnable example, `drift` for a code reference. */
-  readonly kind: "trust" | "drift";
-  /** 1-based line where the claim starts. */
-  readonly line: number;
-  /** 1-based column where the claim starts. */
-  readonly column: number;
-  /** 1-based line where the claim ends. */
-  readonly endLine: number;
-  /** Column of the claim's last character (inclusive). */
-  readonly endColumn: number;
-  /** Trust only: the example's id, as `examples.json` and the theme know it. */
-  readonly example?: string;
-  /** Drift only: the citation as `drift.json` writes it, such as `src/app.ts:12`. */
-  readonly reference?: string;
-  /** Drift only: the file and range the page points at. */
-  readonly target?: TargetEntry;
 }
 
 /** One block of a page: its stable id and the exact source range it occupies. */
@@ -112,131 +62,6 @@ interface PageEntry {
   readonly blocks?: readonly BlockEntry[];
 }
 
-/** Where an output reports a finding, which is the engine's `ctx.report`. */
-type Report = (diagnostic: Diagnostic) => void;
-
-/** Compares by code point, never by locale. */
-function byCodePoint(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
-}
-
-/** Walks the mdast tree in document (pre-order) order. */
-function visit(node: Nodes, visitFn: (n: Nodes) => void): void {
-  visitFn(node);
-  if ("children" in node) {
-    for (const child of node.children) visit(child, visitFn);
-  }
-}
-
-/**
- * Every Markdown link in the page body, in document order, with its span in the source file. A link node
- * without a position is reported and left out: a line the parser never recorded is worse than no entry.
- */
-export function linksOf(tree: Root, source: SourcePos, report: Report = () => {}): LinkEntry[] {
-  const links: LinkEntry[] = [];
-  visit(tree, (node) => {
-    if (node.type !== "link" || node.url === "") return;
-    if (node.position === undefined) {
-      report({
-        id: "sourcemap.missing-position",
-        severity: "warning",
-        message: `The link to "${node.url}" has no source position, so it is left out of the source map.`,
-        pos: source,
-        help: "Rebuild the page from its current source.",
-      });
-      return;
-    }
-    const span = spanFromPosition(source.file, node.position);
-    links.push({
-      href: node.url,
-      line: span.line,
-      column: span.column,
-      endLine: span.endLine,
-      endColumn: span.endColumn,
-    });
-  });
-  return links;
-}
-
-/** The citation as `drift.json` writes it: `path:line`, `path:line-endLine`, or `path:line:column`. */
-// shortcut: a copy of drift-report's referenceOf, kept here because that unit does not export it.
-function referenceOf(ref: CodeRef): string {
-  const lines = ref.endLine === undefined || ref.endLine === ref.line ? `${ref.line}` : `${ref.line}-${ref.endLine}`;
-  return `${ref.path}:${lines}${ref.column === undefined ? "" : `:${ref.column}`}`;
-}
-
-/** The range a claim starts and ends at, from any span-shaped value. */
-function numbersOf(span: {
-  readonly line: number;
-  readonly column: number;
-  readonly endLine: number;
-  readonly endColumn: number;
-}): Pick<ClaimEntry, "line" | "column" | "endLine" | "endColumn"> {
-  return { line: span.line, column: span.column, endLine: span.endLine, endColumn: span.endColumn };
-}
-
-/** Claims by position, then kind, then example id or citation, so two runs agree on the order. */
-function compareClaims(a: ClaimEntry, b: ClaimEntry): number {
-  return (
-    a.line - b.line ||
-    a.column - b.column ||
-    a.endLine - b.endLine ||
-    a.endColumn - b.endColumn ||
-    byCodePoint(a.kind, b.kind) ||
-    byCodePoint(a.example ?? a.reference ?? "", b.example ?? b.reference ?? "")
-  );
-}
-
-/**
- * The page's trust and drift evidence claims in `tree`, its body parsed at `page.source.line`, in document
- * order. Trust claims are its runnable examples, and drift claims are its `path:line` code references. One
- * whose span no longer fits the page body gets a `sourcemap.stale-range` diagnostic and is left out, so the
- * map never carries a location that names no text. The cited target range is not checked here: whether the
- * code still holds is the drift check's finding, and reading the target file would make the map depend on
- * more than the model.
- */
-export function claimsOf(page: Page, tree: Root, report: Report = () => {}): readonly ClaimEntry[] {
-  const candidates: ClaimEntry[] = [];
-  for (const example of examplesIn(tree)) {
-    candidates.push({ kind: "trust", example: example.id, ...numbersOf(example.pos) });
-  }
-  for (const ref of codeRefsIn(tree, page.source.file)) {
-    candidates.push({
-      kind: "drift",
-      reference: referenceOf(ref),
-      target: {
-        file: ref.path,
-        line: ref.line,
-        ...(ref.endLine === undefined ? {} : { endLine: ref.endLine }),
-        ...(ref.column === undefined ? {} : { column: ref.column }),
-      },
-      ...numbersOf(ref.pos),
-    });
-  }
-
-  const claims: ClaimEntry[] = [];
-  for (const claim of candidates) {
-    const span = { file: page.source.file, ...numbersOf(claim) };
-    const problem = spanProblem(page.markdown, span, page.source.line);
-    if (problem === undefined) {
-      claims.push(claim);
-      continue;
-    }
-    report({
-      id: "sourcemap.stale-range",
-      severity: "warning",
-      message: `The ${claim.kind} claim at line ${claim.line}, column ${claim.column} is stale: ${problem}, so the source map leaves it out.`,
-      help: "Rebuild the page from its current source, or update the claim to match it.",
-    });
-  }
-  return claims.sort(compareClaims);
-}
-
-/** The page's Markdown, the form that carries link positions. Other content is HTML and has no Markdown links. */
-function isMarkdown(page: Page): boolean {
-  return /\.(?:md|markdown)$/i.test(page.source.file);
-}
-
 /** A page's source file, relative to the repository root, with forward slashes on every platform. */
 function sourcePath(page: Page, file = page.source.file): string {
   return file.replace(/\\/g, "/");
@@ -247,9 +72,9 @@ function sourcePath(page: Page, file = page.source.file): string {
  * for every heading, Markdown link, and trust or drift claim, the exact range in the source that produced it.
  *
  * The positions are the ones the model kept. A page's headings already carry their source line, so sections read
- * `page.headings` directly. Links are inline nodes the model does not keep, so the output parses the page's Markdown
- * again with the same parser the model used; `page.source.line` is the line its body starts on, so positions come
- * back relative to the whole file, front matter included.
+ * `page.headings` directly. Links are inline nodes the model does not keep, so the output reads compact per-page facts
+ * shared with the related output, parsing each page at most once per build; `page.source.line` is the line its body
+ * starts on, so positions come back relative to the whole file, front matter included.
  *
  * App pages are left out: they are programs, not documents, and the spec's source map is about content. Pages are
  * sorted by URL and each list stays in document order, so the same model gives the same bytes.
@@ -300,12 +125,10 @@ export const sourcemap: Output = {
       }));
 
       // A record page's twin is its template with fields filled in, so its links are read at the template's body.
-      const source = page.record === undefined
-        ? page.source
-        : { ...page.source, file: page.record.template, line: page.record.templateLine };
-      const tree = isMarkdown(page) || page.record !== undefined ? await parseMarkdown(page.markdown, source.line) : undefined;
-      const links = tree === undefined ? [] : linksOf(tree, { ...source, file: sourcePath(page, source.file) }, ctx.report);
-      const claims = tree === undefined ? [] : claimsOf({ ...page, source }, tree, ctx.report);
+      const facts = await sourcemapFactsOf(site, page);
+      for (const diagnostic of facts.diagnostics) ctx.report(diagnostic);
+      const links = facts.links;
+      const claims = facts.claims;
 
       pages.push({
         url: page.url,

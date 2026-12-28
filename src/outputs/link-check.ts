@@ -1,10 +1,9 @@
 import type { Definition, Nodes, Root } from "mdast";
 import { posix } from "node:path";
-import { unified } from "unified";
-import remarkParse from "remark-parse";
 import type { Page, Site, SourcePos } from "../contracts/index.ts";
 import type { Output, OutputContext, OutputFile } from "../contracts/output.ts";
 import { permalink } from "../content/permalink.ts";
+import { parseMarkdownLinks } from "../markdown/parse.ts";
 
 /**
  * Checks internal links and heading anchors at model time, before anything is written.
@@ -401,9 +400,14 @@ interface Candidate {
   readonly node: Nodes;
 }
 
-/** Parses a page's Markdown and returns its inline links and the definitions its reference links use. */
+/**
+ * Parses a page's Markdown and returns its inline links and the definitions its reference links use.
+ * A Markdown link or definition needs `[` and an autolink or HTML link needs `<`, so a page with
+ * neither is skipped without parsing; the shared plain parser is reused for the rest.
+ */
 function candidatesOf(markdown: string): Candidate[] {
-  const tree = unified().use(remarkParse).parse(markdown) as Root;
+  if (!markdown.includes("[") && !markdown.includes("<")) return [];
+  const tree: Root = parseMarkdownLinks(markdown);
   const definitions = new Map<string, Definition>();
   visit(tree, (node) => {
     if (node.type === "definition") definitions.set(node.identifier, node);
