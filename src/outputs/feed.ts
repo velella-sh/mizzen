@@ -1,10 +1,8 @@
-import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
-import { resolve } from "node:path";
 import type { Page, Site } from "../contracts/content.ts";
 import type { Output, OutputContext, OutputFile } from "../contracts/output.ts";
 import { atomFeed } from "../feeds/atom.ts";
 import { originOf } from "../feeds/model.ts";
+import { dateOfValue, existingSourceCandidates, gitDatesAt, type GitDates } from "./git-dates.ts";
 
 /** The feed's file name, relative to the output folder. */
 const FILE = "changes.xml";
@@ -18,118 +16,14 @@ function byCodePoint(a: string, b: string): number {
 }
 
 /**
- * A `last_modified_at` value as a date: the front matter schema allows a date, or a date and a time with an optional
- * offset. A time without an offset is UTC, so a build gives the same bytes in every time zone. A value that is not a
- * real calendar date reads as no date.
- */
-function dateOfValue(value: unknown): Date | undefined {
-  if (value instanceof Date) return Number.isNaN(value.getTime()) ? undefined : value;
-  if (typeof value !== "string") return undefined;
-
-  const match = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?( ?(?:Z|[+-]\d{2}:?\d{2}))?)?$/.exec(
-    value.trim(),
-  );
-  if (match === null) return undefined;
-
-  const [, yearText, monthText, dayText, hourText, minuteText, secondText, fractionText = "", zoneText] = match;
-  const year = Number(yearText);
-  const month = Number(monthText);
-  const day = Number(dayText);
-  const hour = Number(hourText ?? "0");
-  const minute = Number(minuteText ?? "0");
-  const second = Number(secondText ?? "0");
-
-  const calendar = new Date(Date.UTC(year, month - 1, day));
-  if (calendar.getUTCFullYear() !== year || calendar.getUTCMonth() !== month - 1 || calendar.getUTCDate() !== day) {
-    return undefined;
-  }
-  if (hour > 23 || minute > 59 || second > 59) return undefined;
-
-  let zone = zoneText?.replace(/\s/g, "") ?? "Z";
-  if (/^[+-]\d{4}$/.test(zone)) zone = `${zone.slice(0, 3)}:${zone.slice(3)}`;
-  const fractional = fractionText.padEnd(3, "0").slice(0, 3);
-  const date = new Date(`${yearText}-${monthText}-${dayText}T${hourText ?? "00"}:${minuteText ?? "00"}:${secondText ?? "00"}.${fractional}${zone}`);
-  return Number.isNaN(date.getTime()) ? undefined : date;
-}
-
-/** `value` shaped as `/folder` with no leading `./` and no trailing slash; `""` at the repository root. */
-function folderOf(value: string | undefined): string {
-  const folder = (value ?? "").replace(/\\/g, "/").replace(/^(\.\/)+/, "").replace(/\/+$/, "");
-  return folder === "." ? "" : folder;
-}
-
-/**
- * The paths a page's source may have on disk, most specific first: relative to the site root (the repository's
- * `dir` prefix removed), then exactly as the model names it. Only a path that exists under the root is used, so a
- * build from a folder that merely shares a name with a site file never borrows another file's date.
- */
-function sourceCandidates(page: Page, site: Site): string[] {
-  const file = page.source.file;
-  const repositoryDir = folderOf(site.config.repository?.dir);
-  const candidates = repositoryDir !== "" && file.startsWith(`${repositoryDir}/`)
-    ? [file.slice(repositoryDir.length + 1), file]
-    : [file];
-  return [...new Set(candidates)];
-}
-
-/** What a page's git date costs: one work-tree check for the build, and one cheap `git log` per source file, cached. */
-interface GitDates {
-  /** True when `root` is inside a git work tree; the dates in this object are trusted only then. */
-  readonly available: boolean;
-  /** The folder git runs in, which is where the page paths are resolved from. */
-  readonly root: string;
-  /** `%cI` dates by page path, so one file is asked about once. */
-  readonly cache: Map<string, Date | undefined>;
-}
-
-/** Checks once whether `root` is inside a work tree, so a site outside git never pays for `git log` per page. */
-function gitDatesAt(root: string): GitDates {
-  let available = false;
-  try {
-    available =
-      execFileSync("git", ["rev-parse", "--is-inside-work-tree"], {
-        cwd: root,
-        encoding: "utf8",
-        stdio: ["ignore", "pipe", "ignore"],
-      }).trim() === "true";
-  } catch {
-    available = false;
-  }
-  return { available, root, cache: new Map() };
-}
-
-/** The committer date of the last commit that touched `path`, as a date; `undefined` when git has no answer. */
-function gitDateOf(dates: GitDates, path: string): Date | undefined {
-  if (dates.cache.has(path)) return dates.cache.get(path);
-  let date: Date | undefined;
-  try {
-    const text = execFileSync("git", ["log", "-1", "--format=%cI", "--", path], {
-      cwd: dates.root,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim();
-    if (text !== "") {
-      const parsed = new Date(text);
-      if (!Number.isNaN(parsed.getTime())) date = parsed;
-    }
-  } catch {
-    date = undefined;
-  }
-  dates.cache.set(path, date);
-  return date;
-}
-
-/**
  * The page's last change: `last_modified_at` from front matter, else the last commit that touched its source file
  * when the site root is inside a git work tree. A page with neither has no date and is left out.
  */
 function dateOfPage(page: Page, site: Site, git: GitDates): Date | undefined {
   const frontMatter = dateOfValue(page.frontMatter.last_modified_at);
   if (frontMatter !== undefined) return frontMatter;
-  if (!git.available) return undefined;
-  for (const candidate of sourceCandidates(page, site)) {
-    if (!existsSync(resolve(git.root, candidate))) continue;
-    const date = gitDateOf(git, candidate);
+  for (const candidate of existingSourceCandidates(page, site, git.root)) {
+    const date = git.dateOf(candidate);
     if (date !== undefined) return date;
   }
   return undefined;
