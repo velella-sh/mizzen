@@ -13,10 +13,29 @@ export const PAGEFIND_CACHE_DIR = "search";
 /** A digest names one entry and has 64 lower-case hexadecimal characters. */
 const KEY = /^[0-9a-f]{64}$/;
 
+/** The largest number of cache files read or written at once. */
+const IO_CONCURRENCY = 16;
+
 /** True for a path a cache entry may hold: relative, `/`-separated, and with no empty, `.`, or `..` segment. */
 function isInside(path: string): boolean {
   if (path === "" || path.startsWith("/") || path.includes("\\") || /^[A-Za-z]:/.test(path)) return false;
   return path.split("/").every((segment) => segment !== "" && segment !== "." && segment !== "..");
+}
+
+/** Runs `run` over `items` with at most `limit` calls in flight, keeping the result order. */
+async function concurrent<T, R>(items: readonly T[], limit: number, run: (item: T) => Promise<R>): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  const worker = async (): Promise<void> => {
+    for (;;) {
+      const index = next;
+      next += 1;
+      if (index >= items.length) return;
+      results[index] = await run(items[index]!);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, () => worker()));
+  return results;
 }
 
 /** Compares by code point, never by locale. */
@@ -43,12 +62,14 @@ export async function readPagefindCache(
   if (!KEY.test(digest)) return undefined;
   const root = join(cacheDir, PAGEFIND_CACHE_DIR, digest);
   try {
-    const files: OutputFile[] = [];
-    for (const path of (await filesUnder(root)).sort(byCodePoint)) {
-      if (!isInside(path)) return undefined;
-      files.push({ path, contents: await readFile(join(root, path)) });
-    }
-    return files.length === 0 ? undefined : files;
+    const paths = (await filesUnder(root)).sort(byCodePoint);
+    for (const path of paths) if (!isInside(path)) return undefined;
+    if (paths.length === 0) return undefined;
+    const files = await concurrent(paths, IO_CONCURRENCY, async (path): Promise<OutputFile> => ({
+      path,
+      contents: await readFile(join(root, path)),
+    }));
+    return files;
   } catch {
     return undefined;
   }
@@ -61,20 +82,19 @@ export async function writePagefindCache(
   files: readonly OutputFile[],
 ): Promise<void> {
   if (!KEY.test(digest) || files.length === 0) return;
+  for (const file of files) if (!isInside(file.path)) return;
   const parent = join(cacheDir, PAGEFIND_CACHE_DIR);
   const target = join(parent, digest);
   const staging = join(parent, `.tmp-${process.pid}-${Math.random().toString(16).slice(2)}`);
   try {
     await mkdir(staging, { recursive: true });
+    const directories = new Set<string>();
     for (const file of files) {
-      if (!isInside(file.path)) {
-        await rm(staging, { recursive: true, force: true });
-        return;
-      }
-      const abs = join(staging, file.path);
-      await mkdir(dirname(abs), { recursive: true });
-      await writeFile(abs, file.contents);
+      const directory = dirname(file.path);
+      if (directory !== ".") directories.add(directory);
     }
+    await Promise.all([...directories].map((directory) => mkdir(join(staging, directory), { recursive: true })));
+    await concurrent(files, IO_CONCURRENCY, (file) => writeFile(join(staging, file.path), file.contents));
     await rename(staging, target);
   } catch {
     // Another build wrote the same entry, or the entry could not be written: the next build runs Pagefind instead.

@@ -131,6 +131,23 @@ test("HTML tags are ignored while the text a browser renders between them counts
   assert.equal(countWords(markdown), 5);
 });
 
+test("simple Markdown prose follows the parser's word rules", () => {
+  const cases: readonly (readonly [string, number])[] = [
+    ["1. one\n2. two\n3. three", 3],
+    ["[label words](https://example.test/a_b) and **bold** text", 5],
+    ["a `x[0]` b", 2],
+    ["before ![alt words](img.png) after", 2],
+    ["```sh\nignored words\n\n  indented\n```\nkept words", 2],
+    ['::card{href="/x" title="T"}\n\nkept', 1],
+    [":::note[Title]\nbody text\n:::", 3],
+    ["- [x] done\n- [ ] todo", 2],
+    ["pkg:npm/request and 12:30", 4],
+    ["[Reading\nmore](PREDICTED.md)", 2],
+    ["<!-- comment -->\nkept", 1],
+  ];
+  for (const [markdown, expected] of cases) assert.equal(countWords(markdown), expected, markdown);
+});
+
 test("Latin and Cyrillic words follow Unicode boundaries", () => {
   assert.equal(countWords("One two three."), 3);
   assert.equal(countWords("don't stop"), 2);

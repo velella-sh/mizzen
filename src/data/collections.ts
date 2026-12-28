@@ -35,7 +35,8 @@ import { emptyLock, readLock, type DataLock } from "./lock.ts";
 import { isExtractedSource, readLockedExtraction } from "./extract.ts";
 import { resolveNpmSource } from "./package-source.ts";
 import { skippedSummary } from "./policy.ts";
-import { fieldPositionsOf, keyPositionsOf, keyText, lineIndex, mappingPairs, nodePos, sourcePosOf } from "./positions.ts";
+import { fieldPositionsOf, keyPositionsOf, keyText, lineIndex, mappingPairs, nodePos, sourcePosOf, spanOf } from "./positions.ts";
+import { scanJsonSpans, type JsonFieldSpan } from "./json-spans.ts";
 import { readRemoteSource } from "./remote-source.ts";
 import { sourcesOf } from "./sources.ts";
 import { compileSchemas, validateRecords } from "./schema.ts";
@@ -387,6 +388,96 @@ function recordsOfDocument(
   return undefined;
 }
 
+/**
+ * Builds records from an already-validated JSON document using its own source spans instead of a YAML AST. The ranges
+ * match the ones the YAML parser gives JSON: a scalar or string covers its source token and an object or array covers
+ * its braces or brackets. A nested `records` path still goes through the YAML parser, since it walks the document tree.
+ */
+function recordsOfJson(
+  collection: string,
+  file: string,
+  text: string,
+  value: unknown,
+  idField: string,
+  diagnostics: Diagnostic[],
+): DataRecord[] {
+  const index = lineIndex(text);
+  const spans = scanJsonSpans(text);
+  const posOf = (start: number, end: number) => spanOf(index, file, start, end);
+  if (spans.kind === "scalar") {
+    diagnostics.push({
+      id: "data.collection-shape",
+      severity: "error",
+      message: `Collection "${collection}" must be a list of records or a mapping of id to record.`,
+      pos: sourcePosOf(posOf(spans.start, spans.end)),
+      help: "Start the file with `- id: …` for a list, or `id:` followed by fields for a mapping.",
+    });
+    return [];
+  }
+  const fieldMaps = (fields: readonly JsonFieldSpan[]): { readonly fieldPositions: Record<string, RecordPos>; readonly keyPositions: Record<string, RecordPos> } => {
+    const fieldPositions: Record<string, RecordPos> = {};
+    const keyPositions: Record<string, RecordPos> = {};
+    for (const field of fields) {
+      fieldPositions[field.name] = posOf(field.valueStart, field.valueEnd);
+      keyPositions[field.name] = posOf(field.keyStart, field.keyEnd);
+    }
+    return { fieldPositions, keyPositions };
+  };
+  const records: DataRecord[] = [];
+  if (spans.kind === "array") {
+    const list = Array.isArray(value) ? value : [];
+    for (let position = 0; position < spans.items.length; position++) {
+      const item = spans.items[position]!;
+      const fields = plainOf(list[position]);
+      const itemPos = posOf(item.start, item.end);
+      if (fields === undefined) {
+        diagnostics.push({
+          id: "data.record-not-mapping",
+          severity: "error",
+          message: `Record ${position + 1} of "${collection}" is not a mapping of fields.`,
+          pos: sourcePosOf(itemPos),
+          help: "Write each record as `field: value` pairs.",
+        });
+        continue;
+      }
+      const id = idOf(fields, idField);
+      if (id === undefined) {
+        diagnostics.push({
+          id: "data.record-missing-id",
+          severity: "error",
+          message: `A record of "${collection}" has no "${idField}" field to use as its id.`,
+          pos: sourcePosOf(itemPos),
+          help: `Add a scalar \`${idField}\` field, or set \`collections.${collection}.id\` to another field.`,
+        });
+        continue;
+      }
+      records.push({ id, fields, position: itemPos, ...fieldMaps(item.fields ?? []) });
+    }
+    return records;
+  }
+  const map = plainOf(value) ?? {};
+  for (const entry of spans.entries) {
+    const fields = plainOf(map[entry.name]);
+    if (fields === undefined) {
+      diagnostics.push({
+        id: "data.record-not-mapping",
+        severity: "error",
+        message: `An entry of "${collection}" is not a mapping of fields keyed by its id.`,
+        pos: sourcePosOf(posOf(entry.valueStart, entry.valueEnd)),
+        help: "Write each entry as `id:` followed by its fields.",
+      });
+      continue;
+    }
+    records.push({
+      id: entry.name,
+      fields,
+      position: posOf(entry.valueStart, entry.valueEnd),
+      ...fieldMaps(entry.fields ?? []),
+    });
+  }
+  return records;
+}
+
 /** Reads the bytes and display path of one resolved local file, with its size checked before the text is held. */
 async function localBytes(
   collection: string,
@@ -487,9 +578,10 @@ export function readText(
     return records;
   }
 
+  let jsonValue: unknown;
   if (kind === "json") {
     try {
-      JSON.parse(text);
+      jsonValue = JSON.parse(text);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       diagnostics.push({
@@ -499,6 +591,9 @@ export function readText(
         pos: errorPos(text, display, jsonOffset(message)),
       });
       return undefined;
+    }
+    if (recordsPath === undefined) {
+      return recordsOfJson(collection, display, text, jsonValue, idField, diagnostics);
     }
   }
 
