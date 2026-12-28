@@ -122,6 +122,34 @@ test("the committed budget file covers every case of 1,000 and 10,000 records", 
   }
 });
 
+test("--workers parses numbers and auto, refuses bad values, and records the pool's timings", async () => {
+  const { parseWorkers } = await import("../scripts/bench-data.ts");
+  const { availableParallelism } = await import("node:os");
+  assert.equal(parseWorkers(undefined), undefined);
+  assert.equal(parseWorkers("3"), 3);
+  assert.equal(parseWorkers("auto"), Math.max(1, availableParallelism()));
+  assert.throws(() => parseWorkers("0"), /--workers/);
+  assert.throws(() => parseWorkers("auto-ish"), /--workers/);
+
+  const run = spawnSync(process.execPath, ["--no-warnings", script, "--records", "30", "--runs", "1", "--cases", "cold", "--workers", "2"], { encoding: "utf8", timeout: 240_000 });
+  assert.equal(run.status, 0, run.stderr);
+  const report = JSON.parse(run.stdout);
+  const workers = report.measurements[0].timings.workers;
+  assert.equal(workers.count, 2);
+  for (const ms of [workers.spawnMs, workers.transferMs, workers.initMs, workers.renderWaitMs]) {
+    assert.ok(Number.isFinite(ms) && ms >= 0, "worker timings are non-negative milliseconds");
+  }
+
+  const dir = mkdtempSync(join(tmpdir(), "bench-profile-workers-"));
+  try {
+    const refused = spawnSync(process.execPath, ["--no-warnings", script, "--records", "30", "--runs", "1", "--profile", dir, "--workers", "2"], { encoding: "utf8" });
+    assert.equal(refused.status, 2, "the per-output CPU profile refuses workers above one");
+    assert.match(refused.stderr, /--profile.*--workers above 1/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("--cases runs only the named cases, so the 50,000-record job can run a cold build alone", () => {
   const run = spawnSync(process.execPath, ["--no-warnings", script, "--records", "30", "--runs", "1", "--cases", "cold"], { encoding: "utf8", timeout: 240_000 });
   assert.equal(run.status, 0, run.stderr);

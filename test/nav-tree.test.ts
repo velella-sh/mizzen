@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { NavItem, NavLink } from "../src/contracts/nav.ts";
-import { navState } from "../src/nav/tree.ts";
+import { navLocator, navState } from "../src/nav/tree.ts";
 
 const install: NavLink = { title: "Install", url: "/guide/install/" };
 const write: NavLink = { title: "Write", url: "/guide/write/" };
@@ -74,4 +74,35 @@ test("a page outside the tree has an empty trail and pager", () => {
     trail: [],
     pager: {},
   });
+});
+
+test("the cached locator resolves the same trail, pager, and match state as navState for every URL", () => {
+  const nested: readonly NavItem[] = [
+    ...docs,
+    {
+      title: "Deep",
+      children: [
+        { title: "Docs", url: "/docs/", match: "/docs/" },
+        { title: "API", url: "/docs/api/", match: "/docs/api/" },
+      ],
+    },
+  ];
+  const locate = navLocator(nested);
+  const urls = [
+    "/",
+    "/guide/install/",
+    "/guide/write/",
+    "/guide/publish/",
+    "/reference/",
+    "/rules/",
+    "/rules/no-empty-alt/",
+    "/ruleset/x/",
+    "/docs/api/widgets/",
+    "/docs/api/",
+    "/elsewhere/",
+  ];
+  for (const url of urls) {
+    assert.deepEqual(locate(url), navState(nested, url), `${url} resolves the same way through the cached locator`);
+  }
+  assert.equal(locate("/docs/api/widgets/").active?.title, "API", "the longest match wins");
 });

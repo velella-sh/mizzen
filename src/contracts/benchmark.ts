@@ -12,6 +12,20 @@
 /** One case the benchmark measures: a cold build, a warm whole-build cache hit, a build after one record changed, and the search index alone. */
 export type DataBenchmarkCase = "cold" | "warm" | "one-record" | "search";
 
+/** The render pool's setup and wait times, recorded when a benchmark build started a render pool. */
+export interface DataBenchmarkWorkers {
+  /** The worker threads the pool was asked to start. */
+  readonly count: number;
+  /** Creating the worker threads, in whole milliseconds. */
+  readonly spawnMs: number;
+  /** Serializing the site snapshot once and sending it to every worker, in whole milliseconds. */
+  readonly transferMs: number;
+  /** Waiting for every worker to load the theme and report ready or fail, in whole milliseconds. */
+  readonly initMs: number;
+  /** Waiting for worker page results while outputs rendered pages, in whole milliseconds. */
+  readonly renderWaitMs: number;
+}
+
 /** Where one build spent its wall time, in milliseconds. */
 export interface DataBenchmarkStages {
   /** Reading the site and building its model: config, discovery, front matter, Markdown, HTML, collections, and evidence. */
@@ -22,6 +36,8 @@ export interface DataBenchmarkStages {
   readonly outputsMs: number;
   /** Writing the site, the manifest, and the cache entry. */
   readonly writeMs: number;
+  /** Render pool setup and wait times, present when the measured build started a render pool. */
+  readonly workers?: DataBenchmarkWorkers;
 }
 
 /** One measured case at one record count: the median of its runs. */

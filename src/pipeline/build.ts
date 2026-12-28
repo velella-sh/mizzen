@@ -8,7 +8,7 @@ import { EVIDENCE_REPORT_PATH, evidenceReport } from "../evidence/report.ts";
 import { loadLockedEvidence } from "../evidence/store.ts";
 import { loadFederation } from "../federation/lock.ts";
 import { discover } from "../content/discover.ts";
-import type { BuildStageReport, Diagnostic, Output, OutputContext, OutputFile, OutputThemeSocial, Page, PageStale, PreviewPolicy, SearchEfficiencyReport, Site } from "../contracts/index.ts";
+import type { BuildStageReport, Diagnostic, OutputFile, OutputThemeSocial, Page, PageStale, PreviewPolicy, SearchEfficiencyReport, Site } from "../contracts/index.ts";
 import { buildModel, repositoryFolder, type ModelResult } from "../model/build.ts";
 import { listCalendarsOf } from "../calendar/links.ts";
 import { writeUrlsLock } from "../data/urls-lock.ts";
@@ -25,7 +25,8 @@ import { createCssBundler, type CssBundle } from "../render/css.ts";
 import { loadRegistry } from "../render/registry.ts";
 import { resolveThemeSocial } from "../render/theme-social.ts";
 import { copyAssets } from "./assets.ts";
-import { loadOutputs } from "./outputs-load.ts";
+import { loadOutputEntries } from "./outputs-load.ts";
+import { runOutputs } from "./outputs-parallel.ts";
 import { buildIslandModules, islandUrl } from "../render/islands.ts";
 import { cacheKey, cacheRootOf, includedSnippets, renderSettingsKey, restoreCache, writeCache, type CacheEntryFile } from "./cache.ts";
 import { createDiagnostics, sortDiagnostics, type Diagnostics } from "./diagnostics.ts";
@@ -37,12 +38,13 @@ import { planInvalidation, formatActionableBuildReport, type InvalidationPlan } 
 import { pruneRenderCache, pruneRenderEntries, readRenderInputs, recordKeyOf, recordShapeOf, renderCache, renderPageKey, writeRenderInputs, type RenderCache, type RenderCacheEntry } from "./render-cache.ts";
 import { EXAMPLES_LOCK_FILE, pinnedExamplesOf, readExamplesLock } from "../examples/pinned.ts";
 import { plannedSocialImages } from "../social/plan.ts";
-import { createRenderPool, renderOnePage, type RenderPool } from "./parallel.ts";
+import { createRenderPool, isRenderClosedError, renderOnePage, type RenderPool, type RenderedPage } from "./parallel.ts";
+import { RenderPoolRun } from "./render-pool-run.ts";
 import { buildPageTools, TOOL_ISLANDS_KEY } from "../tools/props.ts";
 import { placeholderDiagnostics } from "./placeholder-diagnostic.ts";
 import { buildStageReport, themeDigest, type BuildStageFacts } from "./stages.ts";
 import { buildProfileReport } from "./profile.ts";
-import type { BuildProfileReport } from "../contracts/build-profile.ts";
+import type { BuildProfileReport, BuildProfileWorkers } from "../contracts/build-profile.ts";
 import { contentManifestOf } from "./contents.ts";
 import { previousOutput, selectiveWriter, withDependencyCounts, withWriteCounts, type PreviousOutput, type WriteCounts } from "./writes.ts";
 import type { BuildTimings } from "./timings.ts";
@@ -72,10 +74,11 @@ export interface BuildOptions {
   /** Folder the cache lives in. Default: `<root>/.mizzen/cache`. Only used when `cache` is true. */
   readonly cacheDir?: string;
   /**
-   * Pages to render at once in worker threads. `1`, the default, renders in this process, byte for byte as before;
-   * `2` or more starts that many workers, each loading the theme, and pages are rendered in batches. A worker that
-   * fails renders its pages in this process with a diagnostic. There is no config key for this: it is a machine
-   * setting, like a make job count, and `mizzen build --workers <n|auto>` is how a person sets it.
+   * Worker threads for rendering pages and the cap for the parallel-output pool. `1`, the default, renders in this
+   * process, byte for byte as before; `2` or more starts that many render workers, each loading the theme, and pages
+   * are rendered in batches. A worker that fails renders its pages in this process with a diagnostic. There is no
+   * config key for this: it is a machine setting, like a make job count, and `mizzen build --workers <n|auto>` is how
+   * a person sets it.
    */
   readonly workers?: number;
   /**
@@ -711,24 +714,31 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
   // Reading the site and preparing the build is over; what is left is rendering pages, running the outputs, and writing.
   const dataMs = performance.now() - startedAt;
 
+  let pool: RenderPool | undefined;
+  let renderRun: RenderPoolRun | undefined;
+  const docPages = site.pages.filter((page) => page.kind === "doc");
   // With one worker, pages render in this process exactly as before. With more, the pool starts rendering the doc
   // pages the html output will ask for while the outputs are still being loaded, then serves them from its results.
   // A pool that renders a page nobody asks for reports nothing: reporting happens when an output asks for the page.
-  const pool: RenderPool | undefined =
-    workers > 1
-      ? createRenderPool({
-          themeRoot,
-          siteRoot: root,
-          overrides: loaded.config.theme.overrides,
-          site: renderSite,
-          registry,
-          images: socialPages,
-          ...(options.defaultLayout === undefined ? {} : { defaultLayout: options.defaultLayout }),
-          workers,
-        })
-      : undefined;
-  if (pool !== undefined && site.config.outputs.html !== false) {
-    pool.prefetch(site.pages.filter((page) => page.kind === "doc" && !cachedRenders.has(page.url)));
+  // The pool closes as soon as every doc page is rendered or cached; later requests use the memoized result, an open
+  // pool for pages it never held, and this process once the pool has closed.
+  if (workers > 1 && docPages.some((page) => !cachedRenders.has(page.url))) {
+    pool = createRenderPool({
+      themeRoot,
+      siteRoot: root,
+      overrides: loaded.config.theme.overrides,
+      site: renderSite,
+      registry,
+      images: socialPages,
+      ...(options.defaultLayout === undefined ? {} : { defaultLayout: options.defaultLayout }),
+      workers,
+    });
+    renderRun = new RenderPoolRun({
+      pool,
+      docPages,
+      cachedPages: cachedRenders,
+      prefetch: site.config.outputs.html !== false,
+    });
   }
 
   // Outputs may ask for the same page: render it once and report its diagnostics once.
@@ -739,6 +749,8 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
   let cachedPages = 0;
   /** Wall time spent rendering pages, and so not attributable to the outputs that asked for them. */
   let renderMs = 0;
+  /** Wall time spent waiting for results from the render worker pool. */
+  let workerRenderWaitMs = 0;
   const reportedLayouts = new Set<string>();
   /** Reports a page's rendering findings, once per missing layout for record pages only. */
   const reportRendered = (
@@ -770,6 +782,7 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
         cachedRenders.delete(page.url);
         cachedPages += 1;
         reportRendered(cached, page);
+        renderRun?.markSettled(page);
         const html = await withCss({
           html: cached.html,
           css: cached.css,
@@ -781,8 +794,30 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
       }
       const renderStartedAt = performance.now();
       try {
-        const rendered =
-          pool === undefined ? renderOnePage(registry, renderSite, page, options.defaultLayout, socialPages) : await pool.render(page);
+        let rendered: RenderedPage;
+        const prefetched = renderRun?.prefetched(page.url);
+        if (prefetched !== undefined) {
+          const waitStarted = performance.now();
+          try {
+            rendered = await prefetched;
+          } finally {
+            workerRenderWaitMs += performance.now() - waitStarted;
+          }
+        } else if (renderRun === undefined || renderRun.closing) {
+          rendered = renderOnePage(registry, renderSite, page, options.defaultLayout, socialPages);
+        } else {
+          const waitStarted = performance.now();
+          try {
+            try {
+              rendered = await renderRun.render(page);
+            } catch (error) {
+              if (!isRenderClosedError(error)) throw error;
+              rendered = renderOnePage(registry, renderSite, page, options.defaultLayout, socialPages);
+            }
+          } finally {
+            workerRenderWaitMs += performance.now() - waitStarted;
+          }
+        }
         renderedPages += 1;
         reportRendered(rendered, page);
         if (renderStore !== undefined && settingsKey !== undefined) {
@@ -799,23 +834,11 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
         return html;
       } finally {
         renderMs += performance.now() - renderStartedAt;
+        renderRun?.markSettled(page);
       }
     })();
     renderedHtml.set(page.url, pending);
     return pending;
-  };
-
-  const ctx: OutputContext = {
-    renderPage: renderPaged,
-    build: {
-      root,
-      workers,
-      themeRoot,
-      renderedHtmlHashes,
-      ...(themeSocial === undefined ? {} : { themeSocial }),
-      ...(cacheRoot === undefined ? {} : { cacheDir: cacheRoot }),
-    },
-    report: (d) => diagnostics.report(d),
   };
 
   // Outputs run in memory and the plugins' `outputs` hooks run on what they produced, so every path is checked before
@@ -834,24 +857,52 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
   const outputsStartedAt = performance.now();
   /** Renders happen inside an output that asks for a page; that time belongs to rendering, not to the output. */
   const rendersBeforeOutputs = renderMs;
-  /** Wall time each output spent, not counting the page renders it asked for, so the sum is the outputs stage's own. */
+  /** Wall time each output spent, not counting the page renders it asked for; parallel outputs overlap, so their sum can exceed the stage's wall time. */
   const outputTimes: { name: string; ms: number }[] = [];
   try {
-    for (const output of await loadOutputs(outputsDir, diagnostics)) {
-      if (site.config.outputs[output.name] === false) continue;
-      const outputStartedAt = performance.now();
-      const rendersBeforeOutput = renderMs;
-      for (const file of await output.run(site, ctx)) {
+    const entries = await loadOutputEntries(outputsDir, diagnostics);
+    const enabled = entries.filter((entry) => site.config.outputs[entry.output.name] !== false);
+    const runs = await runOutputs({
+      entries: enabled,
+      outputsDir,
+      site,
+      build: {
+        root,
+        workers,
+        themeRoot,
+        renderedHtmlHashes,
+        ...(themeSocial === undefined ? {} : { themeSocial }),
+        ...(cacheRoot === undefined ? {} : { cacheDir: cacheRoot }),
+      },
+      workers,
+      renderPage: renderPaged,
+      renderMs: () => renderMs,
+    });
+    for (const run of runs) {
+      outputTimes.push({ name: run.name, ms: run.ms });
+      for (const file of run.files) {
         produced.push(file);
-        owner.set(file, output.name);
+        owner.set(file, run.name);
       }
-      outputTimes.push({ name: output.name, ms: performance.now() - outputStartedAt - (renderMs - rendersBeforeOutput) });
+      for (const diagnostic of run.diagnostics) diagnostics.report(diagnostic);
     }
   } finally {
-    await pool?.close();
+    await renderRun?.close();
   }
+  const poolTimings = pool?.timings();
+  const workerTimings: BuildProfileWorkers | undefined =
+    poolTimings === undefined
+      ? undefined
+      : {
+          count: poolTimings.count,
+          spawnMs: Math.round(poolTimings.spawnMs),
+          transferMs: Math.round(poolTimings.transferMs),
+          initMs: Math.round(poolTimings.initMs),
+          renderWaitMs: Math.round(workerRenderWaitMs),
+        };
 
   // Every page's render is in the output files now; the per-page copies are not needed to write them.
+  renderRun?.clear();
   renderedHtml.clear();
   cachedRenders.clear();
 
@@ -1066,6 +1117,7 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
           pages: site.pages.length,
           renderedPages,
           cachedPages,
+          ...(workerTimings === undefined ? {} : { workers: workerTimings }),
         })
       : undefined;
     return {
@@ -1075,7 +1127,7 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
       diagnostics: findings,
       renderedPages,
       cachedPages,
-      timings: { dataMs, renderMs, outputsMs, writeMs },
+      timings: { dataMs, renderMs, outputsMs, writeMs, ...(workerTimings === undefined ? {} : { workers: workerTimings }) },
       ...(invalidation === undefined ? {} : { invalidation: withWriteCounts(invalidation, writes) }),
       ...(report === "" ? {} : { report }),
       ...(stages === undefined ? {} : { stages }),

@@ -7,23 +7,27 @@
 // when one is over: that is the gate. Without it, nothing is asserted. Time is gated as the build process's CPU time (user
 // plus system), which a busy shared runner does not move; wall time stays in the report and the table as information.
 //
-// Usage: node scripts/bench-data.ts [--records 1000,10000] [--runs 3] [--theme ../lateen] [--check bench/budget.json]
+// Usage: node scripts/bench-data.ts [--records 1000,10000] [--runs 3] [--theme ../lateen] [--workers n|auto]
+//        [--check bench/budget.json]
 //        [--ratchet bench/ratchet.json]  with --check, also gate the committed budget against its ratchet: a limit the
 //                                budget raised, or a row it dropped, is a `benchmark.ratchet-loosened` or
 //                                `benchmark.ratchet-dropped` finding at the budget key's line and column, and exits 1.
 //                                `--write-ratchet <file>` writes the tightened ratchet back when nothing loosened.
 //        [--report saved.json]   with --report, check that saved report instead of measuring again (the gate test does this)
 //        [--profile dir]         instead of the gate: profile the cold build and the one-record build at the first --records
-//                                count, write one V8 CPU profile each into dir, and print the time per output (src/outputs/*.ts)
+//                                count in one process, write one V8 CPU profile each into dir, and print the time per output
+//                                (src/outputs/*.ts); cannot be combined with --workers above 1
+//        --workers n|auto        run the measured builds with worker threads (default: 1); a build that starts a render
+//                                pool carries its spawn/transfer/init/render-wait timings under timings.workers.
 import { spawnSync } from "node:child_process";
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { cpus, tmpdir } from "node:os";
+import { availableParallelism, cpus, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { write } from "../fixtures/data-large/generate.ts";
 import type { BuildTimings } from "../src/pipeline/build.ts";
 import { checkCorpus, corpusTable, type CorpusMeasurement } from "../src/runtime/corpus.ts";
-import type { DataBenchmarkRatchetFinding } from "../src/contracts/benchmark.ts";
+import type { DataBenchmarkRatchetFinding, DataBenchmarkWorkers } from "../src/contracts/benchmark.ts";
 import { checkRatchet, readDataBenchmarkBudget, readDataBenchmarkRatchet, readDataBenchmarkReport, ratchetOfBudget } from "../src/runtime/benchmark.ts";
 import { parseJsonWithPositions, type JsonNode } from "../src/surface/json-pos.ts";
 
@@ -298,11 +302,23 @@ async function searchChild(args: Map<string, string>): Promise<void> {
   console.log(JSON.stringify({ ms, ...resources(), renderedPages: 0, cachedPages: 0, indexKb, writtenFiles: 0, reusedFiles: 0, persistedDeps: 0 }));
 }
 
+/** Parses a benchmark `--workers` value; `undefined` leaves the build on one worker. */
+export function parseWorkers(raw: string | undefined): number | undefined {
+  if (raw === undefined) return undefined;
+  if (raw === "auto") return Math.max(1, availableParallelism());
+  const parsed = Number(raw);
+  if (!/^\d+$/.test(raw) || !Number.isInteger(parsed) || parsed < 1) {
+    throw new ReportRefused(`--workers must be a whole number of at least 1, or auto, not ${raw}`);
+  }
+  return parsed;
+}
+
 /** The child process: one build, reported as one JSON line. */
 async function child(args: Map<string, string>): Promise<void> {
   if (args.has("search")) return searchChild(args);
   const { build } = await import("../src/pipeline/build.ts");
   const cache = args.get("cache") === "true";
+  const workers = parseWorkers(args.get("workers"));
   const start = performance.now();
   const result = await build({
     root: args.get("root") as string,
@@ -311,6 +327,7 @@ async function child(args: Map<string, string>): Promise<void> {
     defaultLayout: "doc",
     cache,
     ...(cache ? { cacheDir: args.get("cache-dir") as string } : {}),
+    ...(workers === undefined ? {} : { workers }),
   });
   const ms = performance.now() - start;
   const writes = result.invalidation?.writes;
@@ -355,6 +372,7 @@ function runChild(opts: {
   cache: boolean;
   theme: string;
   search?: boolean;
+  workers?: string;
   /** Write a V8 CPU profile of this child to `<dir>/<name>.cpuprofile`. */
   profile?: { readonly dir: string; readonly name: string };
 }): Run {
@@ -364,7 +382,9 @@ function runChild(opts: {
       "--no-warnings",
       ...(opts.profile === undefined ? [] : ["--cpu-prof", "--cpu-prof-dir", opts.profile.dir, "--cpu-prof-name", `${opts.profile.name}.cpuprofile`]),
       SELF,
-      "--child", "--root", opts.root, "--out", opts.out, "--cache-dir", opts.cacheDir, "--cache", String(opts.cache), "--theme", opts.theme, ...(opts.search === true ? ["--search"] : []),
+      "--child", "--root", opts.root, "--out", opts.out, "--cache-dir", opts.cacheDir, "--cache", String(opts.cache), "--theme", opts.theme,
+      ...(opts.search === true ? ["--search"] : []),
+      ...(opts.workers === undefined ? [] : ["--workers", opts.workers]),
     ],
     { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
   );
@@ -465,7 +485,7 @@ export function profile(options: { records: number; theme: string; dir: string }
   }
 }
 
-export function bench(options: { records: readonly number[]; runs: number; theme: string; cases?: readonly CaseName[] }): BenchReport {
+export function bench(options: { records: readonly number[]; runs: number; theme: string; cases?: readonly CaseName[]; workers?: string }): BenchReport {
   const cases = options.cases ?? [...CASES];
   const measurements: Measurement[] = [];
   const parent = mkdtempSync(join(tmpdir(), "mizzen-bench-data-"));
@@ -475,10 +495,21 @@ export function bench(options: { records: readonly number[]; runs: number; theme
       write(root, records);
       const out = join(parent, `out-${records}`);
       const cacheDir = join(parent, `cache-${records}`);
-      const base = { root, out, cacheDir, theme: options.theme };
+      const base = { root, out, cacheDir, theme: options.theme, ...(options.workers === undefined ? {} : { workers: options.workers }) };
       const summarize = (name: CaseName, runs: readonly Run[]): void => {
         const timed = runs.flatMap((run) => (run.timings === undefined ? [] : [run.timings]));
-        const stage = (key: keyof BuildTimings): number => Math.round(median(timed.map((timing) => timing[key])));
+        const stage = (key: "dataMs" | "renderMs" | "outputsMs" | "writeMs"): number => Math.round(median(timed.map((timing) => timing[key])));
+        const workerTimings = timed.flatMap((timing) => (timing.workers === undefined ? [] : [timing.workers]));
+        const workerStage = (key: keyof DataBenchmarkWorkers): number => Math.round(median(workerTimings.map((timing) => timing[key])));
+        const workers = workerTimings.length === 0
+          ? undefined
+          : {
+              count: workerStage("count"),
+              spawnMs: workerStage("spawnMs"),
+              transferMs: workerStage("transferMs"),
+              initMs: workerStage("initMs"),
+              renderWaitMs: workerStage("renderWaitMs"),
+            };
         measurements.push({
           records,
           case: name,
@@ -501,6 +532,7 @@ export function bench(options: { records: readonly number[]; runs: number; theme
                   renderMs: stage("renderMs"),
                   outputsMs: stage("outputsMs"),
                   writeMs: stage("writeMs"),
+                  ...(workers === undefined ? {} : { workers }),
                 },
               }),
         });
@@ -585,8 +617,23 @@ if (process.argv[1] && fileURLToPath(new URL(`file://${process.argv[1]}`)) === S
       }
       if (process.env.GITHUB_STEP_SUMMARY !== undefined) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Performance budget ratchet\n\n${table}`);
     }
-    mkdirSync(tmpdir(), { recursive: true });
+    const workersArg = named.get("workers");
+    let workers: number | undefined;
+    try {
+      workers = parseWorkers(workersArg);
+    } catch (error) {
+      if (error instanceof ReportRefused) {
+        console.error(error.message);
+        process.exit(2);
+      }
+      throw error;
+    }
     const profileDir = named.get("profile");
+    if (profileDir !== undefined && workers !== undefined && workers !== 1) {
+      console.error("--profile runs the measured build in one process and cannot be combined with --workers above 1.");
+      process.exit(2);
+    }
+    mkdirSync(tmpdir(), { recursive: true });
     if (profileDir !== undefined) {
       const summary = profile({ records: records[0] as number, theme, dir: profileDir });
       writeFileSync(join(profileDir, `profile-${summary.records}.json`), `${JSON.stringify(summary, null, 2)}\n`);
@@ -596,7 +643,9 @@ if (process.argv[1] && fileURLToPath(new URL(`file://${process.argv[1]}`)) === S
     const saved = named.get("report");
     const report = (() => {
       try {
-        return saved === undefined ? bench({ records, runs, theme, ...(cases === undefined ? {} : { cases }) }) : checkedReport(JSON.parse(readFileSync(saved, "utf8")), saved);
+        return saved === undefined
+          ? bench({ records, runs, theme, ...(cases === undefined ? {} : { cases }), ...(workersArg === undefined ? {} : { workers: workersArg }) })
+          : checkedReport(JSON.parse(readFileSync(saved, "utf8")), saved);
       } catch (error) {
         if (error instanceof ReportRefused) process.exit(2);
         throw error;

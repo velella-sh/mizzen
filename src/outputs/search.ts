@@ -162,6 +162,7 @@ function placed(files: readonly OutputFile[], folder: string): OutputFile[] {
  */
 export const search: Output = {
   name: "search",
+  parallel: true,
   async run(site: Site, ctx: OutputContext): Promise<readonly OutputFile[]> {
     if (site.config.search === false) {
       recordPagefindFacts(site, { records: 0, reused: false });

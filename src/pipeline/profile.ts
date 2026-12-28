@@ -17,6 +17,7 @@ import type {
   BuildProfileProblem,
   BuildProfileReport,
   BuildProfileStage,
+  BuildProfileWorkers,
   BuildStageId,
   ProfileCorpus,
   ProfileCorpusBudgets,
@@ -42,6 +43,8 @@ export interface BuildProfileFacts {
   readonly pages: number;
   readonly renderedPages: number;
   readonly cachedPages: number;
+  /** The render pool's setup and wait times, when the build used worker threads. */
+  readonly workers?: BuildProfileWorkers | undefined;
 }
 
 /** Whole milliseconds, never negative, so a clock that moved backwards still serializes a readable value. */
@@ -90,6 +93,17 @@ export function buildProfileReport(facts: BuildProfileFacts): BuildProfileReport
       renderedPages: roundMs(facts.renderedPages),
       cachedPages: roundMs(facts.cachedPages),
     },
+    ...(facts.workers === undefined
+      ? {}
+      : {
+          workers: {
+            count: facts.workers.count,
+            spawnMs: roundMs(facts.workers.spawnMs),
+            transferMs: roundMs(facts.workers.transferMs),
+            initMs: roundMs(facts.workers.initMs),
+            renderWaitMs: roundMs(facts.workers.renderWaitMs),
+          },
+        }),
   };
 }
 
@@ -111,17 +125,29 @@ export function serializeBuildProfileReport(report: BuildProfileReport): string 
       outputs: [...report.outputs].sort((a, b) => byCodePoint(a.name, b.name)).map((output) => ({ name: output.name, ms: output.ms })),
       bottlenecks: report.bottlenecks.map((entry) => ({ kind: entry.kind, id: entry.id, ms: entry.ms, share: entry.share })),
       counts: { pages: report.counts.pages, renderedPages: report.counts.renderedPages, cachedPages: report.counts.cachedPages },
+      ...(report.workers === undefined
+        ? {}
+        : {
+            workers: {
+              count: report.workers.count,
+              spawnMs: report.workers.spawnMs,
+              transferMs: report.workers.transferMs,
+              initMs: report.workers.initMs,
+              renderWaitMs: report.workers.renderWaitMs,
+            },
+          }),
     },
     null,
     2,
   )}\n`;
 }
 
-const REPORT_KEYS = ["version", "cached", "totalMs", "writeMs", "stages", "outputs", "bottlenecks", "counts"] as const;
+const REPORT_KEYS = ["version", "cached", "totalMs", "writeMs", "stages", "outputs", "bottlenecks", "counts", "workers"] as const;
 const STAGE_KEYS = ["id", "ms"] as const;
 const OUTPUT_KEYS = ["name", "ms"] as const;
 const BOTTLENECK_KEYS = ["kind", "id", "ms", "share"] as const;
 const COUNT_KEYS = ["pages", "renderedPages", "cachedPages"] as const;
+const WORKER_KEYS = ["count", "spawnMs", "transferMs", "initMs", "renderWaitMs"] as const;
 const BOTTLENECK_KINDS: ReadonlySet<string> = new Set(["stage", "output"]);
 const STAGE_IDS: ReadonlySet<string> = new Set(BUILD_STAGE_ORDER);
 
@@ -194,6 +220,17 @@ function countsProblems(value: unknown, path: string): BuildProfileProblem[] {
   return problems;
 }
 
+/** Validates the optional workers object at `/workers`. */
+function workersProblems(value: unknown, path: string): BuildProfileProblem[] {
+  if (!isRecord(value)) return [problem(path, "build-profile.workers", "Write workers as { count, spawnMs, transferMs, initMs, renderWaitMs }.")];
+  const problems = unknownKeys(value, WORKER_KEYS, path, "The workers object");
+  if (!isWhole(value["count"], 1)) problems.push(problem(`${path}/count`, "build-profile.workers", "Write count as a whole number of at least 1."));
+  for (const key of ["spawnMs", "transferMs", "initMs", "renderWaitMs"] as const) {
+    if (!isWhole(value[key])) problems.push(problem(`${path}/${key}`, "build-profile.workers", `Write ${key} as a whole number of at least 0.`));
+  }
+  return problems;
+}
+
 /** Every problem, in path then code then message order so a reversed document gives the same list. */
 function ordered<T extends { readonly path: string; readonly code: string; readonly message: string }>(problems: readonly T[]): T[] {
   return [...problems].sort(
@@ -255,6 +292,7 @@ export function parseBuildProfileReport(value: unknown): BuildProfileParseResult
   }
 
   problems.push(...countsProblems(value["counts"], "/counts"));
+  if (value["workers"] !== undefined) problems.push(...workersProblems(value["workers"], "/workers"));
 
   if (problems.length > 0) return { problems: ordered(problems) };
   return { report: value as unknown as BuildProfileReport, problems: [] };

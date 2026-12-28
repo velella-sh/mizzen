@@ -190,6 +190,50 @@ with the record count by a bounded amount per record and a 50,000-record build s
 `bench-large` job builds that 50,000-record fixture once and gates its peak memory; see
 [streaming-scale](verified-change/streaming-scale.md).
 
+## Workers, output concurrency, and memory
+
+`--workers auto` uses one worker per logical CPU (`availableParallelism()`); the default remains `--workers 1`, where
+nothing starts a thread. With more than one worker:
+
+- The render pool serializes the site model once and shares the bytes with every worker, sends a page by URL when the
+  page is already in the worker's copy, and resolves each site's navigation lists once per worker instead of rebuilding
+  their leaves for every page. The pool closes as soon as every doc page has rendered or come from the per-page render
+  cache; an output that still asks for a page gets the memoized result, a page the pool never held (such as an app
+  page) goes through the pool while it is open, and it is rendered lazily in the main thread once the pool has closed.
+- The outputs marked `parallel: true` run in a bounded worker pool beside the main-thread outputs: the built-ins are
+  `code-meta-check`, `drift-report`, `footnote-check`, `link-check`, `related`, `search`, and `sourcemap`. They return
+  only files and report through `ctx.report`; they never call `ctx.renderPage`. The pool has at most `--workers`
+  threads and is skipped for sites whose serialized model is under 64 KiB, where starting threads would cost more than
+  the work. Results merge in output order, so files, duplicate-path ownership, diagnostics order, and exit codes are the
+  ones a one-worker build writes. Each output worker and each parallel output sees `ctx.build.workers` as `1`, and
+  main-thread outputs beside the pool receive the remaining budget (`max(1, workers - pool workers)`), so a
+  social-image output does not start another full pool on top.
+- `mizzen build --diagnose` records the pool's `workers` timings in the profile when a render pool starts: `count`,
+  `spawnMs`, `transferMs`, `initMs`, and `renderWaitMs` (a fully cached build starts no pool and omits the object).
+  `node scripts/bench-data.ts --workers <n|auto>` records the same object inside the benchmark's `timings.workers` when
+  a render pool starts (a whole-build cache hit has none).
+  `--profile` collects a V8 CPU profile in the main process and therefore runs one worker; it refuses `--workers`
+  above 1 instead of reporting an incomplete per-output table.
+
+Measured on the generated 1,000-record data fixture (`scripts/bench-data.ts --records 1000 --runs 1 --cases cold
+--workers N` on a 10-core Apple M5, Node 24.24.0; one cold build per row, so wall times and memory are one sample):
+
+| Workers | Build wall | Render stage | Outputs stage | Render init | Peak RSS |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 4.5 s | 1.41 s | 856 ms | – | 608 MB |
+| 2 | 3.7 s | 1.15 s | 286 ms | 463 ms | 1,319 MB |
+| 3 | 4.1 s | 1.51 s | 289 ms | 822 ms | 1,647 MB |
+| 4 | 4.2 s | 1.10 s | 297 ms | 708 ms | 1,501 MB |
+
+The outputs stage drops by about two thirds once independent outputs run on worker threads; `renderMs` and the build
+wall time move with machine load and worker count, and the pool initialization is the clear replacement cost visible in
+`workers.initMs`. Peak memory is the real cost on this fixture: it rises from about 600 MB with one worker to 1.3–1.6 GB
+with two to four workers, because the render pool and the output pool each hold worker isolates and deserialized site
+copies while they overlap (the single-run memory figures vary with GC). The benchmark budgets in `bench/budget.json`
+are measured with the default single worker; a 4-core CI runner that uses `--workers auto` should expect roughly
+1.5 GB of peak RSS at 1,000 records and needs headroom for that when choosing worker count. The committed fixture's
+one-worker measurements stay within the existing budgets.
+
 ## Limits
 
 - Rendering is skipped only when the settings digest, the page model, and the page's own evidence are unchanged. A page

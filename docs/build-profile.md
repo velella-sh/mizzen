@@ -36,7 +36,7 @@ for a given measurement.
 
 ## Shape
 
-The **report** is `{ version, cached, totalMs, writeMs, stages, outputs, bottlenecks, counts }`.
+The **report** is `{ version, cached, totalMs, writeMs, stages, outputs, bottlenecks, counts, workers? }`.
 
 | Field | Required | Meaning |
 | --- | --- | --- |
@@ -48,11 +48,13 @@ The **report** is `{ version, cached, totalMs, writeMs, stages, outputs, bottlen
 | `outputs` | yes | Every output that ran, ascending by name, with its wall time. Empty on a cache hit. |
 | `bottlenecks` | yes | Up to three largest costs, highest first, then by kind and id, each `{ kind, id, ms, share }`. |
 | `counts` | yes | `{ pages, renderedPages, cachedPages }`, so a profile is read with the shape of the site it came from. |
+| `workers` | no | The render pool's timings, present when the build started a render pool (`--workers` above 1 and at least one uncached doc page): `{ count, spawnMs, transferMs, initMs, renderWaitMs }`. |
 
 A **stage** is `{ id, ms }`; `id` is one of `config`, `discover`, `front-matter`, `markdown`, `html`, `model`, `render`,
 `outputs`. The model stage is the part of the data phase the per-page stages did not spend; the four phases
 `src/pipeline/build.ts` already reported remain in `BuildResult.timings`. An **output** is `{ name, ms }`, where `ms` excludes
-the page renders the output asked for, which the render stage measures.
+the page renders the output asked for, which the render stage measures. Outputs marked parallel can overlap, so their
+individual wall times can sum to more than the `outputs` stage's wall time.
 
 The **corpus** is `{ version, format, site, pages, budgets }`, where `format` is `"mizzen-profile-corpus"`, `site` is the
 fixture the profile was recorded from, and `pages` is the doc page count the recorded build assembled.
@@ -85,12 +87,13 @@ fixture the profile was recorded from, and `pages` is the doc page count the rec
 | --- | --- |
 | `build-profile.type` | The document or one field has the wrong JSON type. |
 | `build-profile.version` | `version` is not 1. |
-| `build-profile.unknown-key` | A top-level, stage, output, bottleneck, or counts field version 1 does not name. |
+| `build-profile.unknown-key` | A top-level, stage, output, bottleneck, counts, or workers field version 1 does not name. |
 | `build-profile.stage` | A stage has an unknown id, is out of canonical order, is duplicated, or is missing. |
 | `build-profile.output` | An output has no name or a non-whole time. |
 | `build-profile.unsorted` | Outputs do not ascend by name, or bottlenecks do not descend by time. |
 | `build-profile.bottleneck` | A bottleneck has an unknown kind, an empty id, a fractional or negative time, a share outside `0..1`, or there are more than three. |
 | `build-profile.counts` | A count is not a whole number of at least 0, or an unknown count key appears. |
+| `build-profile.workers` | `workers` is not an object of whole millisecond timings with `count` at least 1 and `spawnMs`/`transferMs`/`initMs`/`renderWaitMs` at least 0. |
 | `profile-corpus.json` | The file is not well-formed JSON, or a key appears twice. The position is where it stopped. |
 | `profile-corpus.type` | The document is not a JSON object. |
 | `profile-corpus.version` | `version` is not 1. |

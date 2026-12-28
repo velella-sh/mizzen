@@ -84,6 +84,24 @@ test("a diagnose build writes a version 1 profile naming every stage, the output
   }
 });
 
+test("a diagnose build with workers records the pool's spawn, transfer, init, and render-wait timings", () => {
+  const root = site({ "index.md": "---\ntitle: Home\n---\n# Home\n", "alpha.md": "---\ntitle: Alpha\n---\n# Alpha\n" });
+  const out = mkdtempSync(join(tmpdir(), "profile-out-"));
+  try {
+    const run = build(root, join(out, "dist"), ["--workers", "2"]);
+    assert.equal(run.status, 0, run.stderr || run.stdout);
+    const { report } = reportOf(root);
+    assert.ok(report.workers !== undefined, "a worker build records its pool timings");
+    assert.equal(report.workers.count, 2);
+    for (const ms of [report.workers.spawnMs, report.workers.transferMs, report.workers.initMs, report.workers.renderWaitMs]) {
+      assert.ok(Number.isInteger(ms) && ms >= 0, "worker timings are whole milliseconds");
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
 test("--profile-corpus without --diagnose is a usage error, not a silent no-op", () => {
   const root = site({ "index.md": "---\ntitle: Home\n---\n# Home\n" });
   const out = mkdtempSync(join(tmpdir(), "profile-out-"));
