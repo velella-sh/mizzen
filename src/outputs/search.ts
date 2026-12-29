@@ -3,6 +3,7 @@ import * as pagefind from "pagefind";
 import type { Page, Site } from "../contracts/index.ts";
 import type { Output, OutputContext, OutputFile } from "../contracts/output.ts";
 import { readPagefindCache, writePagefindCache } from "../search-efficiency/pagefind-cache.ts";
+import { outputCacheDirFor } from "../pipeline/output-cache.ts";
 import {
   byCodePoint,
   escapeAttribute,
@@ -201,7 +202,7 @@ export const search: Output = {
     }
 
     const digest = documentsDigest(built);
-    const cacheDir = ctx.build?.cacheDir;
+    const cacheDir = outputCacheDirFor(ctx.build, "search");
     const folder = site.network?.projects.find((project) => project.current)?.search ?? FOLDER;
     if (cacheDir !== undefined) {
       const cached = await readPagefindCache(cacheDir, digest);

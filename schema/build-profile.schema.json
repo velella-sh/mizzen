@@ -32,6 +32,13 @@
       "maxItems": 8,
       "items": { "$ref": "#/$defs/stage" }
     },
+    "substages": {
+      "type": "array",
+      "description": "The seven model substages, one entry per id, in canonical order, whose times add up to the model stage.",
+      "minItems": 7,
+      "maxItems": 7,
+      "items": { "$ref": "#/$defs/substage" }
+    },
     "outputs": {
       "type": "array",
       "description": "Every output that ran, ascending by name; empty on a cache hit or when every output is turned off. An output's time excludes the page renders it asked for, which the render stage measures.",
@@ -43,6 +50,22 @@
       "maxItems": 3,
       "items": { "$ref": "#/$defs/bottleneck" }
     },
+    "files": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Every file the build wrote, including assets and build records."
+    },
+    "bytes": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Total bytes of every file the build wrote."
+    },
+    "largestOutputs": {
+      "type": "array",
+      "description": "Up to three largest outputs by bytes, then files, then name.",
+      "maxItems": 3,
+      "items": { "$ref": "#/$defs/largestOutput" }
+    },
     "counts": { "$ref": "#/$defs/counts" },
     "workers": { "$ref": "#/$defs/workers" }
   },
@@ -50,6 +73,10 @@
     "stageId": {
       "description": "One of the eight build stages, in the order a build runs them.",
       "enum": ["config", "discover", "front-matter", "markdown", "html", "model", "render", "outputs"]
+    },
+    "substageId": {
+      "description": "One model substage, in the order the profile lists them.",
+      "enum": ["model-build", "drift", "trust", "tools", "render-settings", "social", "other"]
     },
     "stage": {
       "type": "object",
@@ -61,6 +88,16 @@
         "ms": { "type": "integer", "minimum": 0, "description": "The stage's wall time; 0 when it did not run." }
       }
     },
+    "substage": {
+      "type": "object",
+      "description": "One model substage's measured wall time, in whole milliseconds.",
+      "required": ["id", "ms"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/substageId" },
+        "ms": { "type": "integer", "minimum": 0, "description": "The substage's wall time; 0 when it did not run." }
+      }
+    },
     "output": {
       "type": "object",
       "description": "One output's measured wall time, in whole milliseconds, without the page renders it asked for.",
@@ -68,7 +105,20 @@
       "additionalProperties": false,
       "properties": {
         "name": { "type": "string", "minLength": 1, "description": "The output's name, as `outputs.<name>` turns it on or off." },
-        "ms": { "type": "integer", "minimum": 0, "description": "The output's wall time." }
+        "ms": { "type": "integer", "minimum": 0, "description": "The output's wall time." },
+        "files": { "type": "integer", "minimum": 0, "description": "Files this output produced that remain in the final output." },
+        "bytes": { "type": "integer", "minimum": 0, "description": "Bytes this output produced that remain in the final output." }
+      }
+    },
+    "largestOutput": {
+      "type": "object",
+      "description": "One output's artifact size in the largest-output summary.",
+      "required": ["name", "files", "bytes"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "description": "The output's name." },
+        "files": { "type": "integer", "minimum": 0, "description": "Files this output produced that remain in the final output." },
+        "bytes": { "type": "integer", "minimum": 0, "description": "Bytes this output produced that remain in the final output." }
       }
     },
     "bottleneck": {

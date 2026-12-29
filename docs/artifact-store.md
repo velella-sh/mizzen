@@ -23,6 +23,48 @@ the same cache root (`.mizzen/cache`, overridden by `cacheDir`). It holds one fi
 SHA-256. The store is only used when the build's cache is on (`mizzen build`, `mizzen watch`, and the library's `cache:
 true`); a build with the cache off hashes its files once for the manifest and writes no store entry.
 
+## Cache controls
+
+`mizzen build` defaults to cache on, with every kind kept. Three controls bound what a build reads and writes; the flag
+wins over its environment variable, which wins over the default. Precedence is fixed and documented in `mizzen --help`:
+
+| Control | Flag | Environment | Meaning |
+| --- | --- | --- | --- |
+| Whole cache | `--no-cache` | `MIZZEN_CACHE=0` | Skip every `.mizzen/cache` read and write. Output, diagnostics, and the build hash are byte-identical to a cached build; no cache directory is created. `--no-cache` wins over `MIZZEN_CACHE=1`. |
+| Cache kinds | `--cache-kinds <kinds>` | `MIZZEN_CACHE_KINDS=<kinds>` | Comma-separated subset of `build`, `render`, `pages`, `search`, `social`, `deps`, `examples`, or `all` (default). The store and entries live in `.mizzen/cache/artifacts` and the 64-hex entry folders; the other kinds live in `.mizzen/cache/render`, `pages`, `search`, `social-images`, `deps`, and `examples`. |
+| Size cap | `--cache-max-bytes <n>` | `MIZZEN_CACHE_MAX_BYTES=<n>` | After the build, prune the cache folder to at most `n` bytes. The current whole-build entry, its blobs, and the active render folder are live and are never removed; old entries leave whole with any blob no remaining entry names. If the live set alone exceeds the cap, it stays intact instead of being corrupted. |
+
+For an ephemeral CI job (`mizzen build` on a runner whose workspace vanishes) pass `--no-cache` or set
+`MIZZEN_CACHE=0` at job level. The whole-build artifact store is usually invalidated by a data change and costs more to
+write than a fresh parse saves; on a 9,346-page Ebb checkout `.mizzen/cache` grew to about 2.7 GB (1.7 GB artifacts,
+501 MB render, 423 MB social images, 64 MB search) and `write` took 13–18 s. A cold `--no-cache` build hashes each
+output file once while it is written instead of rereading the artifact store and hashes the manifest from those same
+staging records. On the synthetic 10,000-record large-site corpus (`profile/large-site.json`, 10,101 pages, 50,482
+files and about 82 MB), the median `writeMs` is about 2.65 s on Apple M5 with Node 26 (budget 4,078 ms).
+
+When a CI job does restore a cache, keep only the reusable kinds and bound them. A GitHub Actions pattern for render and
+search caches looks like this:
+
+```yaml
+- uses: actions/cache@v4
+  with:
+    path: |
+      .mizzen/cache/render
+      .mizzen/cache/search
+    key: mizzen-${{ runner.os }}-${{ hashFiles('mizzen.yml', 'package-lock.json') }}
+    restore-keys: mizzen-${{ runner.os }}-
+- run: npx mizzen build . --cache-kinds render,search --cache-max-bytes 750000000
+  env:
+    MIZZEN_CACHE_KINDS: render,search
+    MIZZEN_CACHE_MAX_BYTES: "750000000"
+```
+
+Dependency slices (`deps`) reuse render-cache keys, so they require the `render` kind and are written on warm builds that narrow work or with `--diagnose`. For finer control use `actions/cache/restore@v4` before the build and `actions/cache/save@v4` after it with the same key and path list, so a cache is only saved on a miss; the flag and environment variables are equivalent, with the flag winning. For Ebb/Offing-sized sites the render, search, and social caches together are roughly 1 GB and only pay for themselves
+when a workflow restores them across runs with stable keys and the output content does not change wholesale. Restoring
+the whole `.mizzen/cache` (artifacts included) is not a good default: the artifacts are keyed by every input, so a data
+change misses them, while the render and search caches still hit. When in doubt, prefer `--no-cache`; the cache is a
+speed-up, never a correctness requirement, and a corrupt or partial entry is always a miss.
+
 ## Version boundary
 
 `CONTENT_MANIFEST_VERSION` is `1` and ships from `@velella/mizzen/contracts`. Version 1 owns the field names below and

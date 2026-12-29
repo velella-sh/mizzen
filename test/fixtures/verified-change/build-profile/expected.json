@@ -15,7 +15,12 @@
       "render": 12000,
       "outputs": 12000
     },
-    "outputs": { "drift-report": 3000, "related": 1000 }
+    "outputs": { "drift-report": 3000, "related": 1000 },
+    "writeMs": 500,
+    "files": 200,
+    "bytes": 4000000,
+    "outputFiles": { "drift-report": 20, "related": 10 },
+    "outputBytes": { "drift-report": 2000000, "related": 1000000 }
   },
   "reports": [
     { "id": "clean", "input": "report-clean.json", "report": true },

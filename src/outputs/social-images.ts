@@ -3,6 +3,7 @@ import type { Output, OutputContext, OutputFile } from "../contracts/output.ts";
 import { loadFonts, missingCharacters } from "../social/fonts.ts";
 import { drawImages, type ImageResult } from "../social/batch.ts";
 import { ImageCache, imageKey } from "../social/cache.ts";
+import { outputCacheDirFor } from "../pipeline/output-cache.ts";
 import { socialPlan } from "../social/plan.ts";
 import { themeTemplatesOf } from "../social/template.ts";
 
@@ -53,7 +54,8 @@ export const socialImages: Output = {
     const jobs = plan.jobs;
     if (jobs.length === 0) return [];
 
-    const cache = build.cacheDir === undefined ? undefined : new ImageCache(build.cacheDir);
+    const cacheDir = outputCacheDirFor(build, "social");
+    const cache = cacheDir === undefined ? undefined : new ImageCache(cacheDir);
     const prepared = jobs.map(({ page, file, template }) => {
       const values = valuesOf(site, page, template.slots.map((slot) => slot.field));
       return { page, file, template, values, key: imageKey(template.hash, fonts.key, values, template.tokens) };

@@ -7,7 +7,7 @@
  */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -16,6 +16,8 @@ import { BUILD_PROFILE_VERSION } from "../src/contracts/version.ts";
 import type { BuildProfileReport } from "../src/contracts/build-profile.ts";
 import { BUILD_STAGE_ORDER } from "../src/pipeline/stages.ts";
 import { parseBuildProfileReport } from "../src/pipeline/profile.ts";
+import { writeSite, writeTheme } from "./social/theme-fixture.ts";
+import { build as pipelineBuild } from "../src/pipeline/build.ts";
 
 const REPO = fileURLToPath(new URL("../", import.meta.url));
 const BIN = fileURLToPath(new URL("../bin/mizzen.ts", import.meta.url));
@@ -72,8 +74,19 @@ test("a diagnose build writes a version 1 profile naming every stage, the output
     assert.equal(report.cached, false);
     assert.deepEqual(report.stages.map((stage) => stage.id), [...BUILD_STAGE_ORDER], "all eight stages, in order");
     assert.ok(report.stages.every((stage) => stage.ms >= 0), "every stage measured a whole, non-negative time");
+    assert.deepEqual(
+      report.substages?.map((substage) => substage.id),
+      ["model-build", "drift", "trust", "tools", "render-settings", "social", "other"],
+      "the model substages are named in order",
+    );
+    const stageModel = report.stages.find((stage) => stage.id === "model")!.ms;
+    const substageModel = report.substages!.reduce((sum, substage) => sum + substage.ms, 0);
+    assert.ok(Math.abs(stageModel - substageModel) <= 5, "the model substages add up to the model stage within rounding");
     assert.ok(report.outputs.some((output) => output.name === "related"), "the outputs name what ran");
     assert.deepEqual(report.outputs.map((output) => output.name), [...report.outputs.map((output) => output.name)].sort(), "outputs ascend by name");
+    assert.ok(report.outputs.every((output) => (output.files ?? 0) >= 0 && (output.bytes ?? 0) >= 0), "every output carries file and byte counts");
+    assert.ok((report.files ?? 0) > 0 && (report.bytes ?? 0) > 0, "the profile totals the written files and bytes");
+    assert.ok(Array.isArray(report.largestOutputs), "the largest outputs summary is present");
     assert.ok(report.bottlenecks.length > 0 && report.bottlenecks.length <= 3, "at most three bottlenecks");
     const sizes = report.bottlenecks.map((entry) => entry.ms);
     assert.deepEqual(sizes, [...sizes].sort((a, b) => b - a), "bottlenecks descend");
@@ -129,6 +142,7 @@ test("two equivalent builds write the same profile structure, and a cache hit me
       version: report.version,
       cached: report.cached,
       stages: report.stages.map((stage) => stage.id),
+      substages: report.substages?.map((substage) => substage.id),
       outputs: report.outputs.map((output) => output.name),
       counts: report.counts,
     });
@@ -172,6 +186,80 @@ test("a corpus comparison passes within its ceilings and names the line of one o
     rmSync(root, { recursive: true, force: true });
     rmSync(outA, { recursive: true, force: true });
     rmSync(outB, { recursive: true, force: true });
+  }
+});
+
+test("output file and byte counts include binary social images and match the written output", async () => {
+  const parent = mkdtempSync(join(tmpdir(), "profile-social-"));
+  const theme = join(parent, "theme");
+  const root = join(parent, "site");
+  const out = join(parent, "out");
+  writeTheme(theme);
+  writeSite(root);
+  try {
+    const result = await pipelineBuild({ root, out, themeRoot: theme, defaultLayout: "doc", diagnose: true });
+    assert.equal(result.profile?.cached, false);
+    const social = result.profile?.outputs.find((output) => output.name === "social-images");
+    assert.ok(social !== undefined, "the social-images output is measured");
+    const pngs = readdirSync(join(out, "assets", "social")).filter((name) => name.endsWith(".png"));
+    assert.equal(social.files, pngs.length, "the binary output's file count is exact");
+    const pngBytes = pngs.reduce((sum, name) => sum + statSync(join(out, "assets", "social", name)).size, 0);
+    assert.equal(social.bytes, pngBytes, "the binary PNG bytes are counted, not string lengths");
+    const allFiles = readdirSync(out, { recursive: true }) as string[];
+    const written = allFiles.filter((path) => {
+      try {
+        return statSync(join(out, path)).isFile();
+      } catch {
+        return false;
+      }
+    });
+    assert.equal(result.profile?.files, written.length, "the total file count matches the output folder");
+    const totalBytes = written.reduce((sum, path) => sum + statSync(join(out, path)).size, 0);
+    assert.equal(result.profile?.bytes, totalBytes, "the total bytes match the output folder");
+  } finally {
+    rmSync(parent, { recursive: true, force: true });
+  }
+});
+
+test("per-output profile counts survive a no-op outputs hook and count the final manifest bytes", async () => {
+  const root = site({
+    "mizzen.config.ts": 'export default { plugins: [{ name: "noop", inputs: [], outputs(files) { return files; } }] };\n',
+    "index.md": "---\ntitle: Home\n---\n# Home\n",
+    "alpha.md": "---\ntitle: Alpha\n---\n# Alpha\n",
+  });
+  const out = join(mkdtempSync(join(tmpdir(), "profile-hook-")), "dist");
+  try {
+    const result = await pipelineBuild({ root, out, themeRoot: THEME, defaultLayout: "doc", diagnose: true });
+    const related = result.profile?.outputs.find((output) => output.name === "related");
+    assert.ok((related?.files ?? 0) > 0, "a no-op outputs hook keeps the per-output file count");
+    assert.ok((related?.bytes ?? 0) > 0, "a no-op outputs hook keeps the per-output byte count");
+    const manifest = result.profile?.outputs.find((output) => output.name === "manifest");
+    assert.ok(manifest !== undefined, "the manifest output is named");
+    assert.equal(manifest.bytes, statSync(join(out, ".mizzen", "manifest.json")).size, "manifest bytes are counted after the build hash is written");
+    assert.ok(result.profile?.largestOutputs !== undefined && result.profile.largestOutputs.length > 0);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(dirname(out), { recursive: true, force: true });
+  }
+});
+
+test("an output file renamed by the outputs hook keeps its output's profile counts", async () => {
+  const root = site({
+    "mizzen.config.ts":
+      'export default { plugins: [{ name: "rename-related", inputs: [], outputs(files) { return files.map((file) => file.path === "related.json" ? { ...file, path: "related-moved.json" } : file); } }] };\n',
+    "index.md": "---\ntitle: Home\n---\n# Home\n",
+    "alpha.md": "---\ntitle: Alpha\n---\n# Alpha\n",
+  });
+  const out = join(mkdtempSync(join(tmpdir(), "profile-rename-")), "dist");
+  try {
+    const result = await pipelineBuild({ root, out, themeRoot: THEME, defaultLayout: "doc", diagnose: true });
+    const related = result.profile?.outputs.find((output) => output.name === "related");
+    assert.ok(related !== undefined);
+    assert.equal(related.files, 1, "the renamed file still counts for the related output");
+    assert.equal(related.bytes, statSync(join(out, "related-moved.json")).size, "its bytes match the renamed file");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(dirname(out), { recursive: true, force: true });
   }
 });
 

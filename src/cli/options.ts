@@ -75,6 +75,18 @@ export const CLI_OPTIONS: readonly CliOptionDefinition[] = [
     help: "  --workers <n|auto>   Render pages in n worker threads; auto is the CPU count (default: 1)",
   },
   {
+    flags: "--no-cache",
+    help: "  --no-cache           For build: skip all `.mizzen/cache` reads and writes, with the same output and diagnostics (same as MIZZEN_CACHE=0); the flag wins over the environment",
+  },
+  {
+    flags: "--cache-kinds",
+    help: "  --cache-kinds <kinds> For build: comma-separated cache kinds to keep: build, render, pages, search, social, deps, examples, or all (default: all); overrides MIZZEN_CACHE_KINDS",
+  },
+  {
+    flags: "--cache-max-bytes",
+    help: "  --cache-max-bytes <n> For build: prune the cache folder to at most n bytes after the build without removing live entries or blobs; overrides MIZZEN_CACHE_MAX_BYTES",
+  },
+  {
     flags: "--check",
     help: "  --check              For data fetch: compare with mizzen.lock.json without writing; for data transform-diff: exit 1 on a change, 2 on a failure; for reproduce: preflight only",
   },

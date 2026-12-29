@@ -10,7 +10,6 @@ import { pagefindFactsOf, sharedSearchIndex } from "../outputs/search-index.ts";
 import {
   readStoredSearchIndex,
   searchEfficiencyReport,
-  serializeSearchIndex,
   SEARCH_INDEX_PATH,
 } from "./report.ts";
 
@@ -72,10 +71,10 @@ export async function searchBuildOf(options: SearchBuildOptions): Promise<Search
   };
 }
 
-/** Stores the index a later sync reads as `previous`; a read-only site root still publishes, so this is best effort. */
-export async function persistSearchIndex(root: string, index: SearchIndex | undefined): Promise<void> {
-  if (index === undefined) return;
+/** Stores one already-serialized search index; a read-only site root still publishes, so this is best effort. */
+export async function persistSearchIndexText(root: string, text: string | undefined): Promise<void> {
+  if (text === undefined) return;
   const abs = join(root, SEARCH_INDEX_PATH);
   await mkdir(dirname(abs), { recursive: true }).catch(() => undefined);
-  await writeFile(abs, serializeSearchIndex(index)).catch(() => undefined);
+  await writeFile(abs, text).catch(() => undefined);
 }

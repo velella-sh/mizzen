@@ -21,6 +21,8 @@ import type { Output, OutputBuild, OutputContext, OutputFile } from "../contract
 import { OWN_EXTENSION } from "../runtime/modules.ts";
 import { pagefindFactsOf, recordPagefindFacts, type PagefindFacts } from "../outputs/search-index.ts";
 import type { LoadedOutput } from "./outputs-load.ts";
+import type { CacheKind } from "./cache-controls.ts";
+import { outputCacheKindsOf, outputViewOf } from "./output-cache.ts";
 
 /** Below this serialized site size the output work is too small to pay for cloning and starting output workers. */
 export const MIN_OUTPUT_WORKER_SITE_BYTES = 64 * 1024;
@@ -52,6 +54,7 @@ export interface OutputScheduleOptions {
 interface WorkerInit {
   readonly site: SharedArrayBuffer;
   readonly build: OutputBuild;
+  readonly cacheKinds: readonly CacheKind[] | undefined;
 }
 
 interface TaskMessage {
@@ -129,7 +132,7 @@ async function runSerial(options: OutputScheduleOptions): Promise<ScheduledOutpu
     const beforeRender = options.renderMs();
     const diagnostics: Diagnostic[] = [];
     const parallel = entry.output.parallel === true;
-    const build = parallel ? { ...options.build, workers: 1 } : options.build;
+    const build = outputViewOf(options.build, entry.output.name, parallel ? 1 : options.build.workers);
     const renderPage = parallel ? blockedRenderPage(entry.output.name) : options.renderPage;
     const files = await entry.output.run(
       options.site,
@@ -251,7 +254,7 @@ async function runWorkerPool(
   try {
     for (let index = 0; index < workerCount; index++) {
       const worker = new Worker(workerUrl, {
-        workerData: { site: shared, build: options.build } satisfies WorkerInit,
+        workerData: { site: shared, build: options.build, cacheKinds: outputCacheKindsOf(options.build) } satisfies WorkerInit,
         execArgv: [],
         name: "mizzen-output",
       });
@@ -301,7 +304,7 @@ export async function runOutputs(options: OutputScheduleOptions): Promise<Schedu
   const results: (ScheduledOutputRun | undefined)[] = new Array(options.entries.length);
   const errors = new Map<number, unknown>();
   const poolWorkers = Math.min(options.workers, tasks.length);
-  const mainBuild: OutputBuild = { ...options.build, workers: Math.max(1, options.workers - poolWorkers) };
+  const mainWorkers = Math.max(1, options.workers - poolWorkers);
   const pool = runWorkerPool(options, shared, tasks, results, errors);
   // Attach a handler now: if worker creation fails while a main output is awaited, the pool promise must not become an
   // unhandled rejection before the `await pool` below rethrows it.
@@ -315,7 +318,7 @@ export async function runOutputs(options: OutputScheduleOptions): Promise<Schedu
     try {
       const files = await entry.output.run(
         options.site,
-        ctxFor(options.renderPage, mainBuild, diagnostics),
+        ctxFor(options.renderPage, outputViewOf(options.build, entry.output.name, mainWorkers), diagnostics),
       );
       results[index] = {
         name: entry.output.name,
@@ -355,7 +358,6 @@ async function startWorker(): Promise<void> {
   if (port === null || workerData === null || typeof workerData !== "object") return;
   const init = workerData as WorkerInit;
   const site = deserialize(new Uint8Array(init.site)) as Site;
-  const workerBuild: OutputBuild = { ...init.build, workers: 1 };
   const modules = new Map<string, Promise<Record<string, unknown>>>();
   port.on("message", (message: TaskMessage) => {
     const id = message.id;
@@ -373,7 +375,7 @@ async function startWorker(): Promise<void> {
         const startedAt = performance.now();
         const files = await output.run(
           site,
-          ctxFor(blockedRenderPage(message.name), workerBuild, diagnostics),
+          ctxFor(blockedRenderPage(message.name), outputViewOf(init.build, message.name, 1, init.cacheKinds), diagnostics),
         );
         const ms = performance.now() - startedAt;
         if (!Array.isArray(files)) throw new Error("it returned no list of files.");

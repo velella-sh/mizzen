@@ -57,6 +57,30 @@
           "description": "One ceiling per recorded output, by name, in whole milliseconds. An output the build runs without a ceiling here is left alone; a ceiling whose output the build did not run is refused.",
           "propertyNames": { "minLength": 1 },
           "additionalProperties": { "$ref": "#/$defs/ceiling" }
+        },
+        "writeMs": {
+          "$ref": "#/$defs/ceiling",
+          "description": "The ceiling for publishing the output, in whole milliseconds."
+        },
+        "files": {
+          "$ref": "#/$defs/size",
+          "description": "The ceiling for every file the build writes."
+        },
+        "bytes": {
+          "$ref": "#/$defs/size",
+          "description": "The ceiling for the total bytes the build writes."
+        },
+        "outputFiles": {
+          "type": "object",
+          "description": "One file-count ceiling per recorded output, by name.",
+          "propertyNames": { "minLength": 1 },
+          "additionalProperties": { "$ref": "#/$defs/size" }
+        },
+        "outputBytes": {
+          "type": "object",
+          "description": "One byte ceiling per recorded output, by name.",
+          "propertyNames": { "minLength": 1 },
+          "additionalProperties": { "$ref": "#/$defs/size" }
         }
       }
     }
@@ -66,6 +90,11 @@
       "type": "integer",
       "minimum": 0,
       "description": "A whole number of milliseconds a build may spend; equal to the measurement passes."
+    },
+    "size": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "A whole count of files or bytes; equal to the measurement passes."
     }
   }
 }

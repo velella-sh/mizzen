@@ -12,6 +12,7 @@ import { build } from "../src/pipeline/build.ts";
 import { renderCache } from "../src/pipeline/render-cache.ts";
 import {
   CACHE_FORMAT,
+  cacheEntryState,
   cacheKey,
   restoreCache,
   writeCache,
@@ -494,6 +495,14 @@ test("restoreCache reports missing, corrupt, and incompatible entries and never 
     writeFileSync(join(cacheDir, "artifacts", html.sha256), "tampered\n");
     await expectMiss("corrupt");
 
+    // A manifest that names a path with a control character is corrupt even when its checksum matches.
+    const badFiles = blob.files.map((file) => (file.path === "index.html" ? { ...file, path: "docs/a\tb.html" } : file));
+    const badPayload = { version: CACHE_FORMAT, key, engine: version, files: badFiles, diagnostics };
+    const badChecksum = createHash("sha256").update(JSON.stringify(badPayload)).digest("hex");
+    writeFileSync(join(dir, "manifest.json"), JSON.stringify({ ...badPayload, checksum: badChecksum }));
+    await expectMiss("corrupt");
+    writeFileSync(join(dir, "manifest.json"), manifest);
+
     // A key that is not a key can name nothing.
     reasons.length = 0;
     assert.equal(await restoreCache(cacheDir, "../escape", out, { onMiss }), undefined);
@@ -793,6 +802,35 @@ test("updateBlocks disables the whole-build cache", async () => {
     assert.equal(existsSync(join(root, ".mizzen")), false);
   } finally {
     clean(root, theme, parent);
+  }
+});
+
+test("cacheEntryState applies the same manifest checks as restoreCache", async () => {
+  const { parent, cacheDir } = scratch();
+  try {
+    const { key, dir, diagnostics } = await entryFixture(cacheDir);
+    assert.equal(await cacheEntryState(cacheDir, key), "valid");
+    const blob = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8")) as {
+      files: { path: string; sha256: string; bytes: number }[];
+    };
+    const manifest = (overrides: { engine?: string; files?: unknown; diagnostics?: unknown }): string => {
+      const payload = {
+        version: CACHE_FORMAT,
+        key,
+        engine: overrides.engine ?? version,
+        files: overrides.files ?? blob.files,
+        diagnostics: overrides.diagnostics ?? diagnostics,
+      };
+      return JSON.stringify({ ...payload, checksum: createHash("sha256").update(JSON.stringify(payload)).digest("hex") });
+    };
+    writeFileSync(join(dir, "manifest.json"), manifest({ engine: "0.2.13" }));
+    assert.equal(await cacheEntryState(cacheDir, key), "incompatible", "another engine is incompatible");
+    writeFileSync(join(dir, "manifest.json"), manifest({ files: [...blob.files, blob.files[0]!] }));
+    assert.equal(await cacheEntryState(cacheDir, key), "corrupt", "duplicate paths are corrupt");
+    writeFileSync(join(dir, "manifest.json"), manifest({ diagnostics: [{ id: "broken" }] }));
+    assert.equal(await cacheEntryState(cacheDir, key), "corrupt", "malformed diagnostics are corrupt");
+  } finally {
+    clean(parent);
   }
 });
 

@@ -51,6 +51,8 @@ import { NETWORK_LOCK_FILE } from "../network/lock.ts";
 import { resolveNpmSource } from "../data/package-source.ts";
 import { sourcesOf } from "../data/sources.ts";
 import { historyPath } from "../data/changes/format.ts";
+import { pruneCacheRetention } from "./cache-retention.ts";
+import { isOutputPath, runLimited } from "./writes.ts";
 
 /** Bumped when the meaning of an entry changes, so an entry written by an older engine is never trusted. */
 export const CACHE_FORMAT = 3;
@@ -150,6 +152,8 @@ export interface CacheRestore {
   readonly store: CacheStoreCounts;
   /** Every restored file's path, blob, and size, as the entry recorded them, so a caller need not re-hash. */
   readonly contents: readonly CacheEntryFile[];
+  /** The serialized `.mizzen/search-index.json` the entry carries, when it had one. */
+  readonly searchIndex?: string;
 }
 
 /** Why an entry could not be used: no entry, unreadable bytes, or an entry this engine must not read. */
@@ -201,6 +205,8 @@ interface CacheManifest {
   /** Every file the build wrote, sorted by path, each naming the blob its bytes live in. */
   readonly files: readonly CacheEntryFile[];
   readonly diagnostics: readonly Diagnostic[];
+  /** SHA-256 of the entry's sibling `search-index.json`, when the build carried the provider-neutral index. */
+  readonly searchIndex?: string;
   /** SHA-256 of every other field, so a corrupted manifest is a miss rather than stale diagnostics. */
   readonly checksum: string;
 }
@@ -241,14 +247,9 @@ function checksumOf(payload: CachePayload): string {
       engine: payload.engine,
       files: payload.files,
       diagnostics: payload.diagnostics,
+      ...(payload.searchIndex === undefined ? {} : { searchIndex: payload.searchIndex }),
     }),
   );
-}
-
-/** True for a path an entry may name: relative, `/`-separated, and with no empty, `.`, or `..` segment. */
-function isInside(path: string): boolean {
-  if (path === "" || path.startsWith("/") || path.includes("\\") || /^[A-Za-z]:/.test(path)) return false;
-  return path.split("/").every((segment) => segment !== "" && segment !== "." && segment !== "..");
 }
 
 /** What an entry folder holds: a usable entry, no entry, unreadable state, or an entry this engine must not read. */
@@ -266,7 +267,7 @@ function isCacheHash(value: unknown): value is string {
 /** One recorded file: a safe path, its blob key, and the size that makes a truncated store detectable. */
 function isEntryFile(value: unknown): value is CacheEntryFile {
   if (!isCacheRecord(value)) return false;
-  return typeof value["path"] === "string" && isInside(value["path"]) && isCacheHash(value["sha256"]) &&
+  return typeof value["path"] === "string" && isOutputPath(value["path"]) && isCacheHash(value["sha256"]) &&
     typeof value["bytes"] === "number" && Number.isInteger(value["bytes"]) && value["bytes"] >= 0;
 }
 
@@ -277,36 +278,22 @@ function isEntryFile(value: unknown): value is CacheEntryFile {
  * moves aside.
  */
 export async function cacheEntryState(cacheRoot: string, key: string): Promise<CacheEntryState> {
+  if (!KEY.test(key)) return "missing";
   const entry = join(cacheRoot, key);
   const text = await readFile(join(entry, "manifest.json"), "utf8").catch(() => undefined);
   if (text === undefined) return (await stat(entry).catch(() => undefined)) === undefined ? "missing" : "corrupt";
-  let manifest: unknown;
-  try {
-    manifest = JSON.parse(text);
-  } catch {
-    return "corrupt";
-  }
-  if (!isCacheRecord(manifest)) return "corrupt";
-  if (typeof manifest["version"] !== "number" || !Number.isInteger(manifest["version"])) return "corrupt";
-  if (manifest["version"] !== CACHE_FORMAT) return "incompatible";
-  if (manifest["key"] !== key || typeof manifest["engine"] !== "string" || !Array.isArray(manifest["files"]) || !Array.isArray(manifest["diagnostics"])) {
-    return "corrupt";
-  }
-  if (!manifest["files"].every(isEntryFile)) return "corrupt";
-  const files = manifest["files"] as CacheEntryFile[];
-  const payload: CachePayload = {
-    version: manifest["version"] as number,
-    key: manifest["key"] as string,
-    engine: manifest["engine"] as string,
-    files,
-    diagnostics: manifest["diagnostics"] as readonly Diagnostic[],
-  };
-  if (manifest["checksum"] !== checksumOf(payload)) return "corrupt";
+  const read = readManifest(text, key);
+  if ("reason" in read) return read.reason;
+  const manifest = read.manifest;
   const sizes = new Map<string, number>();
-  for (const file of files) sizes.set(file.sha256, file.bytes);
+  for (const file of manifest.files) sizes.set(file.sha256, file.bytes);
   for (const [blob, bytes] of sizes) {
     const info = await stat(join(artifactsDir(cacheRoot), blob)).catch(() => undefined);
     if (info === undefined || info.size !== bytes) return "corrupt";
+  }
+  if (manifest.searchIndex !== undefined) {
+    const index = await readFile(join(entry, "search-index.json"), "utf8").catch(() => undefined);
+    if (index === undefined || hashOf(index) !== manifest.searchIndex) return "corrupt";
   }
   return "valid";
 }
@@ -349,19 +336,6 @@ async function filesUnder(dir: string): Promise<WalkedFile[]> {
 /** True when `path` is `root` or below it; both are real paths with no symbolic links left in them. */
 function isWithin(root: string, path: string): boolean {
   return path === root || path.startsWith(root.endsWith(sep) ? root : `${root}${sep}`);
-}
-
-/** Runs `run` for every item, at most `limit` at a time, so a thousand small reads stay inside the file descriptor limit. */
-async function inBatches<T>(items: readonly T[], limit: number, run: (item: T, index: number) => Promise<void>): Promise<void> {
-  let next = 0;
-  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
-    for (;;) {
-      const index = next++;
-      if (index >= items.length) return;
-      await run(items[index]!, index);
-    }
-  });
-  await Promise.all(workers);
 }
 
 /** A held cache lock, or why it could not be taken. */
@@ -734,7 +708,7 @@ export async function cacheKey(options: CacheKeyOptions): Promise<string> {
   }
 
   const digests: string[] = new Array(inputs.length);
-  await inBatches(inputs, 32, async (input, index) => {
+  await runLimited(inputs, 32, async (input, index) => {
     if (input.linkRoot !== undefined) {
       digests[index] = await symlinkDigest(input.path, input.linkRoot);
       return;
@@ -922,7 +896,7 @@ export async function renderSettingsKey(options: RenderSettingsOptions): Promise
   }
 
   const digests: string[] = new Array(inputs.length);
-  await inBatches(inputs, 32, async (input, index) => {
+  await runLimited(inputs, 32, async (input, index) => {
     if (input.pathOnly === true) {
       digests[index] = "";
       return;
@@ -975,19 +949,8 @@ function isManifest(value: unknown): value is CacheManifest {
   if (typeof manifest.version !== "number" || typeof manifest.key !== "string" || !KEY.test(manifest.key)) return false;
   if (typeof manifest.engine !== "string") return false;
   if (typeof manifest.checksum !== "string" || !KEY.test(manifest.checksum)) return false;
-  if (!Array.isArray(manifest.files)) return false;
-  const filesOk = manifest.files.every(
-    (file): boolean =>
-      typeof file === "object" &&
-      file !== null &&
-      typeof (file as CacheEntryFile).path === "string" &&
-      typeof (file as CacheEntryFile).sha256 === "string" &&
-      KEY.test((file as CacheEntryFile).sha256) &&
-      typeof (file as CacheEntryFile).bytes === "number" &&
-      Number.isInteger((file as CacheEntryFile).bytes) &&
-      (file as CacheEntryFile).bytes >= 0,
-  );
-  if (!filesOk) return false;
+  if (!Array.isArray(manifest.files) || !manifest.files.every(isEntryFile)) return false;
+  if (manifest.searchIndex !== undefined && !isCacheHash(manifest.searchIndex)) return false;
   if (!Array.isArray(manifest.diagnostics)) return false;
   return manifest.diagnostics.every(
     (d): boolean =>
@@ -999,6 +962,27 @@ function isManifest(value: unknown): value is CacheManifest {
         (d as Diagnostic).severity === "warning" ||
         (d as Diagnostic).severity === "info"),
   );
+}
+
+/** The manifest parsed from `text`, or why it cannot name an entry `restoreCache` would accept. */
+function readManifest(text: string, key: string): { readonly manifest: CacheManifest } | { readonly reason: "incompatible" | "corrupt" } {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return { reason: "corrupt" };
+  }
+  if (!isCacheRecord(parsed)) return { reason: "corrupt" };
+  const candidate = parsed as Partial<CacheManifest>;
+  if (candidate.version !== CACHE_FORMAT || candidate.engine !== version) return { reason: "incompatible" };
+  if (!isManifest(parsed) || parsed.key !== key) return { reason: "corrupt" };
+  if (parsed.checksum !== checksumOf(parsed)) return { reason: "corrupt" };
+  const seen = new Set<string>();
+  for (const file of parsed.files) {
+    if (seen.has(file.path)) return { reason: "corrupt" };
+    seen.add(file.path);
+  }
+  return { manifest: parsed };
 }
 
 /** An entry that can be restored, or why there is none. */
@@ -1016,25 +1000,9 @@ async function readEntryAt(dir: string, key: string): Promise<EntryRead> {
     return { reason: code === "ENOENT" || code === "ENOTDIR" ? "missing" : "corrupt" };
   }
 
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(text);
-  } catch {
-    return { reason: "corrupt" };
-  }
-  if (typeof parsed !== "object" || parsed === null) return { reason: "corrupt" };
-  const manifest = parsed as Partial<CacheManifest>;
-  if (manifest.version !== CACHE_FORMAT || manifest.engine !== version) return { reason: "incompatible" };
-  if (!isManifest(parsed) || parsed.key !== key) return { reason: "corrupt" };
-  if (parsed.checksum !== checksumOf(parsed)) return { reason: "corrupt" };
-
-  const seen = new Set<string>();
-  for (const file of parsed.files) {
-    if (!isInside(file.path)) return { reason: "corrupt" };
-    if (seen.has(file.path)) return { reason: "corrupt" };
-    seen.add(file.path);
-  }
-  return { entry: { dir, manifest: parsed } };
+  const read = readManifest(text, key);
+  if ("reason" in read) return read;
+  return { entry: { dir, manifest: read.manifest } };
 }
 
 /** Reads and checks the entry for `key`. A key that is not a key can name nothing. */
@@ -1110,6 +1078,14 @@ export async function restoreCache(
       options.onMiss?.(read.reason);
       return undefined;
     }
+    let searchIndex: string | undefined;
+    if (read.entry.manifest.searchIndex !== undefined) {
+      searchIndex = await readFile(join(read.entry.dir, "search-index.json"), "utf8").catch(() => undefined);
+      if (searchIndex === undefined || hashOf(searchIndex) !== read.entry.manifest.searchIndex) {
+        options.onMiss?.("corrupt");
+        return undefined;
+      }
+    }
 
     const parent = dirname(out);
     await mkdir(parent, { recursive: true });
@@ -1121,7 +1097,7 @@ export async function restoreCache(
       const verified = new Set<string>();
       let linked = 0;
       let copied = 0;
-      await inBatches(files, 32, async (file) => {
+      await runLimited(files, 32, async (file) => {
         const stored = join(artifactsDir(cacheRoot), file.sha256);
         // The first file of a blob verifies it; every later file shares the same already-verified bytes.
         if (!verified.has(file.sha256)) {
@@ -1149,6 +1125,7 @@ export async function restoreCache(
         diagnostics: read.entry.manifest.diagnostics,
         store: { blobs: blobs.size, stored: 0, reused: blobs.size, linked, copied },
         contents: [...files].sort((a, b) => byCodePoint(a.path, b.path)),
+        ...(searchIndex === undefined ? {} : { searchIndex }),
       };
     } catch {
       await rm(staging, { recursive: true, force: true });
@@ -1174,23 +1151,53 @@ async function writeEntry(
   files: readonly string[],
   diagnostics: readonly Diagnostic[],
   owns: () => Promise<boolean>,
+  precomputed?: ReadonlyMap<string, CacheEntryFile>,
+  searchIndex?: string,
 ): Promise<CacheWrite | undefined> {
   const temp = await mkdtemp(join(cacheRoot, TEMP_PREFIX));
   try {
     await mkdir(artifactsDir(cacheRoot), { recursive: true });
     const entries: CacheEntryFile[] = new Array(files.length);
-    const seen = new Map<string, "stored" | "reused">();
-    await inBatches(files, 32, async (file, index) => {
-      const bytes = await readFile(join(source, file));
-      const sha256 = hashOf(bytes);
-      entries[index] = { path: file, sha256, bytes: bytes.length };
-      const known = seen.get(sha256);
-      if (known === undefined) {
-        // The store keeps one copy of the bytes: a blob it already holds is never written again.
-        seen.set(sha256, (await storeBlob(cacheRoot, sha256, bytes)) ? "stored" : "reused");
+    const seen = new Map<string, Promise<"stored" | "reused">>();
+    await runLimited(files, 32, async (file, index) => {
+      const known = precomputed?.get(file);
+      let sha256: string;
+      let bytes: number;
+      let payloadBytes: Uint8Array | undefined;
+      if (known !== undefined) {
+        sha256 = known.sha256;
+        bytes = known.bytes;
+      } else {
+        const bytesRead = await readFile(join(source, file));
+        sha256 = hashOf(bytesRead);
+        bytes = bytesRead.length;
+        payloadBytes = bytesRead;
       }
+      entries[index] = { path: file, sha256, bytes };
+      let state = seen.get(sha256);
+      if (state === undefined) {
+        state = (async (): Promise<"stored" | "reused"> => {
+          const target = join(artifactsDir(cacheRoot), sha256);
+          const info = await stat(target).catch(() => undefined);
+          if (info !== undefined && info.isFile() && info.size === bytes) return "reused";
+          // The store keeps one copy of the bytes: a blob it already holds is never written again, and only a missing
+          // blob reads the staged file when its hash was already computed during staging.
+          const bytesToStore = payloadBytes ?? (await readFile(join(source, file)));
+          return (await storeBlob(cacheRoot, sha256, bytesToStore)) ? "stored" : "reused";
+        })();
+        seen.set(sha256, state);
+      }
+      await state;
     });
-    const payload: CachePayload = { version: CACHE_FORMAT, key, engine: version, files: entries, diagnostics };
+    const payload: CachePayload = {
+      version: CACHE_FORMAT,
+      key,
+      engine: version,
+      files: entries,
+      diagnostics,
+      ...(searchIndex === undefined ? {} : { searchIndex: hashOf(searchIndex) }),
+    };
+    if (searchIndex !== undefined) await writeFile(join(temp, "search-index.json"), searchIndex);
     const manifest: CacheManifest = { ...payload, checksum: checksumOf(payload) };
     await writeFile(join(temp, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
 
@@ -1215,7 +1222,7 @@ async function writeEntry(
 
     let stored = 0;
     let reused = 0;
-    for (const state of seen.values()) {
+    for (const state of await Promise.all(seen.values())) {
       if (state === "stored") stored += 1;
       else reused += 1;
     }
@@ -1223,68 +1230,6 @@ async function writeEntry(
     return { store, contents: [...entries].sort((a, b) => byCodePoint(a.path, b.path)) };
   } finally {
     await rm(temp, { recursive: true, force: true }).catch(() => undefined);
-  }
-}
-
-/**
- * Removes entries beyond the newest {@link CACHE_RETENTION}, keeping the entry just written, and then removes every
- * blob no retained entry names, so the store never keeps bytes a build can no longer restore. The caller holds the
- * cache lock, so every other entry is idle: pruning can remove neither an entry being read nor one being written.
- */
-async function prune(cacheRoot: string, keep: string): Promise<void> {
-  try {
-    const entries: { name: string; path: string; mtime: number }[] = [];
-    for (const entry of await readdir(cacheRoot, { withFileTypes: true })) {
-      if (!entry.isDirectory() || !KEY.test(entry.name)) continue;
-      const path = join(cacheRoot, entry.name);
-      const info = await stat(path).catch(() => undefined);
-      entries.push({ name: entry.name, path, mtime: info?.mtimeMs ?? 0 });
-    }
-    entries.sort((a, b) => b.mtime - a.mtime || byCodePoint(b.name, a.name));
-
-    const newest = entries.slice(0, CACHE_RETENTION);
-    const retained = new Set(newest.map((entry) => entry.name));
-    retained.add(keep);
-    if (retained.size > CACHE_RETENTION) {
-      const oldest = newest.at(-1);
-      if (oldest !== undefined) retained.delete(oldest.name);
-    }
-
-    const live = new Set<string>();
-    for (const entry of entries) {
-      if (retained.has(entry.name)) {
-        for (const blob of await entryBlobs(entry.path)) live.add(blob);
-      } else {
-        await rm(entry.path, { recursive: true, force: true }).catch(() => undefined);
-      }
-    }
-    await pruneBlobs(cacheRoot, live);
-  } catch {
-    // A cache that cannot be pruned is still correct; it costs only disk.
-  }
-}
-
-/** The blobs one entry's manifest names; an unreadable entry names none, so a prune collects its bytes. */
-async function entryBlobs(dir: string): Promise<string[]> {
-  try {
-    const parsed = JSON.parse(await readFile(join(dir, "manifest.json"), "utf8")) as Partial<CacheManifest>;
-    return Array.isArray(parsed.files) ? parsed.files.map((file) => String(file?.sha256)) : [];
-  } catch {
-    return [];
-  }
-}
-
-/** Removes every stored blob no retained entry names, plus any staged blob an interrupted write left behind. */
-async function pruneBlobs(cacheRoot: string, live: ReadonlySet<string>): Promise<void> {
-  let names: string[];
-  try {
-    names = await readdir(artifactsDir(cacheRoot));
-  } catch {
-    return;
-  }
-  for (const name of names) {
-    if (live.has(name)) continue;
-    await rm(join(artifactsDir(cacheRoot), name), { recursive: true, force: true }).catch(() => undefined);
   }
 }
 
@@ -1300,12 +1245,18 @@ export async function writeCache(
   source: string,
   files: readonly string[],
   diagnostics: readonly Diagnostic[],
+  entries?: readonly CacheEntryFile[],
+  searchIndex?: string,
 ): Promise<CacheWrite | undefined> {
   try {
     if (!KEY.test(key)) return undefined;
-    const sorted = [...files].filter(isInside).sort(byCodePoint);
+    const sorted = [...files].filter(isOutputPath).sort(byCodePoint);
+    const precomputed =
+      entries === undefined
+        ? undefined
+        : new Map(entries.filter(isEntryFile).map((entry) => [entry.path, entry]));
     // A list that does not describe the finished output is stale: write nothing, and do not even take the lock.
-    await inBatches(sorted, 32, async (file) => {
+    await runLimited(sorted, 32, async (file) => {
       await stat(join(source, file));
     });
 
@@ -1316,8 +1267,8 @@ export async function writeCache(
       await cleanAbandoned(cacheRoot);
       const owns = () => ownsLock(cacheRoot, held.token);
       if (!(await owns())) return undefined;
-      const write = await writeEntry(cacheRoot, key, source, sorted, diagnostics, owns);
-      if (write !== undefined && (await owns())) await prune(cacheRoot, key);
+      const write = await writeEntry(cacheRoot, key, source, sorted, diagnostics, owns, precomputed, searchIndex);
+      if (write !== undefined && (await owns())) await pruneCacheRetention(cacheRoot, key, CACHE_RETENTION);
       return write;
     } finally {
       await unlockCache(cacheRoot, held.token);

@@ -6,6 +6,7 @@
 import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { OutputFile } from "../contracts/output.ts";
+import { isOutputPath } from "../pipeline/writes.ts";
 
 /** The folder under the build cache that holds Pagefind entries. */
 export const PAGEFIND_CACHE_DIR = "search";
@@ -15,12 +16,6 @@ const KEY = /^[0-9a-f]{64}$/;
 
 /** The largest number of cache files read or written at once. */
 const IO_CONCURRENCY = 16;
-
-/** True for a path a cache entry may hold: relative, `/`-separated, and with no empty, `.`, or `..` segment. */
-function isInside(path: string): boolean {
-  if (path === "" || path.startsWith("/") || path.includes("\\") || /^[A-Za-z]:/.test(path)) return false;
-  return path.split("/").every((segment) => segment !== "" && segment !== "." && segment !== "..");
-}
 
 /** Runs `run` over `items` with at most `limit` calls in flight, keeping the result order. */
 async function concurrent<T, R>(items: readonly T[], limit: number, run: (item: T) => Promise<R>): Promise<R[]> {
@@ -37,7 +32,6 @@ async function concurrent<T, R>(items: readonly T[], limit: number, run: (item: 
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, () => worker()));
   return results;
 }
-
 /** Compares by code point, never by locale. */
 function byCodePoint(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
@@ -63,7 +57,7 @@ export async function readPagefindCache(
   const root = join(cacheDir, PAGEFIND_CACHE_DIR, digest);
   try {
     const paths = (await filesUnder(root)).sort(byCodePoint);
-    for (const path of paths) if (!isInside(path)) return undefined;
+    for (const path of paths) if (!isOutputPath(path)) return undefined;
     if (paths.length === 0) return undefined;
     const files = await concurrent(paths, IO_CONCURRENCY, async (path): Promise<OutputFile> => ({
       path,
@@ -82,7 +76,7 @@ export async function writePagefindCache(
   files: readonly OutputFile[],
 ): Promise<void> {
   if (!KEY.test(digest) || files.length === 0) return;
-  for (const file of files) if (!isInside(file.path)) return;
+  for (const file of files) if (!isOutputPath(file.path)) return;
   const parent = join(cacheDir, PAGEFIND_CACHE_DIR);
   const target = join(parent, digest);
   const staging = join(parent, `.tmp-${process.pid}-${Math.random().toString(16).slice(2)}`);

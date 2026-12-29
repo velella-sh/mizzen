@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { lstat, mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { DiscoveredFile } from "../content/discover.ts";
+import { runLimited } from "./writes.ts";
 
 /** One file the assets unit wrote to the output folder. */
 export interface CopiedFile {
@@ -164,6 +165,9 @@ async function resolveInside(rel: string, base: string, what: string): Promise<s
   return join(at, ...segments.slice(i));
 }
 
+/** How many assets are read and placed at once, so a large asset tree stays inside the file-descriptor limit. */
+const PLACE_CONCURRENCY = 16;
+
 /** One theme asset that passed every check: the bytes read from the real theme root, and where they go. */
 interface ThemeWrite {
   readonly from: string;
@@ -221,21 +225,26 @@ export async function copyAssets(options: CopyAssetsOptions): Promise<CopyAssets
   const at = options.place;
   const placeAt = async (from: string, path: string, abs: string, bytes: Uint8Array): Promise<CopiedFile> => {
     // A selective writer places by output-relative path; use it only when the checked target is exactly that path, so a
-    // resolved symbolic link is never bypassed.
-    if (at !== undefined && abs === join(out, path)) {
+    // resolved symbolic link is never bypassed. `outReal` is the resolved output folder, so a symlinked temp parent is
+    // still the same fresh staging folder and its files are recorded by the writer.
+    if (at !== undefined && (abs === join(out, path) || abs === join(outReal, path))) {
       await at(path, bytes);
       return { from, path, hash: hashOf(bytes) };
     }
     return write(from, path, abs, bytes);
   };
-  for (const file of files) {
-    if (file.kind !== "asset" && file.kind !== "app") continue;
+  const assets = files.filter((file) => file.kind === "asset" || file.kind === "app");
+  const placedAssets: (CopiedFile | undefined)[] = new Array(assets.length);
+  await runLimited(assets, PLACE_CONCURRENCY, async (file, index) => {
     const bytes = await readFile(join(source, file.disk));
-    copied.push(await placeAt(file.path, file.path, join(out, file.path), bytes));
-  }
-  for (const item of theme) {
-    copied.push(await placeAt(item.from, item.path, item.abs, item.bytes));
-  }
+    placedAssets[index] = await placeAt(file.path, file.path, join(out, file.path), bytes);
+  });
+  for (const item of placedAssets) if (item !== undefined) copied.push(item);
+  const placedTheme: (CopiedFile | undefined)[] = new Array(theme.length);
+  await runLimited(theme, PLACE_CONCURRENCY, async (item, index) => {
+    placedTheme[index] = await placeAt(item.from, item.path, item.abs, item.bytes);
+  });
+  for (const item of placedTheme) if (item !== undefined) copied.push(item);
 
   copied.sort((a, b) => byCodePoint(a.path, b.path));
   return { files: copied };

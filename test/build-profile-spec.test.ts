@@ -163,6 +163,47 @@ test("the reader refuses a duplicate stage, a missing stage, and a bad bottlenec
   assert.equal(parseBuildProfileReport([]).problems[0]!.path, "");
 });
 
+test("the committed profile corpora include write, file, and byte ceilings, and the large site records 10k+ pages", () => {
+  for (const name of ["docs-site", "rtl-site", "large-site"]) {
+    const file = new URL(`../profile/${name}.json`, import.meta.url);
+    const read = readProfileCorpus(readFileSync(file, "utf8"), file.pathname);
+    assert.deepEqual(read.problems, [], `${name} parses`);
+    const corpus = read.corpus as ProfileCorpus;
+    assert.notEqual(corpus.budgets.writeMs, undefined, `${name} budgets writeMs`);
+    assert.notEqual(corpus.budgets.files, undefined, `${name} budgets files`);
+    assert.notEqual(corpus.budgets.bytes, undefined, `${name} budgets bytes`);
+    assert.notEqual(corpus.budgets.outputFiles, undefined, `${name} budgets per-output files`);
+    assert.notEqual(corpus.budgets.outputBytes, undefined, `${name} budgets per-output bytes`);
+    if (name === "large-site") {
+      assert.ok(corpus.pages >= 10_000, "the large-site corpus records 10,000+ pages");
+      assert.match(corpus.site, /10000/);
+      assert.ok(Object.keys(corpus.budgets.outputs).includes("search"));
+    }
+  }
+});
+
+test("the additive corpus budgets refuse malformed values and empty output names", () => {
+  const base = copy("corpus-valid.json");
+  const bad = {
+    ...base,
+    budgets: {
+      ...base["budgets"],
+      writeMs: -1,
+      files: 1.5,
+      bytes: "many",
+      outputFiles: [],
+      outputBytes: { related: -1, "": 2 },
+    },
+  };
+  const read = readProfileCorpus(`${JSON.stringify(bad, null, 2)}\n`, "bad.json");
+  assert.equal(read.corpus, undefined);
+  const paths = read.problems.map((problem) => problem.path);
+  for (const path of ["/budgets/writeMs", "/budgets/files", "/budgets/bytes", "/budgets/outputFiles", "/budgets/outputBytes/related"]) {
+    assert.ok(paths.includes(path), `the finding names ${path}`);
+  }
+  assert.ok(read.problems.every((problem) => problem.code === "profile-corpus.budget"));
+});
+
 test("the valid corpus reads to the recorded site, page count, and every ceiling", () => {
   const file = join(DIR, EXPECTED.corpus.valid);
   const read = readProfileCorpus(readFileSync(file, "utf8"), file);
@@ -198,11 +239,26 @@ function within(): BuildProfileReport {
     totalMs: 900,
     writeMs: 40,
     stages: BUILD_STAGE_ORDER.map((id) => ({ id, ms: Math.min(10, corpus.budgets.stages[id]) })),
+    substages: [
+      { id: "model-build", ms: 4 },
+      { id: "drift", ms: 1 },
+      { id: "trust", ms: 1 },
+      { id: "tools", ms: 1 },
+      { id: "render-settings", ms: 1 },
+      { id: "social", ms: 1 },
+      { id: "other", ms: 1 },
+    ],
     outputs: [
-      { name: "drift-report", ms: 100 },
-      { name: "related", ms: 50 },
+      { name: "drift-report", ms: 100, files: 10, bytes: 1_000_000 },
+      { name: "related", ms: 50, files: 5, bytes: 500_000 },
     ],
     bottlenecks: [],
+    files: 100,
+    bytes: 2_000_000,
+    largestOutputs: [
+      { name: "drift-report", files: 10, bytes: 1_000_000 },
+      { name: "related", files: 5, bytes: 500_000 },
+    ],
     counts: { pages: corpus.pages, renderedPages: corpus.pages, cachedPages: 0 },
   };
 }
@@ -237,6 +293,21 @@ test("a stage, an output, or the total over its ceiling is a regression at the c
   const total = { ...within(), totalMs: 99_999 };
   const totalProblems = compareProfileReport(total, corpus!, posOf);
   assert.ok(totalProblems.some((problem) => problem.code === "profile.regressed" && problem.path === "/budgets/totalMs"));
+});
+
+test("write time, total bytes, and per-output sizes are gated when the corpus records them", () => {
+  const { corpus, posOf } = corpusRead();
+  const slowWrite = compareProfileReport({ ...within(), writeMs: 600 }, corpus!, posOf);
+  assert.ok(slowWrite.some((problem) => problem.code === "profile.regressed" && problem.path === "/budgets/writeMs"));
+  const big = compareProfileReport({ ...within(), files: 201, bytes: 4_000_001 }, corpus!, posOf);
+  assert.ok(big.some((problem) => problem.code === "profile.regressed" && problem.path === "/budgets/files"));
+  assert.ok(big.some((problem) => problem.code === "profile.regressed" && problem.path === "/budgets/bytes"));
+  const hugeOutput = within().outputs.map((output) => (output.name === "related" ? { ...output, files: 11, bytes: 1_000_001 } : output));
+  const outputProblems = compareProfileReport({ ...within(), outputs: hugeOutput }, corpus!, posOf);
+  assert.ok(outputProblems.some((problem) => problem.code === "profile.regressed" && problem.path === "/budgets/outputFiles/related"));
+  assert.ok(outputProblems.some((problem) => problem.code === "profile.regressed" && problem.path === "/budgets/outputBytes/related"));
+  const extra = compareProfileReport({ ...within(), outputs: [] }, corpus!, posOf);
+  assert.ok(extra.some((problem) => problem.code === "profile-corpus.missing-output" && problem.path === "/budgets/outputFiles/drift-report"));
 });
 
 test("an unrecorded output is left alone, while a ceiling without an output and a different page count are found", () => {
@@ -275,16 +346,66 @@ test("the builder names the three largest costs and leaves a zero-cost entry out
       render: 60,
       outputs: 10,
     },
+    substageMs: { "model-build": 1, drift: 0, trust: 0, tools: 0, "render-settings": 0, social: 0, other: 0 },
     outputMs: [
-      { name: "search", ms: 7 },
-      { name: "related", ms: 0 },
+      { name: "search", ms: 7, files: 2, bytes: 100 },
+      { name: "related", ms: 0, files: 1, bytes: 50 },
     ],
     pages: 3,
     renderedPages: 3,
     cachedPages: 0,
+    files: 4,
+    bytes: 200,
   });
   assert.deepEqual(report.bottlenecks.map((entry) => entry.id), ["render", "markdown", "outputs"]);
   assert.deepEqual(report.outputs.map((output) => output.name), ["related", "search"], "outputs ascend by name");
+  assert.equal(report.outputs[0]!.files, 1);
+  assert.equal(report.outputs[0]!.bytes, 50);
+  assert.deepEqual(report.largestOutputs?.map((entry) => entry.name), ["search", "related"]);
+  assert.equal(report.files, 4);
+  assert.equal(report.bytes, 200);
+  assert.deepEqual(report.substages?.map((entry) => entry.id), ["model-build", "drift", "trust", "tools", "render-settings", "social", "other"]);
   assert.equal(report.bottlenecks[0]!.share, 0.6);
   assert.equal(report.counts.pages, 3);
+});
+
+test("the report reader accepts older version 1 reports without the additive fields and refuses malformed new ones", () => {
+  const old = copy("report-clean.json");
+  delete old["substages"];
+  delete old["files"];
+  delete old["bytes"];
+  delete old["largestOutputs"];
+  for (const output of old["outputs"]) {
+    delete output["files"];
+    delete output["bytes"];
+  }
+  assert.deepEqual(parseBuildProfileReport(old).problems, [], "an older report still parses");
+
+  const badSubstage = copy("report-clean.json");
+  badSubstage["substages"][0]["id"] = "nope";
+  assert.ok(parseBuildProfileReport(badSubstage).problems.some((problem) => problem.code === "build-profile.substage"));
+  const badOutput = copy("report-clean.json");
+  badOutput["outputs"][0]["files"] = -1;
+  assert.ok(parseBuildProfileReport(badOutput).problems.some((problem) => problem.code === "build-profile.output" && problem.path === "/outputs/0/files"));
+  const badLargest = copy("report-clean.json");
+  badLargest["largestOutputs"][0]["bytes"] = 1.5;
+  assert.ok(parseBuildProfileReport(badLargest).problems.some((problem) => problem.code === "build-profile.output" && problem.path === "/largestOutputs/0/bytes"));
+  const unsortedLargest = copy("report-clean.json");
+  unsortedLargest["largestOutputs"] = [
+    { name: "small", files: 1, bytes: 1 },
+    { name: "big", files: 1, bytes: 100 },
+  ];
+  assert.ok(parseBuildProfileReport(unsortedLargest).problems.some((problem) => problem.code === "build-profile.unsorted" && problem.path === "/largestOutputs"));
+  const duplicateLargest = copy("report-clean.json");
+  duplicateLargest["largestOutputs"] = [
+    { name: "same", files: 1, bytes: 100 },
+    { name: "same", files: 1, bytes: 50 },
+  ];
+  assert.ok(parseBuildProfileReport(duplicateLargest).problems.some((problem) => problem.code === "build-profile.unsorted" && problem.path === "/largestOutputs"));
+  const tooMany = copy("report-clean.json");
+  tooMany["largestOutputs"] = [...tooMany["largestOutputs"], { name: "a", files: 1, bytes: 1 }, { name: "b", files: 1, bytes: 1 }];
+  assert.ok(parseBuildProfileReport(tooMany).problems.some((problem) => problem.code === "build-profile.output" && problem.path === "/largestOutputs"));
+  const shortSubstages = copy("report-clean.json");
+  shortSubstages["substages"].pop();
+  assert.ok(parseBuildProfileReport(shortSubstages).problems.some((problem) => problem.code === "build-profile.substage" && problem.path === "/substages"));
 });

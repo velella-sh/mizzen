@@ -183,6 +183,8 @@ test("the Pagefind cache misses on an absent, malformed, or escaping entry and r
 
     await writePagefindCache(parent, digest, [{ path: "../escape.js", contents: "escape" }]);
     assert.equal(await readPagefindCache(parent, digest), undefined, "an escaping path writes nothing");
+    await writePagefindCache(parent, digest, [{ path: "a\tb.js", contents: "control" }]);
+    assert.equal(await readPagefindCache(parent, digest), undefined, "a control-character path writes nothing");
 
     const files = [
       { path: "pagefind.js", contents: "runtime" },

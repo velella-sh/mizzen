@@ -13,9 +13,21 @@
     { "id": "render", "ms": 0 },
     { "id": "outputs", "ms": 0 }
   ],
+  "substages": [
+    { "id": "model-build", "ms": 0 },
+    { "id": "drift", "ms": 0 },
+    { "id": "trust", "ms": 0 },
+    { "id": "tools", "ms": 0 },
+    { "id": "render-settings", "ms": 0 },
+    { "id": "social", "ms": 0 },
+    { "id": "other", "ms": 0 }
+  ],
   "outputs": [],
   "bottlenecks": [
     { "kind": "stage", "id": "config", "ms": 30, "share": 1 }
   ],
+  "files": 0,
+  "bytes": 0,
+  "largestOutputs": [],
   "counts": { "pages": 0, "renderedPages": 0, "cachedPages": 0 }
 }

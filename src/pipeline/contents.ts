@@ -23,6 +23,8 @@ import type {
 } from "../contracts/content-manifest.ts";
 import type { SourcePos } from "../contracts/source.ts";
 import { CONTENT_MANIFEST_VERSION } from "../contracts/version.ts";
+import { isOutputPath, runLimited } from "./writes.ts";
+export { isOutputPath as isContentPath } from "./writes.ts";
 
 /** Where `mizzen build --diagnose` writes the manifest, relative to the site root. */
 export const CONTENT_MANIFEST_PATH = ".mizzen/contents.json";
@@ -32,17 +34,13 @@ function byCodePoint(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-/** True for a path the manifest may name: relative, `/`-separated, and with no empty, `.`, or `..` segment. */
-export function isContentPath(path: string): boolean {
-  if (path === "" || path.startsWith("/") || path.includes("\\") || /^[A-Za-z]:/.test(path)) return false;
-  if (/[\u0000-\u001f\u007f]/.test(path)) return false;
-  return path.split("/").every((segment) => segment !== "" && segment !== "." && segment !== "..");
-}
-
 /** SHA-256 of the bytes, as 64 lowercase hex characters. */
 export function sha256Of(bytes: string | Uint8Array): string {
   return createHash("sha256").update(bytes).digest("hex");
 }
+
+/** How many files {@link contentManifestOf} reads and hashes at once. */
+const HASH_CONCURRENCY = 16;
 
 /** What {@link contentManifestOf} needs: the files a build wrote, where they are, and what the store did. */
 export interface ContentManifestInput {
@@ -61,17 +59,18 @@ export interface ContentManifestInput {
  * cache is off and no blob was stored or reused.
  */
 export async function contentManifestOf(input: ContentManifestInput): Promise<ContentManifest> {
-  const paths = [...new Set(input.files)].filter(isContentPath).sort(byCodePoint);
-  const files: ContentManifestFile[] = [];
-  for (const path of paths) {
+  const paths = [...new Set(input.files)].filter(isOutputPath).sort(byCodePoint);
+  const found: (ContentManifestFile | undefined)[] = new Array(paths.length);
+  await runLimited(paths, HASH_CONCURRENCY, async (path, index) => {
     let bytes: Uint8Array;
     try {
       bytes = await readFile(join(input.root, path));
     } catch {
-      continue;
+      return;
     }
-    files.push({ path, sha256: sha256Of(bytes), bytes: bytes.length });
-  }
+    found[index] = { path, sha256: sha256Of(bytes), bytes: bytes.length };
+  });
+  const files = found.filter((file): file is ContentManifestFile => file !== undefined);
   const blobs = new Set(files.map((file) => file.sha256)).size;
   const store = input.store ?? { blobs, stored: 0, reused: 0, linked: 0, copied: 0 };
   return { version: CONTENT_MANIFEST_VERSION, files, store: { ...store, blobs } };
@@ -131,7 +130,7 @@ function fileProblems(value: unknown, path: string, positions: ContentPositions 
   if (Object.keys(value).some((key) => !(FILE_KEYS as readonly string[]).includes(key))) {
     problems.push(problem(path, "content.unknown-key", "A file names only path, sha256, and bytes.", at(path)));
   }
-  if (typeof value["path"] !== "string" || !isContentPath(value["path"])) {
+  if (typeof value["path"] !== "string" || !isOutputPath(value["path"])) {
     problems.push(
       problem(
         `${path}/path`,

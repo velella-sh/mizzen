@@ -24,6 +24,29 @@
       "search": 890,
       "sourcemap": 2634,
       "trust": 3094
+    },
+    "writeMs": 4280,
+    "files": 9876,
+    "bytes": 88830136,
+    "outputFiles": {
+      "code-meta-check": 0,
+      "drift-report": 4,
+      "footnote-check": 0,
+      "link-check": 0,
+      "related": 4,
+      "search": 2444,
+      "sourcemap": 4,
+      "trust": 4
+    },
+    "outputBytes": {
+      "code-meta-check": 0,
+      "drift-report": 621320,
+      "footnote-check": 0,
+      "link-check": 0,
+      "related": 1854148,
+      "search": 3551504,
+      "sourcemap": 2909220,
+      "trust": 3875876
     }
   }
 }
