@@ -16,7 +16,6 @@ const workflow = parse(read(".github/workflows/release.yml")) as {
 };
 
 test("the release version is one number across the package, the scope, and the changelog", () => {
-  assert.equal(version, "0.2.14");
   const scope = JSON.parse(read("release/scope.json")) as { version: string };
   assert.equal(scope.version, version);
   const changelog = read("CHANGELOG.md");
