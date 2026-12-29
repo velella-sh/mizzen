@@ -5,6 +5,11 @@
   "securityBackportMonths": 12,
   "releases": [
     {
+      "version": "0.2.15",
+      "released": "2026-12-29",
+      "securityBackport": true
+    },
+    {
       "version": "0.2.14",
       "released": "2026-12-27",
       "securityBackport": true

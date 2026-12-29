@@ -4,6 +4,15 @@ Releases of this package are tagged `v<version>`. Add a one-line fragment in `ch
 
 ## Unreleased
 
+## 0.2.15 — 2026-12-29
+
+Build, model, search, and output performance improvements. No content migration is needed.
+
+### Added
+
+- Add optional rendered HTML hashes to the output build context, raising the theme contract minor to 1.13.
+- Add the optional `parallel` flag on outputs for the bounded output worker pool, raising the theme contract minor to 1.14.
+
 ## 0.2.14 — 2026-12-27
 
 This release hardens Mizzen for long-term stability without changing how an existing site builds: it freezes the public contracts and fails an unannounced breaking change, closes the deprecation and debt ledgers, records the security review and official performance baseline, certifies deterministic output across operating systems, Node versions, locales, and time zones, publishes versioned maintenance playbooks and a support and backport policy, and adds `mizzen verify --soak` for a stability candidate run on real sites and continuous builds. An existing `0.2.13` site needs no content migration: every new command, flag, report, and contract is opt-in or internal, and a site that sets none of them writes the same 197 public files, 33 canonical links, two redirect rules, and 31 sitemap URLs as before. See [upgrade notes](docs/upgrade-0.2.14.md) and `fixtures/compat-0.2.13/README.md`.
